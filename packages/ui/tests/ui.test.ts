@@ -1,5 +1,12 @@
 import '@en-reve/ssr/install.js';
-import type { ContentPack, ExerciseSpec, RubyText, ThroughLineStageSpec } from '@sakiko/pedagogy';
+import type {
+  ContentPack,
+  ExerciseSpec,
+  NoteEvaluation,
+  RubyText,
+  ScoreTimelineEvent,
+  ThroughLineStageSpec,
+} from '@sakiko/pedagogy';
 import { parseFragment } from 'parse5';
 import { describe, expect, it } from 'vitest';
 
@@ -325,12 +332,12 @@ describe('@sakiko/ui theme & store contracts', () => {
 });
 
 describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
-  it('renders all 9 custom <onpu-*> elements and en-reve elements via @en-reve/ssr with DSD and zero browser globals', async () => {
+  it('renders all 10 custom <onpu-*> elements and en-reve elements via @en-reve/ssr with DSD and zero browser globals', async () => {
     const { html } = await import('lit');
     const { renderToString } = await import('@en-reve/ssr');
     const { ONPU_ELEMENT_TAGS } = await import('../src/define.ts');
 
-    expect(ONPU_ELEMENT_TAGS).toHaveLength(9);
+    expect(ONPU_ELEMENT_TAGS).toHaveLength(10);
 
     const pack = createFixturePack();
     const sampleRuby: RubyText = {
@@ -361,6 +368,63 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
 
     const scoreHtml =
       '<music-staff notation="rhythm" meter="4/4"><music-measure><music-rhythm duration="4"></music-rhythm></music-measure></music-staff>';
+
+    const sampleEvaluations: readonly NoteEvaluation[] = [
+      {
+        eventId: 'ev-0',
+        expected: {
+          id: 'ev-0',
+          measureIndex: 0,
+          expandedMeasureIndex: 0,
+          eventIndexInMeasure: 0,
+          printedEventIndex: 0,
+          beatInMeasure: 0,
+          onsetBeats: 0,
+          durationBeats: 1,
+          onsetMs: 0,
+          durationMs: 500,
+          kind: 'note',
+          writtenPitch: 'C4',
+          writtenMidi: 60,
+          concertMidi: 58,
+          tie: 'none',
+          isTiedContinuation: false,
+          dotted: false,
+          isSilentMetronomeBar: false,
+        },
+        status: 'correct',
+        onsetDeltaMs: 6,
+        centsMean: -2,
+        tags: ['steady-pulse'],
+      },
+      {
+        eventId: 'ev-1',
+        expected: {
+          id: 'ev-1',
+          measureIndex: 1,
+          expandedMeasureIndex: 1,
+          eventIndexInMeasure: 0,
+          printedEventIndex: 1,
+          beatInMeasure: 0,
+          onsetBeats: 4,
+          durationBeats: 1,
+          onsetMs: 2000,
+          durationMs: 500,
+          kind: 'note',
+          writtenPitch: 'D4',
+          writtenMidi: 62,
+          concertMidi: 60,
+          tie: 'none',
+          isTiedContinuation: false,
+          dotted: false,
+          isSilentMetronomeBar: false,
+        },
+        status: 'late',
+        onsetDeltaMs: 62,
+        centsMean: 18,
+        tags: ['d4-1-3-sharp-tendency'],
+      },
+    ];
 
     const songStarsMap = {
       'prism-march': {
@@ -455,12 +519,21 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
           ?ai-powered=${true}
           ?is-new-best=${true}
         ></onpu-victory-curtain>
+        <onpu-take-review-bar
+          locale="ja"
+          ?furigana=${true}
+          .evaluations=${sampleEvaluations}
+          selected-event-index="1"
+          stars="2"
+          accuracy-percent="84"
+          ?has-recording=${true}
+        ></onpu-take-review-bar>
       </div>
     `);
 
     const doc = parseFragment(rendered) as unknown as AstNode;
 
-    // Verify Declarative Shadow DOM emitted for en-reve and all 9 onpu-* components
+    // Verify Declarative Shadow DOM emitted for en-reve and all 10 onpu-* components
     expect(hasDeclarativeShadowRoot(doc, 'en-button')).toBe(true);
     for (const tag of ONPU_ELEMENT_TAGS) {
       expect(hasDeclarativeShadowRoot(doc, tag)).toBe(true);
@@ -925,5 +998,367 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     const enMapText = collectText(maps[1]);
     expect(enMapText.includes('World 1 · Beginner')).toBe(true);
     expect(enMapText.includes('Rhythm Only')).toBe(true);
+  });
+
+  it('maps repeat/volta evaluations to worst status and renders selected note halo & measure spotlight on <onpu-score-stage>', async () => {
+    const { renderToString } = await import('@en-reve/ssr');
+    const { resolvePrintedEventEvaluation } = await import('../src/components/onpu-score-stage.ts');
+    type ProjectedSystemOverlay =
+      import('../src/components/onpu-score-stage.ts').ProjectedSystemOverlay;
+
+    const makeEval = (
+      id: string,
+      printedEventIndex: number | undefined,
+      measureIndex: number,
+      beatInMeasure: number,
+      status: NoteEvaluation['status'],
+      extra: Partial<NoteEvaluation> = {},
+    ): NoteEvaluation => ({
+      eventId: id,
+      expected: {
+        id,
+        measureIndex,
+        expandedMeasureIndex: measureIndex,
+        eventIndexInMeasure: printedEventIndex ?? 0,
+        printedEventIndex: printedEventIndex as number,
+        beatInMeasure,
+        onsetBeats: beatInMeasure,
+        durationBeats: 1,
+        onsetMs: beatInMeasure * 500,
+        durationMs: 500,
+        kind: 'note',
+        writtenPitch: 'D4',
+        writtenMidi: 62,
+        concertMidi: 60,
+        tie: 'none',
+        isTiedContinuation: false,
+        dotted: false,
+        isSilentMetronomeBar: false,
+      },
+      status,
+      tags: [],
+      ...extra,
+    });
+
+    // Repeat barline: printed event 0 is correct on pass 1, late on pass 2 -> must show 'late'
+    // Printed event 1 is late on pass 1, wrong-pitch on pass 2 -> must show 'wrong-pitch'
+    // Printed event 2 is wrong-pitch on pass 1, missed on pass 2 -> must show 'missed'
+    // Printed event 3 is missed on pass 1, false-attack on pass 2 -> must show 'false-attack'
+    const repeatedEvals: readonly NoteEvaluation[] = [
+      makeEval('p1-0', 0, 0, 0, 'correct'),
+      makeEval('p1-1', 1, 0, 1, 'late', { onsetDeltaMs: 55 }),
+      makeEval('p1-2', 2, 0, 2, 'wrong-pitch', { centsMean: 32 }),
+      makeEval('p1-3', 3, 0, 3, 'missed'),
+      makeEval('p2-0', 0, 0, 0, 'late', { onsetDeltaMs: 60 }),
+      makeEval('p2-1', 1, 0, 1, 'wrong-pitch', { centsMean: -28 }),
+      makeEval('p2-2', 2, 0, 2, 'missed'),
+      makeEval('p2-3', 3, 0, 3, 'false-attack'),
+    ];
+
+    expect(resolvePrintedEventEvaluation(repeatedEvals, 0)?.status).toBe('late');
+    expect(resolvePrintedEventEvaluation(repeatedEvals, 1)?.status).toBe('wrong-pitch');
+    expect(resolvePrintedEventEvaluation(repeatedEvals, 2)?.status).toBe('missed');
+    expect(resolvePrintedEventEvaluation(repeatedEvals, 3)?.status).toBe('false-attack');
+    expect(resolvePrintedEventEvaluation(repeatedEvals, 4)).toBeUndefined();
+
+    // Fallback to raw array index when expected.printedEventIndex is absent
+    const legacyEvals: readonly NoteEvaluation[] = [
+      makeEval('leg-0', undefined, 0, 0, 'correct'),
+      makeEval('leg-1', undefined, 0, 1, 'early', { onsetDeltaMs: -45 }),
+    ];
+    expect(resolvePrintedEventEvaluation(legacyEvals, 0)?.status).toBe('correct');
+    expect(resolvePrintedEventEvaluation(legacyEvals, 1)?.status).toBe('early');
+
+    // Verify interactive SVG overlay output via real Lit SSR custom element:
+    // measure spotlight, clickable role="button" pins, and selection rings
+    const { html } = await import('lit');
+    await import('../src/define.ts');
+
+    const systems: readonly ProjectedSystemOverlay[] = [
+      {
+        systemIndex: 0,
+        top: 0,
+        left: 0,
+        width: 420,
+        height: 110,
+        viewBoxX: 0,
+        viewBoxY: 0,
+        viewBoxWidth: 420,
+        viewBoxHeight: 110,
+        staffTop: 26,
+        staffBottom: 66,
+        measures: [
+          {
+            sourceId: 'm0',
+            system: 0,
+            staffId: 's0',
+            measureIndex: 0,
+            topLine: 26,
+            bottomLine: 66,
+            noteStartX: 60,
+            noteEndX: 240,
+            x: 40,
+            y: 26,
+            width: 200,
+            height: 40,
+          },
+        ],
+        pins: [
+          {
+            index: 0,
+            sourceId: 'n0',
+            measureIndex: 0,
+            eventIndexInMeasure: 0,
+            x: 80,
+            y: 46,
+            staffTop: 26,
+            staffBottom: 66,
+            evaluation: resolvePrintedEventEvaluation(repeatedEvals, 0),
+          },
+          {
+            index: 1,
+            sourceId: 'n1',
+            measureIndex: 0,
+            eventIndexInMeasure: 1,
+            x: 140,
+            y: 42,
+            staffTop: 26,
+            staffBottom: 66,
+            evaluation: resolvePrintedEventEvaluation(repeatedEvals, 1),
+          },
+        ],
+      },
+    ];
+
+    const stageMarkup = await renderToString(html`
+      <onpu-score-stage
+        locale="ja"
+        notation="treble"
+        selected-event-index="1"
+        highlight-measure-index="0"
+        .scoreHtml=${'<music-staff notation="treble" meter="4/4"></music-staff>'}
+        ._systems=${systems}
+      ></onpu-score-stage>
+    `);
+    const stageDoc = parseFragment(stageMarkup) as unknown as AstNode;
+
+    // Overlay SVG with interactive pins must expose role="group" (not aria-hidden="true")
+    const overlaySvgs = findElements(stageDoc, 'svg').filter(
+      (el) => getAttr(el, 'class') === 'system-overlay',
+    );
+    expect(overlaySvgs).toHaveLength(1);
+    expect(getAttr(overlaySvgs[0], 'aria-hidden')).toBeUndefined();
+    expect(getAttr(overlaySvgs[0], 'role')).toBe('group');
+
+    // Measure spotlight band rendered for highlightMeasureIndex = 0
+    const spotlights = findElements(overlaySvgs[0], 'rect').filter(
+      (r) => getAttr(r, 'class') === 'measure-spotlight',
+    );
+    expect(spotlights).toHaveLength(1);
+    expect(getAttr(spotlights[0], 'data-measure-index')).toBe('0');
+    expect(getAttr(spotlights[0], 'rx')).toBe('8');
+
+    // Interactive evaluation pins with role="button", tabindex="0", and descriptive aria-label
+    const pinGroups = findElements(overlaySvgs[0], 'g').filter(
+      (g) => getAttr(g, 'class') === 'eval-pin-btn',
+    );
+    expect(pinGroups).toHaveLength(2);
+    expect(getAttr(pinGroups[0], 'role')).toBe('button');
+    expect(getAttr(pinGroups[0], 'tabindex')).toBe('0');
+    expect(getAttr(pinGroups[0], 'data-event-index')).toBe('0');
+    expect(getAttr(pinGroups[0], 'data-status')).toBe('late');
+    expect(getAttr(pinGroups[0], 'data-selected')).toBe('false');
+    expect(Boolean(getAttr(pinGroups[0], 'aria-label'))).toBe(true);
+
+    expect(getAttr(pinGroups[1], 'data-event-index')).toBe('1');
+    expect(getAttr(pinGroups[1], 'data-status')).toBe('wrong-pitch');
+    expect(getAttr(pinGroups[1], 'data-selected')).toBe('true');
+
+    // Selected notehead ring (r=12) and badge ring appear only on the selected pin
+    const unselectedRings = findElements(pinGroups[0], 'circle').filter(
+      (c) => getAttr(c, 'class') === 'eval-selected-notehead-ring',
+    );
+    expect(unselectedRings).toHaveLength(0);
+
+    const selectedNoteheadRings = findElements(pinGroups[1], 'circle').filter(
+      (c) => getAttr(c, 'class') === 'eval-selected-notehead-ring',
+    );
+    expect(selectedNoteheadRings).toHaveLength(1);
+    expect(getAttr(selectedNoteheadRings[0], 'r')).toBe('12');
+
+    const selectedBadgeRings = findElements(pinGroups[1], 'circle').filter(
+      (c) => getAttr(c, 'class') === 'eval-selected-badge-ring',
+    );
+    expect(selectedBadgeRings).toHaveLength(1);
+  });
+
+  it('renders <onpu-take-review-bar> and <onpu-victory-curtain> review breakdown & CTA in ja/en via SSR + DSD', async () => {
+    const { html } = await import('lit');
+    const { renderToString } = await import('@en-reve/ssr');
+    await import('../src/define.ts');
+
+    const baseExpected = (
+      id: string,
+      printedEventIndex: number,
+      measureIndex: number,
+      beatInMeasure: number,
+      kind: 'note' | 'rest' = 'note',
+    ): ScoreTimelineEvent => ({
+      id,
+      measureIndex,
+      expandedMeasureIndex: measureIndex,
+      eventIndexInMeasure: printedEventIndex,
+      printedEventIndex,
+      beatInMeasure,
+      onsetBeats: measureIndex * 4 + beatInMeasure,
+      durationBeats: 1,
+      onsetMs: (measureIndex * 4 + beatInMeasure) * 500,
+      durationMs: 500,
+      kind,
+      writtenPitch: kind === 'note' ? 'D4' : undefined,
+      writtenMidi: kind === 'note' ? 62 : undefined,
+      concertMidi: kind === 'note' ? 60 : undefined,
+      tie: 'none',
+      isTiedContinuation: false,
+      dotted: false,
+      isSilentMetronomeBar: false,
+    });
+
+    const mixedEvaluations: readonly NoteEvaluation[] = [
+      {
+        eventId: 'e0',
+        expected: baseExpected('e0', 0, 0, 0),
+        status: 'correct',
+        onsetDeltaMs: 5,
+        tags: ['steady-pulse'],
+      },
+      {
+        eventId: 'e1',
+        expected: baseExpected('e1', 1, 1, 3),
+        status: 'late',
+        onsetDeltaMs: 62,
+        tags: [],
+      },
+      {
+        eventId: 'e2',
+        expected: baseExpected('e2', 2, 1, 2, 'rest'),
+        status: 'false-attack',
+        tags: ['clapped-during-rest'],
+      },
+    ];
+
+    const perfectEvaluations: readonly NoteEvaluation[] = [
+      {
+        eventId: 'p0',
+        expected: baseExpected('p0', 0, 0, 0),
+        status: 'correct',
+        onsetDeltaMs: 4,
+        tags: ['steady-pulse'],
+      },
+    ];
+
+    const rendered = await renderToString(html`
+      <div>
+        <onpu-take-review-bar
+          id="review-mixed-ja"
+          locale="ja"
+          ?furigana=${true}
+          .evaluations=${mixedEvaluations}
+          selected-event-index="1"
+          stars="2"
+          accuracy-percent="78"
+          ?has-recording=${true}
+        ></onpu-take-review-bar>
+
+        <onpu-take-review-bar
+          id="review-perfect-en"
+          locale="en"
+          .evaluations=${perfectEvaluations}
+          stars="3"
+          accuracy-percent="100"
+          ?has-recording=${false}
+        ></onpu-take-review-bar>
+
+        <onpu-victory-curtain
+          id="victory-with-evals-ja"
+          locale="ja"
+          stars="2"
+          accuracy-percent="78"
+          xp-earned="30"
+          max-combo="3"
+          mean-abs-onset-error-ms="32"
+          .evaluations=${mixedEvaluations}
+          advice="2小節めをゆっくり確認しよう！"
+        ></onpu-victory-curtain>
+
+        <onpu-victory-curtain
+          id="victory-with-evals-en"
+          locale="en"
+          stars="3"
+          accuracy-percent="100"
+          xp-earned="45"
+          max-combo="4"
+          mean-abs-onset-error-ms="8"
+          .evaluations=${perfectEvaluations}
+        ></onpu-victory-curtain>
+      </div>
+    `);
+
+    const doc = parseFragment(rendered) as unknown as AstNode;
+
+    const reviewBars = findElements(doc, 'onpu-take-review-bar');
+    expect(reviewBars).toHaveLength(2);
+    expect(hasDeclarativeShadowRoot(doc, 'onpu-take-review-bar')).toBe(true);
+
+    // Mixed JA review bar shows Next Fix, Summary, Done, Hear Bar, My Recording, Slow 75%
+    const jaButtons = findElements(reviewBars[0], 'button');
+    const jaTestIds = jaButtons.map((b) => getAttr(b, 'data-testid'));
+    expect(jaTestIds).toContain('review-next-issue');
+    expect(jaTestIds).toContain('review-open-popover');
+    expect(jaTestIds).toContain('review-clear');
+    expect(jaTestIds).toContain('review-hear-bar');
+    expect(jaTestIds).toContain('review-play-recording');
+    expect(jaTestIds).toContain('review-slow-practice');
+    const jaReviewText = collectText(reviewBars[0]);
+    expect(jaReviewText.includes('つぎの直しポイント →')).toBe(true);
+    expect(jaReviewText.includes('この小節をきく')).toBe(true);
+    expect(jaReviewText.includes('じぶんの録音')).toBe(true);
+    expect(jaReviewText.includes('75%で練習')).toBe(true);
+    expect(jaReviewText.includes('D4')).toBe(true);
+
+    // Perfect EN review bar hides Next Fix (0 issues) and hides My Recording (hasRecording=false)
+    const enButtons = findElements(reviewBars[1], 'button');
+    const enTestIds = enButtons.map((b) => getAttr(b, 'data-testid'));
+    expect(enTestIds).not.toContain('review-next-issue');
+    expect(enTestIds).not.toContain('review-play-recording');
+    expect(enTestIds).toContain('review-open-popover');
+    expect(enTestIds).toContain('review-clear');
+    expect(enTestIds).toContain('review-hear-bar');
+    expect(enTestIds).toContain('review-slow-practice');
+    const enReviewText = collectText(reviewBars[1]);
+    expect(enReviewText.includes('Hear Bar')).toBe(true);
+    expect(enReviewText.includes('Slow 75%')).toBe(true);
+
+    // Victory curtains with evaluations render breakdown strip & Review on Score button
+    const victories = findElements(doc, 'onpu-victory-curtain');
+    expect(victories).toHaveLength(2);
+
+    const jaVictoryButtons = findElements(victories[0], 'button').map((b) =>
+      getAttr(b, 'data-testid'),
+    );
+    expect(jaVictoryButtons).toContain('victory-review-button');
+    const jaVictoryText = collectText(victories[0]);
+    expect(jaVictoryText.includes('楽譜でくわしく見る')).toBe(true);
+    const jaBreakdownStrips = findElements(victories[0], 'div').filter(
+      (d) => getAttr(d, 'data-testid') === 'victory-breakdown-strip',
+    );
+    expect(jaBreakdownStrips).toHaveLength(1);
+
+    const enVictoryButtons = findElements(victories[1], 'button').map((b) =>
+      getAttr(b, 'data-testid'),
+    );
+    expect(enVictoryButtons).toContain('victory-review-button');
+    const enVictoryText = collectText(victories[1]);
+    expect(enVictoryText.includes('Review on Score')).toBe(true);
   });
 });

@@ -41,8 +41,15 @@ export {
   type OverlayEventPin,
   type PlayheadPosition,
   type ProjectedSystemOverlay,
+  resolvePrintedEventEvaluation,
   type ScoreSlurSpan,
 } from './components/onpu-score-stage.ts';
+export {
+  defineOnpuTakeReviewBar,
+  type OnpuReviewHearMeasureDetail,
+  type OnpuReviewSelectEventDetail,
+  OnpuTakeReviewBar,
+} from './components/onpu-take-review-bar.ts';
 export {
   defineOnpuTrumpetValves,
   type OnpuPartialChangeDetail,
@@ -86,6 +93,7 @@ import { defineOnpuQuestMap } from './components/onpu-quest-map.ts';
 import { defineOnpuRhythmPad } from './components/onpu-rhythm-pad.ts';
 import { defineOnpuRubyText } from './components/onpu-ruby-text.ts';
 import { defineOnpuScoreStage } from './components/onpu-score-stage.ts';
+import { defineOnpuTakeReviewBar } from './components/onpu-take-review-bar.ts';
 import { defineOnpuTrumpetValves } from './components/onpu-trumpet-valves.ts';
 import { defineOnpuVictoryCurtain } from './components/onpu-victory-curtain.ts';
 
@@ -99,6 +107,7 @@ export const ONPU_ELEMENT_TAGS = [
   'onpu-mascot-coach',
   'onpu-quest-map',
   'onpu-victory-curtain',
+  'onpu-take-review-bar',
 ] as const;
 
 /**
@@ -115,4 +124,5 @@ export function registerOnpuElements(): void {
   defineOnpuMascotCoach();
   defineOnpuQuestMap();
   defineOnpuVictoryCurtain();
+  defineOnpuTakeReviewBar();
 }

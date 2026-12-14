@@ -1,4 +1,17 @@
-import type { DiagnosticTag, Locale, RubyText, SessionDiagnostics } from './types';
+import {
+  BB_TRUMPET_TRANSPOSE_SEMITONES,
+  getPitchDisplayLabels,
+  getValveFingering,
+} from './transposition';
+import type {
+  DiagnosticTag,
+  Locale,
+  NoteEvaluation,
+  NoteEvaluationStatus,
+  RubySegment,
+  RubyText,
+  SessionDiagnostics,
+} from './types';
 
 export interface CoachingMessage {
   readonly headline: RubyText;
@@ -893,4 +906,1567 @@ export async function generateCoachingMessage(
   } catch {
     return fallback;
   }
+}
+
+export interface TakeBreakdownSummary {
+  readonly total: number;
+  readonly correct: number;
+  readonly timing: number; // status === 'early' || status === 'late'
+  readonly pitch: number; // status === 'wrong-pitch'
+  readonly restOrTie: number; // status === 'false-attack'
+  readonly missed: number; // status === 'missed'
+  /** Printed event indices (`expected.printedEventIndex`) of all non-perfect evaluations, ordered & deduplicated. */
+  readonly issueEventIndices: readonly number[];
+}
+
+export interface NoteReviewExplanation {
+  readonly status: NoteEvaluationStatus;
+  readonly statusLabel: RubyText;
+  readonly locationLabel: RubyText; // e.g. "2小節め・3拍め" / "Bar 2, Beat 3"
+  readonly detailText: RubyText; // Plain, concrete description of what happened on this exact note/rest
+  readonly fixTip: RubyText; // Concrete 1-sentence action on what to change to get better
+  readonly timingBadge: string | null; // e.g. "−62ms (早い)", "+48ms (遅い)", "±8ms"
+  readonly pitchBadge: string | null; // e.g. "+28¢ (高め)" / "+28¢ sharp"
+  readonly valveBadge: string | null; // e.g. "D4 · 1-3" (when treble note has writtenMidi)
+}
+
+const POSITIVE_DIAGNOSTIC_TAGS: ReadonlySet<DiagnosticTag> = new Set<DiagnosticTag>([
+  'steady-pulse',
+  'clean-rests',
+  'centered-pitch',
+]);
+
+function rubyText(jaRuby: readonly RubySegment[], en: string): RubyText {
+  return {
+    ja: jaRuby.map((seg) => seg.text).join(''),
+    jaRuby,
+    en,
+  };
+}
+
+function solfegeRubySegments(writtenJa: string): readonly RubySegment[] {
+  if (writtenJa.startsWith('高い')) {
+    return [{ text: '高', rt: 'たか' }, { text: `い${writtenJa.slice(2)}` }];
+  }
+  if (writtenJa.startsWith('低い')) {
+    return [{ text: '低', rt: 'ひく' }, { text: `い${writtenJa.slice(2)}` }];
+  }
+  return [{ text: writtenJa }];
+}
+
+function formatLocationLabel(measureIndex: number, beatInMeasure: number): RubyText {
+  const barNum = measureIndex + 1;
+  const wholeBeat = Math.floor(beatInMeasure) + 1;
+  const frac = beatInMeasure - Math.floor(beatInMeasure);
+
+  if (Math.abs(frac) < 0.01) {
+    return rubyText(
+      [
+        { text: `${barNum}` },
+        { text: '小節', rt: 'しょうせつ' },
+        { text: `め・${wholeBeat}` },
+        { text: '拍', rt: 'はく' },
+        { text: 'め' },
+      ],
+      `Bar ${barNum}, Beat ${wholeBeat}`,
+    );
+  }
+
+  if (Math.abs(frac - 0.5) < 0.05) {
+    return rubyText(
+      [
+        { text: `${barNum}` },
+        { text: '小節', rt: 'しょうせつ' },
+        { text: `め・${wholeBeat}` },
+        { text: '拍', rt: 'はく' },
+        { text: 'めのうら' },
+      ],
+      `Bar ${barNum}, Beat ${wholeBeat} &`,
+    );
+  }
+
+  const beatDisplay = Number((beatInMeasure + 1).toFixed(2));
+  return rubyText(
+    [
+      { text: `${barNum}` },
+      { text: '小節', rt: 'しょうせつ' },
+      { text: `め・${beatDisplay}` },
+      { text: '拍', rt: 'はく' },
+      { text: 'め' },
+    ],
+    `Bar ${barNum}, Beat ${beatDisplay}`,
+  );
+}
+
+function formatTimingBadge(
+  status: NoteEvaluationStatus,
+  onsetDeltaMs: number | undefined,
+  locale: Locale,
+): string | null {
+  if (onsetDeltaMs === undefined) return null;
+  const rounded = Math.round(onsetDeltaMs);
+  const abs = Math.abs(rounded);
+
+  if (status === 'early') {
+    return locale === 'ja' ? `−${abs}ms (早い)` : `−${abs}ms (Early)`;
+  }
+  if (status === 'late') {
+    return locale === 'ja' ? `+${abs}ms (遅い)` : `+${abs}ms (Late)`;
+  }
+  if (abs <= 15) {
+    return `±${abs}ms`;
+  }
+  return rounded < 0 ? `−${abs}ms` : `+${abs}ms`;
+}
+
+function formatPitchBadge(centsMean: number | undefined, locale: Locale): string | null {
+  if (centsMean === undefined) return null;
+  const rounded = Math.round(centsMean);
+  const abs = Math.abs(rounded);
+
+  if (abs <= 10) {
+    return locale === 'ja' ? `±${abs}¢ (ぴったり)` : `±${abs}¢ in tune`;
+  }
+  if (rounded > 0) {
+    return locale === 'ja' ? `+${rounded}¢ (高め)` : `+${rounded}¢ sharp`;
+  }
+  return locale === 'ja' ? `−${abs}¢ (低め)` : `−${abs}¢ flat`;
+}
+
+function formatValveBadge(evaluation: NoteEvaluation): string | null {
+  const { expected } = evaluation;
+  if (expected.kind !== 'note' || expected.writtenMidi === undefined) return null;
+  const fingering = getValveFingering(expected.writtenMidi);
+  if (!fingering) return null;
+  const pitchLabel = expected.writtenPitch ?? fingering.writtenPitch;
+  return `${pitchLabel} · ${fingering.label}`;
+}
+
+/**
+ * Summarize per-note evaluation statuses across a take and collect unique, score-ordered
+ * printed event indices for every non-perfect note/rest so the UI can jump straight to fixes.
+ */
+export function summarizeTakeBreakdown(
+  evaluations: readonly NoteEvaluation[],
+): TakeBreakdownSummary {
+  let correct = 0;
+  let timing = 0;
+  let pitch = 0;
+  let restOrTie = 0;
+  let missed = 0;
+  const issueIndices = new Set<number>();
+
+  for (const ev of evaluations) {
+    switch (ev.status) {
+      case 'correct':
+        correct += 1;
+        break;
+      case 'early':
+      case 'late':
+        timing += 1;
+        break;
+      case 'wrong-pitch':
+        pitch += 1;
+        break;
+      case 'false-attack':
+        restOrTie += 1;
+        break;
+      case 'missed':
+        missed += 1;
+        break;
+    }
+
+    const hasIssueTag = ev.tags.some((tag) => !POSITIVE_DIAGNOSTIC_TAGS.has(tag));
+    if (ev.status !== 'correct' || hasIssueTag) {
+      issueIndices.add(ev.expected.printedEventIndex);
+    }
+  }
+
+  return {
+    total: evaluations.length,
+    correct,
+    timing,
+    pitch,
+    restOrTie,
+    missed,
+    issueEventIndices: Array.from(issueIndices).sort((a, b) => a - b),
+  };
+}
+
+/**
+ * Produce warm, concrete, Grade-6-friendly bilingual diagnostics for a single evaluated note or rest.
+ * Pure and SSR-safe with zero DOM or browser globals.
+ */
+export function explainNoteEvaluation(
+  evaluation: NoteEvaluation,
+  locale: Locale = 'ja',
+): NoteReviewExplanation {
+  const { expected, status, onsetDeltaMs, centsMean, durationRatio, detectedConcertMidi, tags } =
+    evaluation;
+  const hasTag = (tag: DiagnosticTag): boolean => tags.includes(tag);
+
+  const locationLabel = formatLocationLabel(expected.measureIndex, expected.beatInMeasure);
+  const timingBadge = formatTimingBadge(status, onsetDeltaMs, locale);
+  const pitchBadge = formatPitchBadge(centsMean, locale);
+  const valveBadge = formatValveBadge(evaluation);
+
+  const transposeOffset =
+    expected.concertMidi !== undefined && expected.writtenMidi !== undefined
+      ? expected.concertMidi - expected.writtenMidi
+      : BB_TRUMPET_TRANSPOSE_SEMITONES;
+
+  const isPitchedNote = expected.kind === 'note' && expected.writtenMidi !== undefined;
+  const pitchLabels =
+    isPitchedNote && expected.writtenMidi !== undefined
+      ? getPitchDisplayLabels(expected.writtenMidi, transposeOffset)
+      : null;
+  const fingering =
+    isPitchedNote && expected.writtenMidi !== undefined
+      ? getValveFingering(expected.writtenMidi, transposeOffset)
+      : null;
+  const writtenPitchName = expected.writtenPitch ?? pitchLabels?.writtenEn ?? '';
+  const valveLabel = fingering?.label ?? null;
+
+  const noteNameSegments: readonly RubySegment[] = pitchLabels
+    ? [...solfegeRubySegments(pitchLabels.writtenJa), { text: `（${writtenPitchName}）` }]
+    : [];
+
+  const absMs = onsetDeltaMs !== undefined ? Math.round(Math.abs(onsetDeltaMs)) : null;
+  const roundedCents = centsMean !== undefined ? Math.round(centsMean) : null;
+  const holdPercent = durationRatio !== undefined ? Math.round(durationRatio * 100) : null;
+
+  // 1. False attack (rest vs tied continuation)
+  if (status === 'false-attack') {
+    const isTie =
+      expected.isTiedContinuation ||
+      expected.tie === 'continue' ||
+      expected.tie === 'end' ||
+      hasTag('reclapped-tied-note');
+
+    if (isTie) {
+      return {
+        status,
+        statusLabel: rubyText(
+          [
+            { text: 'タイで' },
+            { text: '叩', rt: 'たた' },
+            { text: 'き' },
+            { text: '直', rt: 'なお' },
+            { text: 'し' },
+          ],
+          'Re-attacked Tie',
+        ),
+        locationLabel,
+        detailText: rubyText(
+          [
+            { text: 'タイでつながった2つめの' },
+            { text: '音符', rt: 'おんぷ' },
+            { text: 'を、もう1' },
+            { text: '回', rt: 'かい' },
+            { text: '叩', rt: 'たた' },
+            { text: 'き' },
+            { text: '直', rt: 'なお' },
+            { text: 'してしまったよ。' },
+          ],
+          'You re-attacked the second note of a tie instead of holding smoothly across it.',
+        ),
+        fixTip: rubyText(
+          [
+            { text: 'タイのアーチはぜんぶ1つの' },
+            { text: '長', rt: 'なが' },
+            { text: 'い' },
+            { text: '音', rt: 'おと' },
+            { text: '！2つめの' },
+            { text: '音符', rt: 'おんぷ' },
+            { text: 'は' },
+            { text: '叩', rt: 'たた' },
+            { text: 'き' },
+            { text: '直', rt: 'なお' },
+            { text: 'さずそのまま' },
+            { text: '伸', rt: 'の' },
+            { text: 'ばそう。' },
+          ],
+          'Treat tied notes as one continuous sound—keep holding right through the second notehead.',
+        ),
+        timingBadge,
+        pitchBadge,
+        valveBadge,
+      };
+    }
+
+    return {
+      status,
+      statusLabel: rubyText(
+        [
+          { text: '休符', rt: 'きゅうふ' },
+          { text: 'で' },
+          { text: '鳴', rt: 'な' },
+          { text: 'った' },
+        ],
+        'Played on Rest',
+      ),
+      locationLabel,
+      detailText: rubyText(
+        [
+          { text: '休符', rt: 'きゅうふ' },
+          { text: '（お' },
+          { text: '休', rt: 'やす' },
+          { text: 'み）の' },
+          { text: '拍', rt: 'はく' },
+          { text: 'なのに' },
+          { text: '音', rt: 'おと' },
+          { text: 'が' },
+          { text: '出', rt: 'で' },
+          { text: 'てしまったよ。' },
+        ],
+        'A sound slipped into this rest where it should stay silent.',
+      ),
+      fixTip: rubyText(
+        [
+          { text: '休符', rt: 'きゅうふ' },
+          { text: 'では' },
+          { text: '手', rt: 'て' },
+          { text: 'をパッとひらいて、' },
+          { text: '心', rt: 'こころ' },
+          { text: 'の' },
+          { text: '中', rt: 'なか' },
+          { text: 'で「ウン」と' },
+          { text: '言', rt: 'い' },
+          { text: 'うとピタッと' },
+          { text: '止', rt: 'と' },
+          { text: 'まれるよ！' },
+        ],
+        'Open your hands wide on the rest and silently think "rest" so you stay crisp and quiet.',
+      ),
+      timingBadge,
+      pitchBadge,
+      valveBadge,
+    };
+  }
+
+  // 2. Missed note
+  if (status === 'missed') {
+    const statusLabel = rubyText(
+      [{ text: '音', rt: 'おと' }, { text: 'が' }, { text: '抜', rt: 'ぬ' }, { text: 'けた' }],
+      'Missed',
+    );
+
+    if (isPitchedNote && pitchLabels) {
+      return {
+        status,
+        statusLabel,
+        locationLabel,
+        detailText: rubyText(
+          [
+            ...noteNameSegments,
+            ...(valveLabel
+              ? [{ text: '（' }, { text: '運指', rt: 'うんし' }, { text: ` ${valveLabel}）` }]
+              : []),
+            { text: 'の' },
+            { text: '音', rt: 'おと' },
+            { text: 'が' },
+            { text: '入', rt: 'はい' },
+            { text: 'らずに' },
+            { text: '通', rt: 'とお' },
+            { text: 'り' },
+            { text: '過', rt: 'す' },
+            { text: 'ぎてしまったよ。' },
+          ],
+          `${writtenPitchName}${valveLabel ? ` (valves ${valveLabel})` : ''} slipped past without being caught.`,
+        ),
+        fixTip: rubyText(
+          [
+            { text: 'まずは75%のゆっくりテンポで' },
+            { text: '運指', rt: 'うんし' },
+            ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
+            { text: 'を' },
+            { text: '確', rt: 'たし' },
+            { text: 'かめながら' },
+            { text: '吹', rt: 'ふ' },
+            { text: 'いてみよう！' },
+          ],
+          `Practice this bar at 75% tempo and preview valves${valveLabel ? ` (${valveLabel})` : ''} before playing.`,
+        ),
+        timingBadge,
+        pitchBadge,
+        valveBadge,
+      };
+    }
+
+    return {
+      status,
+      statusLabel,
+      locationLabel,
+      detailText: rubyText(
+        [
+          { text: 'この' },
+          { text: '拍', rt: 'はく' },
+          { text: 'の' },
+          { text: '音符', rt: 'おんぷ' },
+          { text: 'を' },
+          { text: '叩', rt: 'たた' },
+          { text: 'きそびれて' },
+          { text: '通', rt: 'とお' },
+          { text: 'り' },
+          { text: '過', rt: 'す' },
+          { text: 'ぎてしまったよ。' },
+        ],
+        'This beat slipped past without an attack.',
+      ),
+      fixTip: rubyText(
+        [
+          { text: 'この' },
+          { text: '小節', rt: 'しょうせつ' },
+          { text: 'のお' },
+          { text: '手本', rt: 'てほん' },
+          { text: 'を1' },
+          { text: '回聞', rt: 'かいき' },
+          { text: 'いてから、75%テンポで' },
+          { text: '目', rt: 'め' },
+          { text: 'で' },
+          { text: '追', rt: 'お' },
+          { text: 'いながら' },
+          { text: '叩', rt: 'たた' },
+          { text: 'いてみよう！' },
+        ],
+        'Hear this bar once, then clap at 75% tempo while tracking each notehead with your eyes.',
+      ),
+      timingBadge,
+      pitchBadge,
+      valveBadge,
+    };
+  }
+
+  // 3. Wrong pitch
+  if (status === 'wrong-pitch') {
+    if (hasTag('d4-1-3-sharp-tendency')) {
+      const centsJaSegments: readonly RubySegment[] =
+        roundedCents !== null
+          ? [{ text: `+${Math.abs(roundedCents)}セント` }]
+          : [{ text: '少', rt: 'すこ' }, { text: 'し' }];
+      const centsEn = roundedCents !== null ? `+${Math.abs(roundedCents)}¢ ` : '';
+      return {
+        status,
+        statusLabel: rubyText(
+          [
+            { text: '音程', rt: 'おんてい' },
+            { text: 'が' },
+            { text: '高', rt: 'たか' },
+            { text: 'め' },
+          ],
+          'Too Sharp',
+        ),
+        locationLabel,
+        detailText: rubyText(
+          [
+            { text: 'レ（D4・' },
+            { text: '運指', rt: 'うんし' },
+            { text: '1-3）の' },
+            { text: '音程', rt: 'おんてい' },
+            { text: 'が' },
+            ...centsJaSegments,
+            { text: '高', rt: 'たか' },
+            { text: 'めになったよ。' },
+            { text: '楽器', rt: 'がっき' },
+            { text: 'のしくみで' },
+            { text: '高', rt: 'たか' },
+            { text: 'くなりやすい' },
+            { text: '音', rt: 'おと' },
+            { text: 'なんだ。' },
+          ],
+          `Written D4 (valves 1-3) ran ${centsEn}sharp—low D naturally leans sharp on B-flat trumpet.`,
+        ),
+        fixTip: rubyText(
+          [
+            { text: '温', rt: 'あたた' },
+            { text: 'かい' },
+            { text: '息', rt: 'いき' },
+            { text: 'でリラックスして、3' },
+            { text: '番抜差管', rt: 'ばんぬきさしかん' },
+            { text: 'を' },
+            { text: '少', rt: 'すこ' },
+            { text: 'し' },
+            { text: '伸', rt: 'の' },
+            { text: 'ばすと' },
+            { text: '真', rt: 'ま' },
+            { text: 'ん' },
+            { text: '中', rt: 'なか' },
+            { text: 'にピタッと' },
+            { text: '合', rt: 'あ' },
+            { text: 'うよ！' },
+          ],
+          'Use warm, relaxed air and nudge the 3rd valve slide out slightly to bring D4 right into tune.',
+        ),
+        timingBadge,
+        pitchBadge,
+        valveBadge,
+      };
+    }
+
+    if (hasTag('wrong-harmonic-partial')) {
+      const detectedWrittenMidi =
+        detectedConcertMidi !== undefined ? detectedConcertMidi - transposeOffset : undefined;
+      const detectedLabels =
+        detectedWrittenMidi !== undefined
+          ? getPitchDisplayLabels(detectedWrittenMidi, transposeOffset)
+          : null;
+      const isHigherPartial =
+        detectedWrittenMidi !== undefined &&
+        expected.writtenMidi !== undefined &&
+        detectedWrittenMidi > expected.writtenMidi;
+      const isLowerPartial =
+        detectedWrittenMidi !== undefined &&
+        expected.writtenMidi !== undefined &&
+        detectedWrittenMidi < expected.writtenMidi;
+
+      const dirJaSegments: readonly RubySegment[] = isHigherPartial
+        ? [{ text: '上', rt: 'うえ' }, { text: 'の' }]
+        : isLowerPartial
+          ? [{ text: '下', rt: 'した' }, { text: 'の' }]
+          : [
+              { text: '上', rt: 'うえ' },
+              { text: 'か' },
+              { text: '下', rt: 'した' },
+              { text: 'の' },
+            ];
+      const dirEn = isHigherPartial ? 'higher ' : isLowerPartial ? 'lower ' : 'neighboring ';
+
+      const detectedNoteSegments: readonly RubySegment[] = detectedLabels
+        ? [
+            { text: '（' },
+            ...solfegeRubySegments(detectedLabels.writtenJa),
+            { text: `・${detectedLabels.writtenEn}）` },
+          ]
+        : [];
+      const detectedEnSuffix = detectedLabels ? ` (${detectedLabels.writtenEn})` : '';
+
+      return {
+        status,
+        statusLabel: rubyText(
+          [{ text: '倍音', rt: 'ばいおん' }, { text: 'ちがい' }],
+          'Wrong Partial',
+        ),
+        locationLabel,
+        detailText: rubyText(
+          [
+            { text: '運指', rt: 'うんし' },
+            ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
+            { text: 'は' },
+            { text: '合', rt: 'あ' },
+            { text: 'っていたけれど、' },
+            { text: '同', rt: 'おな' },
+            { text: 'じ' },
+            { text: '指', rt: 'ゆび' },
+            { text: 'の' },
+            ...dirJaSegments,
+            { text: '倍音', rt: 'ばいおん' },
+            ...detectedNoteSegments,
+            { text: 'に' },
+            { text: '入', rt: 'はい' },
+            { text: 'ったよ。' },
+          ],
+          `Right valves${valveLabel ? ` (${valveLabel})` : ''}, but the horn slotted into a ${dirEn}harmonic partial${detectedEnSuffix}.`,
+        ),
+        fixTip: isHigherPartial
+          ? rubyText(
+              [
+                { text: '吹', rt: 'ふ' },
+                { text: 'く' },
+                { text: '前', rt: 'まえ' },
+                { text: 'に' },
+                ...noteNameSegments,
+                { text: 'を' },
+                { text: '頭', rt: 'あたま' },
+                { text: 'の' },
+                { text: '中', rt: 'なか' },
+                { text: 'で' },
+                { text: '歌', rt: 'うた' },
+                { text: 'って、ゆったりした' },
+                { text: '息', rt: 'いき' },
+                { text: 'のスピードで' },
+                { text: '狙', rt: 'ねら' },
+                { text: 'おう！' },
+              ],
+              `Hear ${writtenPitchName || 'the target note'} in your head first and use a warmer, slightly slower airstream to drop into the right partial.`,
+            )
+          : isLowerPartial
+            ? rubyText(
+                [
+                  { text: '吹', rt: 'ふ' },
+                  { text: 'く' },
+                  { text: '前', rt: 'まえ' },
+                  { text: 'に' },
+                  ...noteNameSegments,
+                  { text: 'を' },
+                  { text: '頭', rt: 'あたま' },
+                  { text: 'の' },
+                  { text: '中', rt: 'なか' },
+                  { text: 'で' },
+                  { text: '歌', rt: 'うた' },
+                  { text: 'って、' },
+                  { text: '唇', rt: 'くちびる' },
+                  { text: 'を' },
+                  { text: '押', rt: 'お' },
+                  { text: 'さずに' },
+                  { text: '息', rt: 'いき' },
+                  { text: 'のスピードを' },
+                  { text: '少', rt: 'すこ' },
+                  { text: 'し' },
+                  { text: '速', rt: 'はや' },
+                  { text: 'めよう！' },
+                ],
+                `Hear ${writtenPitchName || 'the target note'} in your head first and speed up your airstream slightly without pressing the mouthpiece.`,
+              )
+            : rubyText(
+                [
+                  { text: 'お' },
+                  { text: '手本', rt: 'てほん' },
+                  { text: 'の' },
+                  ...noteNameSegments,
+                  { text: 'を' },
+                  { text: '聞', rt: 'き' },
+                  { text: 'いて' },
+                  { text: '頭', rt: 'あたま' },
+                  { text: 'の' },
+                  { text: '中', rt: 'なか' },
+                  { text: 'で' },
+                  { text: '歌', rt: 'うた' },
+                  { text: 'ってから、' },
+                  { text: '息', rt: 'いき' },
+                  { text: 'のスピードで' },
+                  { text: '倍音', rt: 'ばいおん' },
+                  { text: 'を' },
+                  { text: '合', rt: 'あ' },
+                  { text: 'わせよう！' },
+                ],
+                `Hear ${writtenPitchName || 'the target note'}, hum it inside, and aim your airstream for the target partial.`,
+              ),
+        timingBadge,
+        pitchBadge,
+        valveBadge,
+      };
+    }
+
+    if (hasTag('in-bar-accidental-slip')) {
+      return {
+        status,
+        statusLabel: rubyText(
+          [{ text: '臨時記号', rt: 'りんじきごう' }, { text: 'ちがい' }],
+          'Accidental Slip',
+        ),
+        locationLabel,
+        detailText: rubyText(
+          [
+            ...noteNameSegments,
+            { text: 'の' },
+            { text: '小節内', rt: 'しょうせつない' },
+            { text: 'の' },
+            { text: '臨時記号', rt: 'りんじきごう' },
+            { text: '（♯・♭）を' },
+            { text: '見落', rt: 'みお' },
+            { text: 'として、' },
+            { text: '半音', rt: 'はんおん' },
+            { text: 'ずれたよ。' },
+          ],
+          `Missed the in-bar accidental on ${writtenPitchName || 'this note'} and landed a half-step off.`,
+        ),
+        fixTip: rubyText(
+          [
+            { text: '小節', rt: 'しょうせつ' },
+            { text: 'の' },
+            { text: '終', rt: 'お' },
+            { text: 'わりまで' },
+            { text: '臨時記号', rt: 'りんじきごう' },
+            { text: 'が' },
+            { text: '続', rt: 'つづ' },
+            { text: 'くよ！' },
+            { text: '運指', rt: 'うんし' },
+            ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
+            { text: 'を' },
+            { text: '確', rt: 'たし' },
+            { text: 'かめてもう1' },
+            { text: '回吹', rt: 'かいふ' },
+            { text: 'こう。' },
+          ],
+          `Accidentals stay active until the barline—check valves${valveLabel ? ` (${valveLabel})` : ''} and play this bar once more.`,
+        ),
+        timingBadge,
+        pitchBadge,
+        valveBadge,
+      };
+    }
+
+    const isSharp =
+      (roundedCents !== null && roundedCents > 0) ||
+      (detectedConcertMidi !== undefined &&
+        expected.concertMidi !== undefined &&
+        detectedConcertMidi > expected.concertMidi);
+    const isFlat =
+      (roundedCents !== null && roundedCents < 0) ||
+      (detectedConcertMidi !== undefined &&
+        expected.concertMidi !== undefined &&
+        detectedConcertMidi < expected.concertMidi);
+
+    const statusLabel = rubyText(
+      [{ text: '音程', rt: 'おんてい' }, { text: 'ちがい' }],
+      'Wrong Pitch',
+    );
+
+    if (isSharp) {
+      const centsJa = roundedCents !== null ? `+${Math.abs(roundedCents)}セント` : '';
+      const centsEn = roundedCents !== null ? `+${Math.abs(roundedCents)}¢ ` : '';
+      return {
+        status,
+        statusLabel,
+        locationLabel,
+        detailText: rubyText(
+          [
+            ...noteNameSegments,
+            { text: 'を' },
+            { text: '狙', rt: 'ねら' },
+            { text: 'ったけれど、' },
+            { text: '音程', rt: 'おんてい' },
+            { text: `が${centsJa}` },
+            { text: '高', rt: 'たか' },
+            { text: 'めにずれたよ。' },
+          ],
+          `Aimed for ${writtenPitchName || 'this note'}, but the pitch landed ${centsEn}too sharp.`,
+        ),
+        fixTip: rubyText(
+          [
+            { text: '運指', rt: 'うんし' },
+            ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
+            { text: 'を' },
+            { text: '確', rt: 'たし' },
+            { text: 'かめて、' },
+            { text: '口元', rt: 'くちもと' },
+            { text: 'をゆるめた' },
+            { text: '温', rt: 'あたた' },
+            { text: 'かい' },
+            { text: '息', rt: 'いき' },
+            { text: 'で' },
+            { text: '少', rt: 'すこ' },
+            { text: 'し' },
+            { text: '低', rt: 'ひく' },
+            { text: 'めに' },
+            { text: '狙', rt: 'ねら' },
+            { text: 'ってみよう！' },
+          ],
+          `Double-check valves${valveLabel ? ` (${valveLabel})` : ''} and relax your embouchure with warmer air to bring the pitch down.`,
+        ),
+        timingBadge,
+        pitchBadge,
+        valveBadge,
+      };
+    }
+
+    if (isFlat) {
+      const centsJa = roundedCents !== null ? `−${Math.abs(roundedCents)}セント` : '';
+      const centsEn = roundedCents !== null ? `−${Math.abs(roundedCents)}¢ ` : '';
+      return {
+        status,
+        statusLabel,
+        locationLabel,
+        detailText: rubyText(
+          [
+            ...noteNameSegments,
+            { text: 'を' },
+            { text: '狙', rt: 'ねら' },
+            { text: 'ったけれど、' },
+            { text: '音程', rt: 'おんてい' },
+            { text: `が${centsJa}` },
+            { text: '低', rt: 'ひく' },
+            { text: 'めにずれたよ。' },
+          ],
+          `Aimed for ${writtenPitchName || 'this note'}, but the pitch landed ${centsEn}too flat.`,
+        ),
+        fixTip: rubyText(
+          [
+            { text: '運指', rt: 'うんし' },
+            ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
+            { text: 'を' },
+            { text: '確', rt: 'たし' },
+            { text: 'かめて、お' },
+            { text: '腹', rt: 'なか' },
+            { text: 'からまっすぐ' },
+            { text: '速', rt: 'はや' },
+            { text: 'めの' },
+            { text: '息', rt: 'いき' },
+            { text: 'を' },
+            { text: '送', rt: 'おく' },
+            { text: 'って' },
+            { text: '音', rt: 'おと' },
+            { text: 'を' },
+            { text: '立', rt: 'た' },
+            { text: 'ち' },
+            { text: '上', rt: 'あ' },
+            { text: 'げよう！' },
+          ],
+          `Double-check valves${valveLabel ? ` (${valveLabel})` : ''} and support with a firmer, faster airstream to lift the pitch.`,
+        ),
+        timingBadge,
+        pitchBadge,
+        valveBadge,
+      };
+    }
+
+    return {
+      status,
+      statusLabel,
+      locationLabel,
+      detailText: rubyText(
+        [
+          ...noteNameSegments,
+          { text: 'の' },
+          { text: '音', rt: 'おと' },
+          { text: 'がマイクにはっきり' },
+          { text: '届', rt: 'とど' },
+          { text: 'かなかったよ。' },
+        ],
+        `The mic couldn't lock onto a steady pitch for ${writtenPitchName || 'this note'}.`,
+      ),
+      fixTip: rubyText(
+        [
+          { text: '運指', rt: 'うんし' },
+          ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
+          { text: 'を' },
+          { text: '押', rt: 'お' },
+          { text: 'さえて、まっすぐはっきりした' },
+          { text: '息', rt: 'いき' },
+          { text: 'で1' },
+          { text: '音', rt: 'おん' },
+          { text: 'ずつ' },
+          { text: '鳴', rt: 'な' },
+          { text: 'らしてみよう！' },
+        ],
+        `Set valves${valveLabel ? ` (${valveLabel})` : ''} firmly and blow a clear, steady tone toward the mic.`,
+      ),
+      timingBadge,
+      pitchBadge,
+      valveBadge,
+    };
+  }
+
+  // 4. Early timing
+  if (status === 'early') {
+    const statusLabel = rubyText(
+      [{ text: '少', rt: 'すこ' }, { text: 'し' }, { text: '早', rt: 'はや' }, { text: 'い' }],
+      'Early',
+    );
+
+    if (hasTag('compressed-dotted-rhythm')) {
+      return {
+        status,
+        statusLabel,
+        locationLabel,
+        detailText: rubyText(
+          [
+            { text: '付点音符', rt: 'ふてんおんぷ' },
+            { text: 'のあとの' },
+            { text: '音', rt: 'おと' },
+            { text: `が${absMs !== null ? `${absMs}ms` : ''}` },
+            { text: '早', rt: 'はや' },
+            { text: 'く' },
+            { text: '飛', rt: 'と' },
+            { text: 'び' },
+            { text: '出', rt: 'だ' },
+            { text: 'して、リズムが' },
+            { text: '詰', rt: 'つ' },
+            { text: 'まったよ。' },
+          ],
+          `This note jumped in ${absMs !== null ? `${absMs}ms ` : ''}early, compressing the dotted rhythm.`,
+        ),
+        fixTip: rubyText(
+          [
+            { text: '付点', rt: 'ふてん' },
+            { text: 'の' },
+            { text: '長', rt: 'なが' },
+            { text: 'さを「タ・ア・ア」と' },
+            { text: '八分音符', rt: 'はちぶおんぷ' },
+            { text: '3つぶん' },
+            { text: '待', rt: 'ま' },
+            { text: 'ってから' },
+            { text: '入', rt: 'はい' },
+            { text: 'ろう！' },
+          ],
+          'Count three full eighth-note pulses ("1 & 2") through the dotted note before entering on the "&".',
+        ),
+        timingBadge,
+        pitchBadge,
+        valveBadge,
+      };
+    }
+
+    if (hasTag('rushing-silent-bar') || expected.isSilentMetronomeBar) {
+      return {
+        status,
+        statusLabel,
+        locationLabel,
+        detailText: rubyText(
+          [
+            { text: '消', rt: 'き' },
+            { text: 'えるメトロノームの' },
+            { text: '小節', rt: 'しょうせつ' },
+            { text: `で、${absMs !== null ? `${absMs}ms` : ''}` },
+            { text: '早', rt: 'はや' },
+            { text: 'く' },
+            { text: '走', rt: 'はし' },
+            { text: 'ってしまったよ。' },
+          ],
+          `In the silent-metronome bar, this note rushed ${absMs !== null ? `${absMs}ms ` : ''}ahead of the beat.`,
+        ),
+        fixTip: rubyText(
+          [
+            { text: '音', rt: 'おと' },
+            { text: 'が' },
+            { text: '消', rt: 'き' },
+            { text: 'えても' },
+            { text: '心', rt: 'こころ' },
+            { text: 'の' },
+            { text: '中', rt: 'なか' },
+            { text: 'で「1・と・2・と」とゆったり' },
+            { text: '数', rt: 'かぞ' },
+            { text: 'えて、' },
+            { text: '拍', rt: 'はく' },
+            { text: 'を' },
+            { text: '待', rt: 'ま' },
+            { text: 'とう！' },
+          ],
+          'Count a calm "1 & 2 &" inside during silent bars so you wait for the true beat.',
+        ),
+        timingBadge,
+        pitchBadge,
+        valveBadge,
+      };
+    }
+
+    return {
+      status,
+      statusLabel,
+      locationLabel,
+      detailText: rubyText(
+        [
+          ...(isPitchedNote ? [...noteNameSegments, { text: 'が' }] : []),
+          { text: '拍', rt: 'はく' },
+          { text: `より${absMs !== null ? `${absMs}ms` : ''}` },
+          { text: '早', rt: 'はや' },
+          { text: 'く' },
+          { text: '入', rt: 'はい' },
+          { text: 'ってしまったよ。' },
+        ],
+        `${isPitchedNote && writtenPitchName ? `${writtenPitchName} entered ` : 'Entered '}${absMs !== null ? `${absMs}ms ` : ''}ahead of the beat.`,
+      ),
+      fixTip: rubyText(
+        [
+          { text: 'メトロノームのクリックをもう' },
+          { text: '一瞬', rt: 'いっしゅん' },
+          { text: 'だけ' },
+          { text: '待', rt: 'ま' },
+          { text: 'って、' },
+          { text: '拍', rt: 'はく' },
+          { text: 'の' },
+          { text: '真', rt: 'ま' },
+          { text: 'ん' },
+          { text: '中', rt: 'なか' },
+          { text: 'に' },
+          { text: '合', rt: 'あ' },
+          { text: 'わせてみよう！' },
+        ],
+        'Wait a split second longer and aim to land right in the center of the metronome click.',
+      ),
+      timingBadge,
+      pitchBadge,
+      valveBadge,
+    };
+  }
+
+  // 5. Late timing
+  if (status === 'late') {
+    const statusLabel = rubyText(
+      [{ text: '少', rt: 'すこ' }, { text: 'し' }, { text: '遅', rt: 'おそ' }, { text: 'い' }],
+      'Late',
+    );
+
+    if (hasTag('dragging-silent-bar') || expected.isSilentMetronomeBar) {
+      return {
+        status,
+        statusLabel,
+        locationLabel,
+        detailText: rubyText(
+          [
+            { text: '消', rt: 'き' },
+            { text: 'えるメトロノームの' },
+            { text: '小節', rt: 'しょうせつ' },
+            { text: `で、${absMs !== null ? `${absMs}ms` : ''}` },
+            { text: '遅', rt: 'おく' },
+            { text: 'れてしまったよ。' },
+          ],
+          `In the silent-metronome bar, this note dragged ${absMs !== null ? `${absMs}ms ` : ''}behind the beat.`,
+        ),
+        fixTip: rubyText(
+          [
+            { text: '行進', rt: 'こうしん' },
+            { text: 'するみたいに' },
+            { text: '一定', rt: 'いってい' },
+            { text: 'のテンポを' },
+            { text: '体', rt: 'からだ' },
+            { text: 'で' },
+            { text: '刻', rt: 'きざ' },
+            { text: 'み' },
+            { text: '続', rt: 'つづ' },
+            { text: 'けて、' },
+            { text: '前向', rt: 'まえむ' },
+            { text: 'きに' },
+            { text: '入', rt: 'はい' },
+            { text: 'ろう！' },
+          ],
+          'Keep a steady marching pulse in your body so the silent bar never slows down.',
+        ),
+        timingBadge,
+        pitchBadge,
+        valveBadge,
+      };
+    }
+
+    return {
+      status,
+      statusLabel,
+      locationLabel,
+      detailText: rubyText(
+        [
+          ...(isPitchedNote ? [...noteNameSegments, { text: 'が' }] : []),
+          { text: '拍', rt: 'はく' },
+          { text: `より${absMs !== null ? `${absMs}ms` : ''}` },
+          { text: '遅', rt: 'おく' },
+          { text: 'れて' },
+          { text: '入', rt: 'はい' },
+          { text: 'ったよ。' },
+        ],
+        `${isPitchedNote && writtenPitchName ? `${writtenPitchName} arrived ` : 'Arrived '}${absMs !== null ? `${absMs}ms ` : ''}behind the beat.`,
+      ),
+      fixTip:
+        isPitchedNote && valveLabel
+          ? rubyText(
+              [
+                { text: '前', rt: 'まえ' },
+                { text: 'の' },
+                { text: '拍', rt: 'はく' },
+                { text: 'のうちに' },
+                { text: '運指', rt: 'うんし' },
+                { text: `（${valveLabel}）を` },
+                { text: '先', rt: 'さき' },
+                { text: 'に' },
+                { text: '準備', rt: 'じゅんび' },
+                { text: 'しておくと、' },
+                { text: '拍', rt: 'はく' },
+                { text: 'にピタッと' },
+                { text: '間', rt: 'ま' },
+                { text: 'に' },
+                { text: '合', rt: 'あ' },
+                { text: 'うよ！' },
+              ],
+              `Pre-set your valves (${valveLabel}) a beat early so you can attack right on the click.`,
+            )
+          : rubyText(
+              [
+                { text: '次', rt: 'つぎ' },
+                { text: 'の' },
+                { text: '音符', rt: 'おんぷ' },
+                { text: 'を' },
+                { text: '少', rt: 'すこ' },
+                { text: 'し' },
+                { text: '先', rt: 'さき' },
+                { text: 'の' },
+                { text: '目', rt: 'め' },
+                { text: 'で' },
+                { text: '見', rt: 'み' },
+                { text: 'ておくと、' },
+                { text: '拍', rt: 'はく' },
+                { text: 'にピタッと' },
+                { text: '間', rt: 'ま' },
+                { text: 'に' },
+                { text: '合', rt: 'あ' },
+                { text: 'うよ！' },
+              ],
+              'Look one beat ahead with your eyes so your hands are ready right on the click.',
+            ),
+      timingBadge,
+      pitchBadge,
+      valveBadge,
+    };
+  }
+
+  // 6. Correct status — check nuance tags first (D4 1-3 sharp, hold duration, breath cut, dotted/silent tags)
+  if (hasTag('d4-1-3-sharp-tendency')) {
+    const centsJaSegments: readonly RubySegment[] =
+      roundedCents !== null
+        ? [{ text: `+${Math.abs(roundedCents)}セント` }]
+        : [{ text: '少', rt: 'すこ' }, { text: 'し' }];
+    const centsEn = roundedCents !== null ? `+${Math.abs(roundedCents)}¢ ` : '';
+    return {
+      status,
+      statusLabel: rubyText(
+        [
+          { text: 'OK・' },
+          { text: '少', rt: 'すこ' },
+          { text: 'し' },
+          { text: '高', rt: 'たか' },
+          { text: 'め' },
+        ],
+        'Good · Slightly Sharp',
+      ),
+      locationLabel,
+      detailText: rubyText(
+        [
+          { text: 'レ（D4・' },
+          { text: '運指', rt: 'うんし' },
+          { text: '1-3）のリズムはバッチリだけど、' },
+          { text: '音程', rt: 'おんてい' },
+          { text: 'が' },
+          ...centsJaSegments,
+          { text: '高', rt: 'たか' },
+          { text: 'めだったよ。' },
+        ],
+        `Timing on D4 (valves 1-3) was right on, though the pitch leaned ${centsEn}sharp.`,
+      ),
+      fixTip: rubyText(
+        [
+          { text: '温', rt: 'あたた' },
+          { text: 'かい' },
+          { text: '息', rt: 'いき' },
+          { text: 'でリラックスして、3' },
+          { text: '番抜差管', rt: 'ばんぬきさしかん' },
+          { text: 'を' },
+          { text: '少', rt: 'すこ' },
+          { text: 'し' },
+          { text: '伸', rt: 'の' },
+          { text: 'ばすと' },
+          { text: '真', rt: 'ま' },
+          { text: 'ん' },
+          { text: '中', rt: 'なか' },
+          { text: 'にピタッと' },
+          { text: '合', rt: 'あ' },
+          { text: 'うよ！' },
+        ],
+        'Use warm, relaxed air and nudge the 3rd valve slide out slightly to center D4.',
+      ),
+      timingBadge,
+      pitchBadge,
+      valveBadge,
+    };
+  }
+
+  const holdLengthJaSegments: readonly RubySegment[] =
+    holdPercent !== null
+      ? [{ text: '（' }, { text: '長', rt: 'なが' }, { text: `さ ${holdPercent}%）` }]
+      : [];
+
+  if (hasTag('early-breath-cut')) {
+    return {
+      status,
+      statusLabel: rubyText(
+        [
+          { text: 'OK・' },
+          { text: '息', rt: 'いき' },
+          { text: 'が' },
+          { text: '短', rt: 'みじか' },
+          { text: 'め' },
+        ],
+        'Good · Short Breath',
+      ),
+      locationLabel,
+      detailText: rubyText(
+        [
+          { text: '入', rt: 'はい' },
+          { text: 'りはピッタリだったけど、' },
+          { text: '息', rt: 'いき' },
+          { text: 'が' },
+          { text: '途中', rt: 'とちゅう' },
+          { text: 'で' },
+          { text: '切', rt: 'き' },
+          { text: 'れて' },
+          { text: '短', rt: 'みじか' },
+          { text: 'くなったよ' },
+          ...holdLengthJaSegments,
+          { text: '。' },
+        ],
+        `Your entrance was right on, but the tone cut off early${holdPercent !== null ? ` (${holdPercent}% length)` : ''}.`,
+      ),
+      fixTip: rubyText(
+        [
+          { text: '吹', rt: 'ふ' },
+          { text: 'く' },
+          { text: '前', rt: 'まえ' },
+          { text: 'に' },
+          { text: '楽', rt: 'らく' },
+          { text: 'にたっぷり' },
+          { text: '息', rt: 'いき' },
+          { text: 'を' },
+          { text: '吸', rt: 'す' },
+          { text: 'って、' },
+          { text: '次', rt: 'つぎ' },
+          { text: 'の' },
+          { text: '拍', rt: 'はく' },
+          { text: 'の' },
+          { text: '直前', rt: 'ちょくぜん' },
+          { text: 'までふっくら' },
+          { text: '伸', rt: 'の' },
+          { text: 'ばそう！' },
+        ],
+        'Take a calm, full breath before blowing and support the tone right up to the next beat.',
+      ),
+      timingBadge,
+      pitchBadge,
+      valveBadge,
+    };
+  }
+
+  if (hasTag('hold-duration-short')) {
+    return {
+      status,
+      statusLabel: rubyText(
+        [
+          { text: 'OK・' },
+          { text: '少', rt: 'すこ' },
+          { text: 'し' },
+          { text: '短', rt: 'みじか' },
+          { text: 'い' },
+        ],
+        'Good · Held Short',
+      ),
+      locationLabel,
+      detailText: rubyText(
+        [
+          { text: '入', rt: 'はい' },
+          { text: 'りはバッチリだったけど、' },
+          { text: '音', rt: 'おと' },
+          { text: 'の' },
+          { text: '終', rt: 'お' },
+          { text: 'わりより' },
+          { text: '少', rt: 'すこ' },
+          { text: 'し' },
+          { text: '早', rt: 'はや' },
+          { text: 'く' },
+          { text: '離', rt: 'はな' },
+          { text: 'してしまったよ' },
+          ...holdLengthJaSegments,
+          { text: '。' },
+        ],
+        `Your attack was right on, but you released the note too early${holdPercent !== null ? ` (${holdPercent}% length)` : ''}.`,
+      ),
+      fixTip: rubyText(
+        [
+          { text: '「ターー」と' },
+          { text: '拍', rt: 'はく' },
+          { text: 'のさいごまで' },
+          { text: '数', rt: 'かぞ' },
+          { text: 'えながら、' },
+          { text: '次', rt: 'つぎ' },
+          { text: 'の' },
+          { text: '拍', rt: 'はく' },
+          { text: 'の' },
+          { text: '直前', rt: 'ちょくぜん' },
+          { text: 'まで' },
+          { text: '押', rt: 'お' },
+          { text: 'し' },
+          { text: '切', rt: 'き' },
+          { text: 'ってみよう！' },
+        ],
+        'Count the full beat value out loud and keep holding until right before the next beat.',
+      ),
+      timingBadge,
+      pitchBadge,
+      valveBadge,
+    };
+  }
+
+  if (hasTag('hold-duration-long')) {
+    return {
+      status,
+      statusLabel: rubyText(
+        [
+          { text: 'OK・' },
+          { text: '少', rt: 'すこ' },
+          { text: 'し' },
+          { text: '長', rt: 'なが' },
+          { text: 'い' },
+        ],
+        'Good · Held Long',
+      ),
+      locationLabel,
+      detailText: rubyText(
+        [
+          { text: '入', rt: 'はい' },
+          { text: 'りはバッチリだったけど、' },
+          { text: '書', rt: 'か' },
+          { text: 'かれた' },
+          { text: '長', rt: 'なが' },
+          { text: 'さより' },
+          { text: '少', rt: 'すこ' },
+          { text: 'し' },
+          { text: '長', rt: 'なが' },
+          { text: 'く' },
+          { text: '伸', rt: 'の' },
+          { text: 'ばしすぎたよ' },
+          ...holdLengthJaSegments,
+          { text: '。' },
+        ],
+        `Your attack was right on, but you held past its written length${holdPercent !== null ? ` (${holdPercent}% length)` : ''}.`,
+      ),
+      fixTip: rubyText(
+        [
+          { text: '音符', rt: 'おんぷ' },
+          { text: 'が' },
+          { text: '終', rt: 'お' },
+          { text: 'わる' },
+          { text: '拍', rt: 'はく' },
+          { text: 'でパッと' },
+          { text: '離', rt: 'はな' },
+          { text: 'すと、' },
+          { text: '次', rt: 'つぎ' },
+          { text: 'の' },
+          { text: '休符', rt: 'きゅうふ' },
+          { text: 'や' },
+          { text: '音符', rt: 'おんぷ' },
+          { text: 'がスッキリ' },
+          { text: '決', rt: 'き' },
+          { text: 'まるよ！' },
+        ],
+        'Lift off crisply right as the written beat ends so the next rest or note stays clean.',
+      ),
+      timingBadge,
+      pitchBadge,
+      valveBadge,
+    };
+  }
+
+  if (hasTag('compressed-dotted-rhythm')) {
+    return {
+      status,
+      statusLabel: rubyText(
+        [
+          { text: '付点', rt: 'ふてん' },
+          { text: 'が' },
+          { text: '詰', rt: 'つ' },
+          { text: 'まった' },
+        ],
+        'Tight Dotted',
+      ),
+      locationLabel,
+      detailText: rubyText(
+        [
+          { text: '付点音符', rt: 'ふてんおんぷ' },
+          { text: 'のあとの' },
+          { text: '音', rt: 'おと' },
+          { text: 'が' },
+          { text: '少', rt: 'すこ' },
+          { text: 'し' },
+          { text: '縮', rt: 'ちぢ' },
+          { text: 'んで、3' },
+          { text: '連符', rt: 'れんぷ' },
+          { text: 'っぽく' },
+          { text: '詰', rt: 'つ' },
+          { text: 'まってしまったよ。' },
+        ],
+        'The dotted rhythm got slightly compressed, squeezing the short note too early.',
+      ),
+      fixTip: rubyText(
+        [
+          { text: '頭', rt: 'あたま' },
+          { text: 'の' },
+          { text: '中', rt: 'なか' },
+          { text: 'で「タ・ア・ア」と' },
+          { text: '八分音符', rt: 'はちぶおんぷ' },
+          { text: 'を3つ' },
+          { text: '数', rt: 'かぞ' },
+          { text: 'えてから' },
+          { text: '次', rt: 'つぎ' },
+          { text: 'の' },
+          { text: '音', rt: 'おと' },
+          { text: 'に' },
+          { text: '入', rt: 'はい' },
+          { text: 'ろう！' },
+        ],
+        'Count three full eighth-note pulses ("1 & 2") inside before playing the short "&" note.',
+      ),
+      timingBadge,
+      pitchBadge,
+      valveBadge,
+    };
+  }
+
+  if (hasTag('rushing-silent-bar')) {
+    return {
+      status,
+      statusLabel: rubyText(
+        [
+          { text: '無音', rt: 'むおん' },
+          { text: 'で' },
+          { text: '走', rt: 'はし' },
+          { text: 'りぎみ' },
+        ],
+        'Rushing Silent Bar',
+      ),
+      locationLabel,
+      detailText: rubyText(
+        [
+          { text: 'メトロノームが' },
+          { text: '消', rt: 'き' },
+          { text: 'えた' },
+          { text: '小節', rt: 'しょうせつ' },
+          { text: 'で、テンポが' },
+          { text: '少', rt: 'すこ' },
+          { text: 'し' },
+          { text: '前', rt: 'まえ' },
+          { text: 'に' },
+          { text: '走', rt: 'はし' },
+          { text: 'ったよ。' },
+        ],
+        'You sped up slightly during this silent-metronome bar.',
+      ),
+      fixTip: rubyText(
+        [
+          { text: '体', rt: 'からだ' },
+          { text: 'の' },
+          { text: '中', rt: 'なか' },
+          { text: 'で「1・と・2・と」をゆっくり' },
+          { text: '感', rt: 'かん' },
+          { text: 'じ' },
+          { text: '続', rt: 'つづ' },
+          { text: 'けて、' },
+          { text: '一定', rt: 'いってい' },
+          { text: 'のスピードを' },
+          { text: '保', rt: 'たも' },
+          { text: 'とう！' },
+        ],
+        'Keep feeling a calm internal "1 & 2 &" pulse so your tempo stays steady without the click.',
+      ),
+      timingBadge,
+      pitchBadge,
+      valveBadge,
+    };
+  }
+
+  if (hasTag('dragging-silent-bar')) {
+    return {
+      status,
+      statusLabel: rubyText(
+        [
+          { text: '無音', rt: 'むおん' },
+          { text: 'で' },
+          { text: '遅', rt: 'おく' },
+          { text: 'れぎみ' },
+        ],
+        'Dragging Silent Bar',
+      ),
+      locationLabel,
+      detailText: rubyText(
+        [
+          { text: 'メトロノームが' },
+          { text: '消', rt: 'き' },
+          { text: 'えた' },
+          { text: '小節', rt: 'しょうせつ' },
+          { text: 'で、テンポが' },
+          { text: '少', rt: 'すこ' },
+          { text: 'しゆっくりになったよ。' },
+        ],
+        'Your tempo slowed down slightly during this silent-metronome bar.',
+      ),
+      fixTip: rubyText(
+        [
+          { text: '行進', rt: 'こうしん' },
+          { text: 'するみたいに' },
+          { text: '前向', rt: 'まえむ' },
+          { text: 'きなビートを' },
+          { text: '心', rt: 'こころ' },
+          { text: 'の' },
+          { text: '中', rt: 'なか' },
+          { text: 'で' },
+          { text: '刻', rt: 'きざ' },
+          { text: 'み' },
+          { text: '続', rt: 'つづ' },
+          { text: 'けよう！' },
+        ],
+        'Imagine marching steadily forward to keep the internal pulse moving through the silent bar.',
+      ),
+      timingBadge,
+      pitchBadge,
+      valveBadge,
+    };
+  }
+
+  // Pure celebration for spotless correct notes!
+  const perfectStatusLabel = rubyText([{ text: 'ピッタリ！' }], 'Spot On!');
+  const timingSummary = absMs !== null ? `±${absMs}ms` : null;
+
+  if (isPitchedNote && pitchLabels) {
+    return {
+      status,
+      statusLabel: perfectStatusLabel,
+      locationLabel,
+      detailText: rubyText(
+        [
+          ...noteNameSegments,
+          { text: 'の' },
+          { text: '入', rt: 'はい' },
+          { text: 'りも' },
+          { text: '音程', rt: 'おんてい' },
+          { text: `もバッチリ！${timingSummary ? `（${timingSummary}）` : ''}まっすぐきれいに` },
+          { text: '響', rt: 'ひび' },
+          { text: 'いたよ。' },
+        ],
+        `Spot-on timing and centered pitch on ${writtenPitchName}${timingSummary ? ` (${timingSummary})` : ''}—clear, radiant tone!`,
+      ),
+      fixTip: rubyText(
+        [
+          { text: 'この' },
+          { text: '気持', rt: 'きも' },
+          { text: 'ちいい' },
+          { text: '息', rt: 'いき' },
+          { text: 'とタイミングの' },
+          { text: '感覚', rt: 'かんかく' },
+          { text: 'を、つぎの' },
+          { text: '音符', rt: 'おんぷ' },
+          { text: 'にもつなげよう！' },
+        ],
+        'Carry this exact relaxed airflow and steady pulse right into the next note!',
+      ),
+      timingBadge,
+      pitchBadge,
+      valveBadge,
+    };
+  }
+
+  return {
+    status,
+    statusLabel: perfectStatusLabel,
+    locationLabel,
+    detailText: rubyText(
+      [
+        { text: 'タイミングがバッチリ' },
+        { text: '合', rt: 'あ' },
+        { text: `ったよ！${timingSummary ? `（${timingSummary}）` : ''}` },
+        { text: '気持', rt: 'きも' },
+        { text: 'ちいいビートだね。' },
+      ],
+      `Right on the beat${timingSummary ? ` (${timingSummary})` : ''}! Crisp, steady rhythm.`,
+    ),
+    fixTip: rubyText(
+      [
+        { text: 'この' },
+        { text: '安定', rt: 'あんてい' },
+        { text: 'したテンポのまま、つぎの' },
+        { text: '小節', rt: 'しょうせつ' },
+        { text: 'も' },
+        { text: '自信', rt: 'じしん' },
+        { text: 'をもって' },
+        { text: '進', rt: 'すす' },
+        { text: 'もう！' },
+      ],
+      'Keep this exact steady groove locked in as you move to the next bar!',
+    ),
+    timingBadge,
+    pitchBadge,
+    valveBadge,
+  };
 }

@@ -1,5 +1,10 @@
-import type { Locale, NoteEvaluation, ScoreTimelineEvent } from '@sakiko/pedagogy';
-import { css, html, LitElement, svg } from 'lit';
+import type {
+  Locale,
+  NoteEvaluation,
+  NoteEvaluationStatus,
+  ScoreTimelineEvent,
+} from '@sakiko/pedagogy';
+import { css, html, LitElement, nothing, svg } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import type {
   EventGeometry,
@@ -24,6 +29,72 @@ export interface OnpuScoreReadyDetail {
 export interface OnpuEventSelectDetail {
   readonly sourceId: string;
   readonly eventIndex: number;
+  readonly measureIndex: number;
+}
+
+const nullableNumberConverter = {
+  fromAttribute(value: string | null): number | null {
+    if (value === null || value.trim() === '') return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  },
+  toAttribute(value: number | null): string | null {
+    return value === null || !Number.isFinite(value) ? null : String(value);
+  },
+};
+
+function getEvaluationSeverity(status: NoteEvaluationStatus): number {
+  switch (status) {
+    case 'false-attack':
+      return 4;
+    case 'missed':
+      return 3;
+    case 'wrong-pitch':
+      return 2;
+    case 'early':
+    case 'late':
+      return 1;
+    case 'correct':
+      return 0;
+  }
+}
+
+/**
+ * Resolves the evaluation to display for a printed score event index.
+ * Matches by `ev.expected.printedEventIndex === printedIndex` (falling back to
+ * `evaluations[printedIndex]` when `expected?.printedEventIndex` is absent).
+ * When a printed note was played multiple times (e.g. repeat barline / volta),
+ * prefers the worst status (`false-attack` > `missed` > `wrong-pitch` > `early`/`late` > `correct`).
+ */
+export function resolvePrintedEventEvaluation(
+  evaluations: readonly NoteEvaluation[],
+  printedIndex: number,
+): NoteEvaluation | undefined {
+  if (evaluations.length === 0) return undefined;
+  let best: NoteEvaluation | undefined;
+  let hasExplicitPrintedIndices = false;
+
+  for (const ev of evaluations) {
+    const printedIdx = ev.expected?.printedEventIndex;
+    if (typeof printedIdx === 'number') {
+      hasExplicitPrintedIndices = true;
+      if (printedIdx === printedIndex) {
+        if (!best || getEvaluationSeverity(ev.status) > getEvaluationSeverity(best.status)) {
+          best = ev;
+        }
+      }
+    }
+  }
+
+  if (best) return best;
+  if (!hasExplicitPrintedIndices) {
+    return evaluations[printedIndex];
+  }
+  const fallback = evaluations[printedIndex];
+  if (fallback && typeof fallback.expected?.printedEventIndex !== 'number') {
+    return fallback;
+  }
+  return undefined;
 }
 
 export interface OverlayEventPin {
@@ -281,6 +352,11 @@ export class OnpuScoreStage extends LitElement {
     rhythmSyllables: { attribute: false },
     fingerings: { attribute: false },
     evaluations: { attribute: false },
+    selectedEventIndex: { attribute: 'selected-event-index', converter: nullableNumberConverter },
+    highlightMeasureIndex: {
+      attribute: 'highlight-measure-index',
+      converter: nullableNumberConverter,
+    },
     phraseSlurs: { attribute: false },
     breathMarks: { attribute: false },
     accessibleSummary: { type: String, attribute: 'accessible-summary' },
@@ -304,6 +380,8 @@ export class OnpuScoreStage extends LitElement {
   declare rhythmSyllables: readonly string[];
   declare fingerings: readonly string[];
   declare evaluations: readonly NoteEvaluation[];
+  declare selectedEventIndex: number | null;
+  declare highlightMeasureIndex: number | null;
   declare phraseSlurs: readonly ScoreSlurSpan[];
   declare breathMarks: readonly number[];
   declare accessibleSummary: string;
@@ -334,6 +412,8 @@ export class OnpuScoreStage extends LitElement {
     this.rhythmSyllables = [];
     this.fingerings = [];
     this.evaluations = [];
+    this.selectedEventIndex = null;
+    this.highlightMeasureIndex = null;
     this.phraseSlurs = [];
     this.breathMarks = [];
     this.accessibleSummary = '';
@@ -592,9 +672,60 @@ export class OnpuScoreStage extends LitElement {
       border: 0;
     }
 
+    .measure-spotlight {
+      pointer-events: none;
+    }
+
+    .eval-pin-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .eval-pin-btn:focus-visible {
+      outline: 2.5px solid var(--onpu-cyan, #16b8e5);
+      outline-offset: 2px;
+    }
+
+    .eval-pin-badge {
+      transition: opacity var(--onpu-duration-instant, 90ms) ease-out;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .eval-pin-btn:hover .eval-pin-hover-ring {
+        opacity: 1;
+      }
+    }
+
+    .eval-pin-hover-ring {
+      opacity: 0;
+      transition: opacity var(--onpu-duration-instant, 90ms) ease-out;
+    }
+
+    .eval-selected-notehead-ring {
+      fill: rgba(242, 183, 41, 0.22);
+      stroke: var(--onpu-pink, #f54ea2);
+      stroke-width: 2.4;
+      filter: drop-shadow(0 0 4px rgba(245, 78, 162, 0.45));
+    }
+
+    .eval-selected-badge-ring {
+      fill: none;
+      stroke: var(--onpu-pink-strong, #c41d72);
+      stroke-width: 2.2;
+    }
+
+    .eval-selected-badge-halo {
+      fill: none;
+      stroke: var(--onpu-gold, #f2b729);
+      stroke-width: 1.6;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .playhead-line,
-      .playhead-cap {
+      .playhead-cap,
+      .eval-pin-badge,
+      .eval-pin-hover-ring {
         transition: none;
       }
     }
@@ -727,7 +858,7 @@ export class OnpuScoreStage extends LitElement {
           staffBottom,
           syllable: this.rhythmSyllables[idx],
           fingering: this.fingerings[idx],
-          evaluation: this.evaluations[idx],
+          evaluation: resolvePrintedEventEvaluation(this.evaluations, idx),
         };
       });
 
@@ -761,80 +892,227 @@ export class OnpuScoreStage extends LitElement {
     );
   }
 
-  private renderEvaluationPin(pin: OverlayEventPin) {
-    const ev = pin.evaluation;
-    if (!ev) return null;
-    const badgeY = Math.max(10, pin.staffTop - 14);
+  private emitEventSelect(pin: OverlayEventPin): void {
+    this.dispatchEvent(
+      new CustomEvent<OnpuEventSelectDetail>('onpu-event-select', {
+        detail: {
+          sourceId: pin.sourceId,
+          eventIndex: pin.index,
+          measureIndex: pin.measureIndex,
+        },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  private handlePinKeydown(event: KeyboardEvent, pin: OverlayEventPin): void {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.emitEventSelect(pin);
+    }
+  }
+
+  private getEvaluationAriaLabel(pin: OverlayEventPin, ev: NoteEvaluation): string {
+    const isJa = this.locale === 'ja';
+    const barNum = (ev.expected?.measureIndex ?? pin.measureIndex) + 1;
+    const beatRaw = ev.expected?.beatInMeasure;
+    const beatNum = typeof beatRaw === 'number' ? Math.floor(beatRaw) + 1 : null;
+
+    let statusText: string;
+    switch (ev.status) {
+      case 'correct':
+        statusText = isJa ? 'バッチリ' : 'Correct';
+        break;
+      case 'early':
+        statusText = isJa ? '少し早い' : 'Early';
+        break;
+      case 'late':
+        statusText = isJa ? '少し遅い' : 'Late';
+        break;
+      case 'false-attack':
+        statusText = isJa ? '休符またはタイで鳴った' : 'Rest or tie error';
+        break;
+      case 'wrong-pitch':
+        statusText =
+          (ev.centsMean ?? 0) >= 0
+            ? isJa
+              ? '音が高め'
+              : 'Pitch sharp'
+            : isJa
+              ? '音が低め'
+              : 'Pitch flat';
+        break;
+      case 'missed':
+        statusText = isJa ? 'ぬけた音' : 'Missed note';
+        break;
+    }
+
+    if (isJa) {
+      return beatNum !== null
+        ? `${barNum}小節め ${beatNum}拍め・${statusText}`
+        : `${barNum}小節め・${statusText}`;
+    }
+    return beatNum !== null
+      ? `Bar ${barNum}, Beat ${beatNum}: ${statusText}`
+      : `Bar ${barNum}: ${statusText}`;
+  }
+
+  private renderEvaluationBadgeGraphic(ev: NoteEvaluation) {
     switch (ev.status) {
       case 'correct':
         return svg`
-          <g transform="translate(${pin.x.toFixed(1)}, ${badgeY.toFixed(1)})">
-            <circle r="7.5" fill="#19B87A" opacity="0.2" />
-            <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#0E7D52">★</text>
-          </g>
+          <circle r="7.5" fill="#19B87A" opacity="0.2" />
+          <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#0E7D52">★</text>
         `;
       case 'early':
         return svg`
-          <g transform="translate(${pin.x.toFixed(1)}, ${badgeY.toFixed(1)})">
-            <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#966400">←</text>
-          </g>
+          <circle r="7.5" fill="#F2B729" opacity="0.22" />
+          <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#966400">←</text>
         `;
       case 'late':
         return svg`
-          <g transform="translate(${pin.x.toFixed(1)}, ${badgeY.toFixed(1)})">
-            <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#966400">→</text>
-          </g>
+          <circle r="7.5" fill="#F2B729" opacity="0.22" />
+          <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#966400">→</text>
         `;
       case 'false-attack':
         return svg`
-          <g transform="translate(${pin.x.toFixed(1)}, ${badgeY.toFixed(1)})">
-            <circle r="7.5" fill="#F54EA2" opacity="0.22" />
-            <text y="3.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#C41D72">!</text>
-          </g>
+          <circle r="7.5" fill="#F54EA2" opacity="0.24" />
+          <text y="3.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#C41D72">!</text>
         `;
       case 'wrong-pitch': {
         const isSharp = (ev.centsMean ?? 0) >= 0;
         return svg`
-          <g transform="translate(${pin.x.toFixed(1)}, ${badgeY.toFixed(1)})">
-            <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#C41D72">
-              ${isSharp ? '♯' : '♭'}
-            </text>
-          </g>
+          <circle r="7.5" fill="#8E56F2" opacity="0.18" />
+          <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#6930C3">
+            ${isSharp ? '♯' : '♭'}
+          </text>
         `;
       }
       case 'missed':
         return svg`
-          <g transform="translate(${pin.x.toFixed(1)}, ${badgeY.toFixed(1)})">
-            <circle r="4.5" fill="none" stroke="#C41D72" stroke-width="1.6" />
-          </g>
+          <circle r="7.5" fill="#FFE8F3" opacity="0.7" />
+          <circle r="4.5" fill="none" stroke="#C41D72" stroke-width="1.8" />
         `;
     }
+  }
+
+  private renderEvaluationPin(pin: OverlayEventPin) {
+    const ev = pin.evaluation;
+    if (!ev) return null;
+    const badgeY = Math.max(10, pin.staffTop - 14);
+    const isSelected = this.selectedEventIndex !== null && pin.index === this.selectedEventIndex;
+    const ariaLabel = this.getEvaluationAriaLabel(pin, ev);
+    const px = pin.x.toFixed(1);
+    const py = pin.y.toFixed(1);
+    const by = badgeY.toFixed(1);
+
+    return svg`
+      <g
+        class="eval-pin-btn"
+        style="pointer-events: auto; cursor: pointer;"
+        role="button"
+        tabindex="0"
+        data-event-index=${pin.index}
+        data-status=${ev.status}
+        data-selected=${isSelected ? 'true' : 'false'}
+        aria-label=${ariaLabel}
+        @click=${() => this.emitEventSelect(pin)}
+        @keydown=${(event: KeyboardEvent) => this.handlePinKeydown(event, pin)}
+      >
+        <circle cx=${px} cy=${by} r="15" fill="transparent" />
+        <circle cx=${px} cy=${py} r="15" fill="transparent" />
+        ${
+          isSelected
+            ? svg`
+              <circle
+                class="eval-selected-notehead-ring"
+                cx=${px}
+                cy=${py}
+                r="12"
+              />
+            `
+            : null
+        }
+        <g class="eval-pin-badge" transform="translate(${px}, ${by})">
+          <circle
+            class="eval-pin-hover-ring"
+            r="10.5"
+            fill="none"
+            stroke="#D49514"
+            stroke-width="1.6"
+          />
+          ${
+            isSelected
+              ? svg`
+                <circle class="eval-selected-badge-halo" r="12.5" />
+                <circle class="eval-selected-badge-ring" r="10.2" />
+              `
+              : null
+          }
+          ${this.renderEvaluationBadgeGraphic(ev)}
+        </g>
+      </g>
+    `;
   }
 
   private renderSystemOverlay(
     sys: ProjectedSystemOverlay,
     activePlayhead: PlayheadPosition | null,
   ) {
+    const isJa = this.locale === 'ja';
     const showPlayheadOnSys =
       activePlayhead !== null && activePlayhead.systemIndex === sys.systemIndex;
     const playheadX = showPlayheadOnSys ? activePlayhead.x : 0;
+    const hasInteractivePins = sys.pins.some((p) => Boolean(p.evaluation));
 
     const pinByIndex = new Map<number, OverlayEventPin>();
     for (const pin of sys.pins) {
       pinByIndex.set(pin.index, pin);
     }
 
+    const highlightedMeasure =
+      this.highlightMeasureIndex !== null
+        ? sys.measures.find((m) => m.measureIndex === this.highlightMeasureIndex)
+        : undefined;
+
     return html`
       <svg
         class="system-overlay"
         style="top: ${sys.top}px; left: ${sys.left}px; width: ${sys.width}px; height: ${sys.height}px;"
         viewBox="${sys.viewBoxX} ${sys.viewBoxY} ${sys.viewBoxWidth} ${sys.viewBoxHeight}"
-        aria-hidden="true"
+        aria-hidden=${hasInteractivePins ? nothing : 'true'}
+        role=${hasInteractivePins ? 'group' : nothing}
+        aria-label=${
+          hasInteractivePins ? (isJa ? '演奏の判定ピン' : 'Performance review pins') : nothing
+        }
       >
+        ${
+          highlightedMeasure
+            ? svg`
+              <rect
+                class="measure-spotlight"
+                data-measure-index=${highlightedMeasure.measureIndex}
+                x=${Math.max(sys.viewBoxX, highlightedMeasure.x - 4).toFixed(1)}
+                y=${Math.max(sys.viewBoxY, sys.staffTop - 24).toFixed(1)}
+                width=${(highlightedMeasure.width + 8).toFixed(1)}
+                height=${Math.max(
+                  highlightedMeasure.height + 36,
+                  sys.staffBottom - sys.staffTop + 44,
+                ).toFixed(1)}
+                rx="8"
+                fill="rgba(242, 183, 41, 0.14)"
+                stroke="rgba(212, 149, 20, 0.45)"
+                stroke-width="1.5"
+              />
+            `
+            : null
+        }
+
         ${
           showPlayheadOnSys
             ? svg`
-              <g transform="translate(${playheadX.toFixed(1)}, 0)">
+              <g transform="translate(${playheadX.toFixed(1)}, 0)" aria-hidden="true">
                 <line
                   class="playhead-line"
                   x1="0"
@@ -860,6 +1138,7 @@ export class OnpuScoreStage extends LitElement {
           return svg`
             <path
               class="slur-path"
+              aria-hidden="true"
               d="M ${startPin.x.toFixed(1)} ${(startPin.y - 8).toFixed(1)} Q ${midX.toFixed(1)} ${topY.toFixed(1)} ${endPin.x.toFixed(1)} ${(endPin.y - 8).toFixed(1)}"
             />
           `;
@@ -871,6 +1150,7 @@ export class OnpuScoreStage extends LitElement {
           return svg`
             <text
               class="breath-mark"
+              aria-hidden="true"
               x=${(pin.x + 14).toFixed(1)}
               y=${(pin.staffTop - 6).toFixed(1)}
             >,</text>
@@ -887,6 +1167,7 @@ export class OnpuScoreStage extends LitElement {
                 ? svg`
                   <text
                     class="lane-syllable"
+                    aria-hidden="true"
                     x=${pin.x.toFixed(1)}
                     y=${(pin.staffBottom + syllableOffset).toFixed(1)}
                   >${pin.syllable}</text>
@@ -898,6 +1179,7 @@ export class OnpuScoreStage extends LitElement {
                 ? svg`
                   <text
                     class="lane-fingering"
+                    aria-hidden="true"
                     x=${pin.x.toFixed(1)}
                     y=${(pin.staffBottom + fingeringOffset).toFixed(1)}
                   >${pin.fingering}</text>

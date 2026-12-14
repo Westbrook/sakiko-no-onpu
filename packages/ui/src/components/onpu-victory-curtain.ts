@@ -1,4 +1,9 @@
-import type { Locale, RubyText } from '@sakiko/pedagogy';
+import {
+  type Locale,
+  type NoteEvaluation,
+  type RubyText,
+  summarizeTakeBreakdown,
+} from '@sakiko/pedagogy';
 import { css, html, LitElement, svg } from 'lit';
 import type { StarCount } from '../store.ts';
 import { defineOnpuMascotCoach, type MascotMood } from './onpu-mascot-coach.ts';
@@ -34,6 +39,7 @@ export class OnpuVictoryCurtain extends LitElement {
     canAdvanceStage: { type: Boolean, attribute: 'can-advance-stage' },
     aiPowered: { type: Boolean, attribute: 'ai-powered' },
     isNewBest: { type: Boolean, attribute: 'is-new-best' },
+    evaluations: { attribute: false },
   };
 
   declare locale: Locale;
@@ -53,6 +59,7 @@ export class OnpuVictoryCurtain extends LitElement {
   declare canAdvanceStage: boolean;
   declare aiPowered: boolean;
   declare isNewBest: boolean;
+  declare evaluations: readonly NoteEvaluation[];
 
   constructor() {
     super();
@@ -73,6 +80,7 @@ export class OnpuVictoryCurtain extends LitElement {
     this.canAdvanceStage = false;
     this.aiPowered = false;
     this.isNewBest = false;
+    this.evaluations = [];
   }
 
   static override styles = css`
@@ -378,6 +386,58 @@ export class OnpuVictoryCurtain extends LitElement {
       text-wrap: pretty;
     }
 
+    .breakdown-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding-block-start: 4px;
+      border-top: 1px dashed rgba(212, 149, 20, 0.3);
+    }
+
+    .breakdown-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding-block: 2px;
+      padding-inline: 9px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.74rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .breakdown-chip-correct {
+      background: #e6f9f0;
+      border: 1px solid #19b87a;
+      color: #0b5d3c;
+    }
+
+    .breakdown-chip-timing {
+      background: #fff4d4;
+      border: 1px solid #d49514;
+      color: #7a4f00;
+    }
+
+    .breakdown-chip-rest {
+      background: #ffe8f3;
+      border: 1px solid #f54ea2;
+      color: #a81660;
+    }
+
+    .breakdown-chip-pitch {
+      background: #f3ebff;
+      border: 1px solid #8e56f2;
+      color: #5a24b0;
+    }
+
+    .breakdown-chip-missed {
+      background: #fde8f2;
+      border: 1px solid #c41d72;
+      color: #9e1359;
+    }
+
     /* Chunky 3D Glossy Candy CTA Action Bar */
     .cta-row {
       display: flex;
@@ -430,6 +490,17 @@ export class OnpuVictoryCurtain extends LitElement {
         0 0 0 2px var(--onpu-gold-rim, #d49514),
         0 5px 0 #8c1456,
         0 10px 20px rgba(196, 29, 114, 0.28);
+    }
+
+    .candy-btn-review {
+      background-color: #086f91;
+      background-image: linear-gradient(180deg, #16b8e5 0%, #0a7a9e 54%, #075975 100%);
+      color: #ffffff;
+      border: 2px solid #fff3b0;
+      box-shadow:
+        0 0 0 2px var(--onpu-gold-rim, #d49514),
+        0 5px 0 #06485e,
+        0 10px 18px rgba(10, 122, 158, 0.26);
     }
 
     .candy-btn-repair {
@@ -506,7 +577,12 @@ export class OnpuVictoryCurtain extends LitElement {
   `;
 
   private emitAction(
-    name: 'onpu-victory-next' | 'onpu-victory-replay' | 'onpu-victory-repair' | 'onpu-victory-pin',
+    name:
+      | 'onpu-victory-next'
+      | 'onpu-victory-replay'
+      | 'onpu-victory-repair'
+      | 'onpu-victory-pin'
+      | 'onpu-victory-review',
   ): void {
     this.dispatchEvent(
       new CustomEvent(name, {
@@ -611,6 +687,8 @@ export class OnpuVictoryCurtain extends LitElement {
       typeof this.advice === 'string' ? this.advice.trim().length > 0 : Boolean(this.advice);
     const hasNextStep =
       typeof this.nextStep === 'string' ? this.nextStep.trim().length > 0 : Boolean(this.nextStep);
+    const hasEvaluations = this.evaluations.length > 0;
+    const breakdown = hasEvaluations ? summarizeTakeBreakdown(this.evaluations) : null;
 
     return html`
       <section
@@ -691,7 +769,7 @@ export class OnpuVictoryCurtain extends LitElement {
           ></onpu-mascot-coach>
 
           ${
-            hasAdvice || hasNextStep
+            hasAdvice || hasNextStep || breakdown
               ? html`
                 <div class="coaching-card">
                   ${
@@ -730,6 +808,39 @@ export class OnpuVictoryCurtain extends LitElement {
                       `
                       : null
                   }
+                  ${
+                    breakdown
+                      ? html`
+                        <div
+                          class="breakdown-strip"
+                          data-testid="victory-breakdown-strip"
+                          aria-label=${isJa ? '音ごとの内訳' : 'Note breakdown'}
+                        >
+                          <span class="breakdown-chip breakdown-chip-correct">
+                            ★ ${breakdown.correct}
+                          </span>
+                          <span class="breakdown-chip breakdown-chip-timing">
+                            ←/→ ${breakdown.timing}
+                          </span>
+                          <span class="breakdown-chip breakdown-chip-rest">
+                            ! ${breakdown.restOrTie}
+                          </span>
+                          ${
+                            breakdown.pitch > 0
+                              ? html`
+                                <span class="breakdown-chip breakdown-chip-pitch">
+                                  ♯/♭ ${breakdown.pitch}
+                                </span>
+                              `
+                              : null
+                          }
+                          <span class="breakdown-chip breakdown-chip-missed">
+                            ○ ${breakdown.missed}
+                          </span>
+                        </div>
+                      `
+                      : null
+                  }
                 </div>
               `
               : null
@@ -746,6 +857,21 @@ export class OnpuVictoryCurtain extends LitElement {
                     @click=${() => this.emitAction('onpu-victory-next')}
                   >
                     ${isJa ? 'つぎへ' : 'Next Stage'}
+                  </button>
+                `
+                : null
+            }
+
+            ${
+              hasEvaluations
+                ? html`
+                  <button
+                    type="button"
+                    class="candy-btn candy-btn-review"
+                    data-testid="victory-review-button"
+                    @click=${() => this.emitAction('onpu-victory-review')}
+                  >
+                    ${isJa ? '楽譜でくわしく見る' : 'Review on Score'}
                   </button>
                 `
                 : null
