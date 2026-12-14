@@ -13,7 +13,8 @@ import type {
 } from './types';
 
 export type NavMarkerKind = 'segno' | 'coda' | 'fine' | 'to-coda';
-export type NavJumpKind = 'ds-al-coda' | 'ds-al-fine' | 'dc-al-coda' | 'dc-al-fine' | 'to-coda';
+export type NavJumpKind =
+  'dc' | 'dc-al-fine' | 'dc-al-coda' | 'ds' | 'ds-al-fine' | 'ds-al-coda' | 'to-coda' | 'fine';
 
 export interface ParsedMeasureEvent {
   readonly kind: 'note' | 'rhythm' | 'rest';
@@ -153,9 +154,12 @@ function normalizeNavJump(raw: string | undefined): NavJumpKind | null {
     .replace(/[.\s]+/g, '-');
   if (v.includes('ds') && v.includes('coda')) return 'ds-al-coda';
   if (v.includes('ds') && v.includes('fine')) return 'ds-al-fine';
+  if (v === 'ds' || v === 'd-s') return 'ds';
   if (v.includes('dc') && v.includes('coda')) return 'dc-al-coda';
   if (v.includes('dc') && v.includes('fine')) return 'dc-al-fine';
+  if (v === 'dc' || v === 'd-c') return 'dc';
   if (v === 'to-coda' || v === 'tocoda') return 'to-coda';
+  if (v === 'fine') return 'fine';
   return null;
 }
 
@@ -308,13 +312,14 @@ export function parseScoreHtml(scoreHtml: string): ParsedScore {
     const repeatCountRaw = Number(getAttr(mAttrs, 'repeat-count', 'repeatcount') ?? '2');
     const endingRaw = getAttr(mAttrs, 'ending', 'volta');
     const endingNum = endingRaw !== undefined ? Number(endingRaw) : null;
+    const endBar = getAttr(mAttrs, 'end-bar', 'endbar')?.trim().toLowerCase();
 
     measures.push({
       index,
       events,
       totalBeats,
       repeatStart: hasBoolAttr(mAttrs, 'repeat-start', 'repeatstart'),
-      repeatEnd: hasBoolAttr(mAttrs, 'repeat-end', 'repeatend'),
+      repeatEnd: hasBoolAttr(mAttrs, 'repeat-end', 'repeatend') || endBar === 'repeat-end',
       repeatCount: Number.isFinite(repeatCountRaw) && repeatCountRaw >= 2 ? repeatCountRaw : 2,
       ending: endingNum !== null && Number.isFinite(endingNum) ? endingNum : null,
       navMarker: normalizeNavMarker(getAttr(mAttrs, 'nav-marker', 'navmarker')),
@@ -399,7 +404,7 @@ export function expandScoreRoadmap(
     result.push(m.index);
 
     // Check Fine stop when returning via D.S. al Fine / D.C. al Fine
-    if (inDaSegnoOrCapo && m.navMarker === 'fine') {
+    if (inDaSegnoOrCapo && (m.navMarker === 'fine' || m.navJump === 'fine')) {
       break;
     }
 
@@ -430,15 +435,17 @@ export function expandScoreRoadmap(
     // Check D.S. / D.C. jumps
     if (
       !dsJumpUsed &&
-      (m.navJump === 'ds-al-coda' ||
+      (m.navJump === 'ds' ||
+        m.navJump === 'ds-al-coda' ||
         m.navJump === 'ds-al-fine' ||
+        m.navJump === 'dc' ||
         m.navJump === 'dc-al-coda' ||
         m.navJump === 'dc-al-fine')
     ) {
       dsJumpUsed = true;
       inDaSegnoOrCapo = true;
       currentPass = 1;
-      if (m.navJump === 'ds-al-coda' || m.navJump === 'ds-al-fine') {
+      if (m.navJump === 'ds' || m.navJump === 'ds-al-coda' || m.navJump === 'ds-al-fine') {
         i = Math.max(segnoIndex, 0);
       } else {
         i = 0;
@@ -486,6 +493,13 @@ export function buildScoreTimeline(
   const expandedOrder = expandScoreRoadmap(parsed.measures);
   const timeline: ScoreTimelineEvent[] = [];
 
+  const measurePrintedOffsets: number[] = [];
+  let printedOffset = 0;
+  for (const m of parsed.measures) {
+    measurePrintedOffsets.push(printedOffset);
+    printedOffset += m.events.length;
+  }
+
   let cumulativeBeats = 0;
   let eventCounter = 0;
 
@@ -495,9 +509,11 @@ export function buildScoreTimeline(
     if (!measure) continue;
 
     const silentBar = isSilentBar(expIdx, options.disappearingMetronome);
+    const basePrintedIndex = measurePrintedOffsets[origMeasureIndex] ?? 0;
     let beatInMeasure = 0;
 
-    for (const ev of measure.events) {
+    for (let evIdx = 0; evIdx < measure.events.length; evIdx += 1) {
+      const ev = measure.events[evIdx];
       const parsedPitch = ev.writtenPitch ? parsePitchName(ev.writtenPitch) : null;
       const writtenMidi = parsedPitch?.midi;
       const concertMidi =
@@ -521,6 +537,8 @@ export function buildScoreTimeline(
         id: `ev-${expIdx}-${eventCounter}`,
         measureIndex: origMeasureIndex,
         expandedMeasureIndex: expIdx,
+        eventIndexInMeasure: evIdx,
+        printedEventIndex: basePrintedIndex + evIdx,
         beatInMeasure: Math.round(beatInMeasure * 1_000_000) / 1_000_000,
         onsetBeats,
         durationBeats: ev.durationBeats,

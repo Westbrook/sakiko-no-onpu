@@ -212,6 +212,10 @@ export interface ScoreTimelineEvent {
   readonly id: string;
   readonly measureIndex: number;
   readonly expandedMeasureIndex: number;
+  /** 0-based event index within the original printed measure `measureIndex`. */
+  readonly eventIndexInMeasure: number;
+  /** 0-based flat index of this event in the original printed score before repeat/volta/D.S. expansion. */
+  readonly printedEventIndex: number;
   readonly beatInMeasure: number;
   /** Cumulative quarter-note beats from the beginning of the expanded score. */
   readonly onsetBeats: number;

@@ -201,4 +201,63 @@ describe('@sakiko/content-prism-fanfare pack validation', () => {
     expect(PRISM_THEME_PALETTE.tokens?.['--onpu-stage-paper']).toBe('#fffcf7');
     expect(PRISM_THEME_PALETTE.tokens?.['--en-color-primary']).toBe('#d9386b');
   });
+
+  it('maintains a smooth 3-world difficulty curve and explicit Duet with Pipon framing', () => {
+    const [world1, world2, world3] = PRISM_THROUGH_LINES;
+
+    // World 1 (Beginner): stays comfortably in C4 (60) - G4 (67) across all 5 stages
+    expect(world1.subtitle.ja).toContain('入門');
+    expect(world1.subtitle.en).toContain('Beginner');
+    for (const stage of world1.stages) {
+      const parsed = parseScoreHtml(stage.trumpetExercise.scoreHtml);
+      for (const m of parsed.measures) {
+        for (const ev of m.events) {
+          if (ev.kind === 'note' && ev.writtenPitch) {
+            const midi = parsePitchName(ev.writtenPitch)?.midi ?? 0;
+            expect(midi).toBeGreaterThanOrEqual(60);
+            expect(midi).toBeLessThanOrEqual(67);
+          }
+        }
+      }
+    }
+
+    // World 2 (Elementary): explicitly Duet with Pipon, staying in C4 (60) - C5 (72)
+    expect(world2.title.ja).toContain('ピポン');
+    expect(world2.title.en).toContain('Pipon');
+    expect(world2.subtitle.ja).toContain('基礎');
+    expect(world2.subtitle.en).toContain('Elementary');
+    for (const stage of world2.stages) {
+      const parsed = parseScoreHtml(stage.trumpetExercise.scoreHtml);
+      for (const m of parsed.measures) {
+        for (const ev of m.events) {
+          if (ev.kind === 'note' && ev.writtenPitch) {
+            const midi = parsePitchName(ev.writtenPitch)?.midi ?? 0;
+            expect(midi).toBeGreaterThanOrEqual(60);
+            expect(midi).toBeLessThanOrEqual(72);
+          }
+        }
+      }
+    }
+
+    // World 3 (Intermediate): 3/4 waltz across A3 (57) - D5 (74) with volta + D.S. al Coda finale
+    expect(world3.subtitle.ja).toContain('中級');
+    expect(world3.subtitle.en).toContain('Intermediate');
+    for (const stage of world3.stages) {
+      const parsed = parseScoreHtml(stage.trumpetExercise.scoreHtml);
+      for (const m of parsed.measures) {
+        for (const ev of m.events) {
+          if (ev.kind === 'note' && ev.writtenPitch) {
+            const midi = parsePitchName(ev.writtenPitch)?.midi ?? 0;
+            expect(midi).toBeGreaterThanOrEqual(57);
+            expect(midi).toBeLessThanOrEqual(74);
+          }
+        }
+      }
+    }
+
+    const w3Finale = parseScoreHtml(world3.stages[4].trumpetExercise.scoreHtml);
+    expect(w3Finale.measures.some((m) => m.ending === 1 && m.repeatEnd)).toBe(true);
+    expect(w3Finale.measures.some((m) => m.ending === 2 && m.navJump === 'ds-al-coda')).toBe(true);
+    expect(w3Finale.measures.some((m) => m.navMarker === 'coda')).toBe(true);
+  });
 });

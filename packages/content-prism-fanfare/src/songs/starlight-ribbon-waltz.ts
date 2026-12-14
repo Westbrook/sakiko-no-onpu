@@ -22,47 +22,49 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
   ),
   subtitle: rubyText(
     [
-      { text: '3' },
+      { text: '【' },
+      { text: '中級', rt: 'ちゅうきゅう' },
+      { text: '】3/4' },
       MUSIC_RUBY.hyoushi,
-      { text: 'でゆれる' },
-      { text: '優雅', rt: 'ゆうが' },
-      { text: 'なワルツ（' },
+      { text: 'と1・2番カッコ＆D.S. al Codaで歌うA3–D5ワルツ（' },
       MUSIC_RUBY.kifu,
       { text: ' C / ' },
       MUSIC_RUBY.jitsuon,
       { text: ' B♭）' },
     ],
-    'Graceful 3/4 waltz with ties & dotted halves (Written C / Concert B♭)',
+    'Intermediate • Graceful 3/4 waltz & concert roadmaps across A3–D5 (Written C / Concert B♭)',
   ),
   motifColor: TRACK_MOTIF_COLORS.starlightRibbonWaltz,
   meter: { beats: 3, beatType: 4 },
-  tempoBpm: 104,
+  tempoBpm: 102,
   writtenKey: 'C',
   concertKey: 'Bb',
   transposeSemitones: -2,
   backingTrack: {
     style: 'ribbon-waltz',
     concertKey: 'Bb',
-    tempoBpm: 104,
+    tempoBpm: 102,
     meter: { beats: 3, beatType: 4 },
     chords: WALTZ_CHORDS,
   },
   stages: [
     // =========================================================================
-    // STAGE 1: Pulse Seed (3/4 Waltz Pulse + Dotted-Half Open Flow)
+    // STAGE 1: 3/4 Waltz Clapping (タン・ウン・ウン & Dotted Half Sustain)
     // =========================================================================
     {
       stage: 1,
       name: STAGE_NAMES[1],
       storyBeat: rubyText(
         [
-          { text: '「1・2・3、1・2・3」の3' },
+          { text: '【' },
+          { text: '中級', rt: 'ちゅうきゅう' },
+          { text: '】「タン・ウン・ウン」の3' },
           MUSIC_RUBY.hyoushi,
-          { text: 'をリボンみたいにゆらしながら、' },
+          { text: 'と3拍のびる' },
           MUSIC_RUBY.futenNibuOnpu,
-          { text: 'を感じよう！' },
+          { text: 'で、星空のワルツを始めよう！' },
         ],
-        'Sway with the "1-2-3" waltz pulse like a silk ribbon and feel the full 3-beat dotted half note!',
+        'Intermediate • Feel the graceful 3/4 waltz sway ("1-rest-rest") and 3-beat dotted half sustain!',
       ),
       targetAtoms: [
         'rhythm:meter-3-4-waltz',
@@ -76,33 +78,48 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
         id: 'waltz-s1-rhythm',
         title: rubyText(
           [
-            { text: 'リボン・ワルツ：3' },
+            { text: 'リボン・ワルツ：3/4' },
             MUSIC_RUBY.hyoushi,
-            { text: 'のゆらぎ' },
+            { text: '（タン・ウン・ウン）' },
             MUSIC_RUBY.tebyoushi,
           ],
-          'Ribbon Waltz: 3/4 Sway Claps',
+          'Ribbon Waltz: 3/4 Sway & Dotted-Half Claps',
         ),
         pillar: 'rhythm-reading',
         runner: 'mic-clap',
         modalities: ['clap-read', 'silent-valve'],
         stage: 1,
         meter: { beats: 3, beatType: 4 },
-        tempoBpm: 104,
+        tempoBpm: 102,
         writtenKey: 'C',
         transposeSemitones: 0,
         staffNotation: 'rhythm',
         throughLineId: 'starlight-ribbon-waltz',
         skillAtomIds: ['rhythm:meter-3-4-waltz', 'rhythm:quarter-pulse', 'rhythm:quarter-rest'],
-        rhythmSyllablesJa: ['タン', 'タン', 'タン', 'ターー', 'ウン', 'ターーー'],
-        rhythmCountsEn: ['1', '2', '3', '1 - 2', '(3)', '1 - 2 - 3'],
+        rhythmSyllablesJa: [
+          'タン',
+          'ウン',
+          'ウン',
+          'タン',
+          'タン',
+          'タン',
+          'ターー',
+          'ウン',
+          'ターーー',
+        ],
+        rhythmCountsEn: ['1', '(2)', '(3)', '1', '2', '3', '1 - 2', '(3)', '1 - 2 - 3'],
         coachTip: rubyText(
-          [{ text: '1拍目をやさしく大きく、2・3拍目を軽やかにたたくとワルツらしくなるよ！' }],
-          'Give beat 1 a gentle lift and keep beats 2 and 3 light and floating!',
+          [{ text: '1拍目をやさしく大きく、2・3拍目の休みもリボンがゆれるように感じよう！' }],
+          'Give beat 1 a gentle lift and float gracefully across the beat 2–3 rests!',
         ),
         scoreHtml: `<music-staff notation="rhythm" meter="3/4">
   <music-measure meter="3/4">
-    <music-tempo bpm="104" beat="quarter"></music-tempo>
+    <music-tempo bpm="102" beat="quarter"></music-tempo>
+    <music-rhythm duration="quarter"></music-rhythm>
+    <music-rest duration="quarter"></music-rest>
+    <music-rest duration="quarter"></music-rest>
+  </music-measure>
+  <music-measure>
     <music-rhythm duration="quarter"></music-rhythm>
     <music-rhythm duration="quarter"></music-rhythm>
     <music-rhythm duration="quarter"></music-rhythm>
@@ -110,11 +127,6 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
   <music-measure>
     <music-rhythm duration="half"></music-rhythm>
     <music-rest duration="quarter"></music-rest>
-  </music-measure>
-  <music-measure>
-    <music-rhythm duration="quarter"></music-rhythm>
-    <music-rest duration="quarter"></music-rest>
-    <music-rhythm duration="quarter"></music-rhythm>
   </music-measure>
   <music-measure end-bar="final">
     <music-rhythm duration="half" dots="1"></music-rhythm>
@@ -125,14 +137,14 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
         id: 'waltz-s1-trumpet',
         title: rubyText(
           [{ text: 'リボン・ワルツ：' }, MUSIC_RUBY.futenNibuOnpu, { text: 'のロングトーン' }],
-          'Ribbon Waltz: Dotted-Half Open Flow',
+          'Ribbon Waltz: Dotted-Half Waltz Flow',
         ),
         pillar: 'trumpet-pitch',
         runner: 'trumpet-play',
         modalities: ['trumpet-mic', 'silent-valve'],
         stage: 1,
         meter: { beats: 3, beatType: 4 },
-        tempoBpm: 104,
+        tempoBpm: 102,
         writtenKey: 'C',
         transposeSemitones: -2,
         staffNotation: 'treble',
@@ -151,12 +163,12 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
         ),
         scoreHtml: `<music-staff instrument="trumpet" clef="treble" key="C" meter="3/4">
   <music-measure meter="3/4">
-    <music-tempo bpm="104" beat="quarter"></music-tempo>
+    <music-tempo bpm="102" beat="quarter"></music-tempo>
     <music-dynamics level="mp"></music-dynamics>
     <music-note pitch="C4" duration="half" dots="1"></music-note>
   </music-measure>
   <music-measure>
-    <music-note pitch="G4" duration="half"></music-note>
+    <music-note pitch="E4" duration="half"></music-note>
     <music-rest duration="quarter"></music-rest>
   </music-measure>
   <music-measure>
@@ -170,14 +182,14 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
     },
 
     // =========================================================================
-    // STAGE 2: First Spark (C4-G4 Lilting Waltz)
+    // STAGE 2: Warm 3/4 Melody with Smooth Breath Phrasing
     // =========================================================================
     {
       stage: 2,
       name: STAGE_NAMES[2],
       storyBeat: rubyText(
-        [{ text: '2拍目の「タタ」でリボンがくるっと回るよ！ド〜ソのやさしいステップで踊ろう。' }],
-        'Add a graceful eighth-note twirl on beat 2 with a singing C4–G4 waltz line!',
+        [{ text: '2拍目のくるっと回る八分音符と、息をなめらかにつなぐ3/4メロディを歌おう！' }],
+        'Shape a warm 3/4 melody with smooth breath phrasing and a gentle eighth-note twirl!',
       ),
       targetAtoms: [
         'rhythm:meter-3-4-waltz',
@@ -190,31 +202,34 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
       ],
       rhythmExercise: {
         id: 'waltz-s2-rhythm',
-        title: plainText('リボン・ワルツ：くるっと八分音符', 'Ribbon Waltz: Twirling Eighths'),
+        title: plainText(
+          'リボン・ワルツ：くるっと八分音符＆ブレス',
+          'Ribbon Waltz: Twirling Eighths & Breath',
+        ),
         pillar: 'rhythm-reading',
         runner: 'mic-clap',
         modalities: ['clap-read', 'silent-valve'],
         stage: 2,
         meter: { beats: 3, beatType: 4 },
-        tempoBpm: 104,
+        tempoBpm: 102,
         writtenKey: 'C',
         transposeSemitones: 0,
         staffNotation: 'rhythm',
         throughLineId: 'starlight-ribbon-waltz',
         skillAtomIds: ['rhythm:meter-3-4-waltz', 'rhythm:beamed-eighths', 'rhythm:half-whole-rest'],
-        rhythmSyllablesJa: ['タン', 'タタ', 'タン', 'ターー', 'ウン', 'ウンウンウン'],
-        rhythmCountsEn: ['1', '2 &', '3', '1 - 2', '(3)', '(1 - 2 - 3)'],
+        rhythmSyllablesJa: ['タン', 'タタ', 'タン', 'ターー', 'ウン', 'ウンウンウン', 'ターーー'],
+        rhythmCountsEn: ['1', '2 &', '3', '1 - 2', '(3)', '(1 - 2 - 3)', '1 - 2 - 3'],
         coachTip: rubyText(
           [
-            { text: '全休符の' },
+            { text: '3拍お休みの' },
             MUSIC_RUBY.shousetsu,
-            { text: 'は3拍お休みだよ！心の中で「1・2・3」を数えて次の1拍目へ！' },
+            { text: 'では、心の中で「1・2・3」をゆったり数えて次のフレーズへ入ろう！' },
           ],
-          'In 3/4 time, a full-measure rest lasts 3 beats—count "1, 2, 3" silently before your next entrance!',
+          'Count "1, 2, 3" calmly through the full-bar rest to prepare a relaxed breath for bar 4!',
         ),
         scoreHtml: `<music-staff notation="rhythm" meter="3/4">
   <music-measure meter="3/4">
-    <music-tempo bpm="104" beat="quarter"></music-tempo>
+    <music-tempo bpm="102" beat="quarter"></music-tempo>
     <music-rhythm duration="quarter"></music-rhythm>
     <music-rhythm duration="eighth"></music-rhythm>
     <music-rhythm duration="eighth"></music-rhythm>
@@ -234,13 +249,16 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
       },
       trumpetExercise: {
         id: 'waltz-s2-trumpet',
-        title: plainText('リボン・ワルツ：ド〜ソのステップ', 'Ribbon Waltz: C4–G4 Waltz Step'),
+        title: plainText(
+          'リボン・ワルツ：あたたかいブレス・メロディ',
+          'Ribbon Waltz: Warm 3/4 Breath Melody',
+        ),
         pillar: 'trumpet-pitch',
         runner: 'trumpet-play',
         modalities: ['trumpet-mic', 'silent-valve'],
         stage: 2,
         meter: { beats: 3, beatType: 4 },
-        tempoBpm: 104,
+        tempoBpm: 102,
         writtenKey: 'C',
         transposeSemitones: -2,
         staffNotation: 'treble',
@@ -257,14 +275,14 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
         coachTip: rubyText(
           [
             {
-              text: 'ミ→ファ→ソとなめらかに階段をのぼるように吹こう！息を止めずに指だけ軽く動かしてね。',
+              text: 'ミ→ファ→ソとなめらかに息をつなごう！フレーズごとに深い息を吸って、あたたかい音色で歌ってね。',
             },
           ],
-          'Let the air flow smoothly across E4–F4–G4 while your fingers move lightly on the valves!',
+          'Connect E4–F4–G4 on one singing stream of air, taking a calm, deep breath between phrases!',
         ),
         scoreHtml: `<music-staff instrument="trumpet" clef="treble" key="C" meter="3/4">
   <music-measure meter="3/4">
-    <music-tempo bpm="104" beat="quarter"></music-tempo>
+    <music-tempo bpm="102" beat="quarter"></music-tempo>
     <music-dynamics level="mp"></music-dynamics>
     <music-note pitch="E4" duration="quarter"></music-note>
     <music-note pitch="F4" duration="quarter"></music-note>
@@ -288,21 +306,24 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
     },
 
     // =========================================================================
-    // STAGE 3: Core Melody (Cross-Barline Ties + Disappearing Metronome + C4-C5)
+    // STAGE 3: Dotted-Quarter + Eighth Rhythmic Sparkle in 3/4 (C4–C5)
     // =========================================================================
     {
       stage: 3,
       name: STAGE_NAMES[3],
       storyBeat: rubyText(
         [
-          MUSIC_RUBY.shousetsu,
-          { text: '線をまたぐタイをつなげて、高いド（C5）までふわっと舞い上がろう！' },
+          { text: '3' },
+          MUSIC_RUBY.hyoushi,
+          { text: 'にきらめく' },
+          MUSIC_RUBY.futenshibuOnpu,
+          { text: '＋八分音符（ターン・タ・タン）で、高いド（C5）へ舞い上がろう！' },
         ],
-        'Float across barlines with singing ties and soar gracefully up to high C5!',
+        'Add dotted-quarter + eighth sparkle in 3/4 and glide smoothly up to high C5!',
       ),
       targetAtoms: [
-        'rhythm:tie-across-beat',
-        'rhythm:disappearing-metronome',
+        'rhythm:dotted-quarter-eighth',
+        'rhythm:meter-3-4-waltz',
         'staff:treble-a4-c5',
         'pitch:a4-1-2',
         'pitch:b4-2',
@@ -311,78 +332,84 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
       rhythmExercise: {
         id: 'waltz-s3-rhythm',
         title: rubyText(
-          [{ text: 'リボン・ワルツ：' }, MUSIC_RUBY.shousetsu, { text: 'またぎタイ＆体内テンポ' }],
-          'Ribbon Waltz: Cross-Bar Ties & Inner Pulse',
+          [{ text: 'リボン・ワルツ：3/4の' }, MUSIC_RUBY.futenshibuOnpu, { text: 'スパークル' }],
+          'Ribbon Waltz: 3/4 Dotted-Quarter Sparkle',
         ),
         pillar: 'rhythm-reading',
-        runner: 'sustain-pad',
+        runner: 'mic-clap',
         modalities: ['clap-read', 'silent-valve'],
         stage: 3,
         meter: { beats: 3, beatType: 4 },
-        tempoBpm: 104,
+        tempoBpm: 102,
         writtenKey: 'C',
         transposeSemitones: 0,
         staffNotation: 'rhythm',
         throughLineId: 'starlight-ribbon-waltz',
         skillAtomIds: [
-          'rhythm:tie-across-beat',
-          'rhythm:disappearing-metronome',
+          'rhythm:dotted-quarter-eighth',
           'rhythm:meter-3-4-waltz',
+          'rhythm:quarter-rest',
         ],
-        disappearingMetronome: {
-          audibleBars: 2,
-          silentBars: 2,
-          startSilentAtMeasure: 2,
-        },
-        rhythmSyllablesJa: ['ターー', 'ターン', 'ター', 'タン', 'タン', 'ターーー'],
-        rhythmCountsEn: ['1 - 2', '3 - 1', '2', '3', '1', '1 - 2 - 3'],
+        rhythmSyllablesJa: [
+          'ターン',
+          'タ',
+          'タン',
+          'ターー',
+          'ウン',
+          'ターン',
+          'タ',
+          'タン',
+          'ターーー',
+        ],
+        rhythmCountsEn: ['1 - 2', '&', '3', '1 - 2', '(3)', '1 - 2', '&', '3', '1 - 2 - 3'],
         coachTip: rubyText(
           [
-            { text: '1' },
-            MUSIC_RUBY.shousetsu,
-            { text: '目の3拍目から2' },
-            MUSIC_RUBY.shousetsu,
-            { text: '目の1拍目へタイでつながっているよ！線をこえても離さないでね。' },
+            MUSIC_RUBY.futenshibuOnpu,
+            {
+              text: 'の「ターン・タ・タン」は、2拍目のうら（＆）を急がずにゆったり入るのがコツだよ！',
+            },
           ],
-          'Hold straight across the barline from beat 3 into beat 1—do not re-tap the tied note!',
+          'Let the dotted quarter breathe through beat 2 before gently stepping onto the "&" and beat 3!',
         ),
         scoreHtml: `<music-staff notation="rhythm" meter="3/4">
   <music-measure meter="3/4">
-    <music-tempo bpm="104" beat="quarter"></music-tempo>
+    <music-tempo bpm="102" beat="quarter"></music-tempo>
+    <music-rhythm duration="quarter" dots="1"></music-rhythm>
+    <music-rhythm duration="eighth"></music-rhythm>
+    <music-rhythm duration="quarter"></music-rhythm>
+  </music-measure>
+  <music-measure>
     <music-rhythm duration="half"></music-rhythm>
-    <music-rhythm duration="quarter" tie="start"></music-rhythm>
+    <music-rest duration="quarter"></music-rest>
   </music-measure>
   <music-measure>
-    <music-rhythm duration="quarter" tie="end"></music-rhythm>
-    <music-rhythm duration="quarter"></music-rhythm>
-    <music-rhythm duration="quarter"></music-rhythm>
-  </music-measure>
-  <music-measure>
-    <music-rhythm duration="quarter"></music-rhythm>
+    <music-rhythm duration="quarter" dots="1"></music-rhythm>
     <music-rhythm duration="eighth"></music-rhythm>
-    <music-rhythm duration="eighth"></music-rhythm>
-    <music-rhythm duration="quarter" tie="start"></music-rhythm>
+    <music-rhythm duration="quarter"></music-rhythm>
   </music-measure>
   <music-measure end-bar="final">
-    <music-rhythm duration="half" dots="1" tie="end"></music-rhythm>
+    <music-rhythm duration="half" dots="1"></music-rhythm>
   </music-measure>
 </music-staff>`,
       },
       trumpetExercise: {
         id: 'waltz-s3-trumpet',
-        title: plainText('リボン・ワルツ：星空のワルツ主題', 'Ribbon Waltz: Starlight Theme'),
+        title: rubyText(
+          [{ text: 'リボン・ワルツ：' }, MUSIC_RUBY.futenshibuOnpu, { text: 'の星空テーマ' }],
+          'Ribbon Waltz: Starlight Dotted-Quarter Theme',
+        ),
         pillar: 'trumpet-pitch',
         runner: 'trumpet-play',
         modalities: ['trumpet-mic', 'silent-valve'],
         stage: 3,
         meter: { beats: 3, beatType: 4 },
-        tempoBpm: 104,
+        tempoBpm: 102,
         writtenKey: 'C',
         transposeSemitones: -2,
         staffNotation: 'treble',
         throughLineId: 'starlight-ribbon-waltz',
         skillAtomIds: [
-          'rhythm:tie-across-beat',
+          'rhythm:dotted-quarter-eighth',
           'staff:treble-a4-c5',
           'pitch:a4-1-2',
           'pitch:b4-2',
@@ -391,128 +418,23 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
         minWrittenPitch: 'C4',
         maxWrittenPitch: 'C5',
         coachTip: rubyText(
-          [{ text: 'タイのついた高いド（C5）は吹き直さず、1つの長い息でやさしく伸ばそう！' }],
-          'Sustain the tied C5 with one glowing breath—never re-tongue the second bar!',
+          [{ text: '「ターン・タ・タン」の八分音符を次の音へふわっと橋渡しするように吹こう！' }],
+          'Let each eighth note float effortlessly into the next beat as you rise to high C5!',
         ),
         scoreHtml: `<music-staff instrument="trumpet" clef="treble" key="C" meter="3/4">
   <music-measure meter="3/4">
-    <music-tempo bpm="104" beat="quarter"></music-tempo>
+    <music-tempo bpm="102" beat="quarter"></music-tempo>
     <music-dynamics level="mf"></music-dynamics>
-    <music-note pitch="E4" duration="half"></music-note>
+    <music-note pitch="E4" duration="quarter" dots="1"></music-note>
+    <music-note pitch="F4" duration="eighth"></music-note>
     <music-note pitch="G4" duration="quarter"></music-note>
   </music-measure>
   <music-measure>
     <music-note pitch="A4" duration="half"></music-note>
-    <music-note pitch="B4" duration="quarter"></music-note>
-  </music-measure>
-  <music-measure>
-    <music-note pitch="C5" duration="half" dots="1" tie="start"></music-note>
-  </music-measure>
-  <music-measure>
-    <music-note pitch="C5" duration="quarter" tie="end"></music-note>
-    <music-note pitch="B4" duration="quarter"></music-note>
-    <music-note pitch="A4" duration="quarter"></music-note>
-  </music-measure>
-  <music-measure>
-    <music-note pitch="G4" duration="half"></music-note>
-    <music-note pitch="F4" duration="quarter"></music-note>
-  </music-measure>
-  <music-measure>
-    <music-note pitch="E4" duration="quarter"></music-note>
-    <music-note pitch="F4" duration="quarter"></music-note>
-    <music-note pitch="D4" duration="quarter"></music-note>
-  </music-measure>
-  <music-measure>
-    <music-note pitch="E4" duration="half"></music-note>
-    <music-note pitch="G4" duration="quarter"></music-note>
-  </music-measure>
-  <music-measure end-bar="final">
-    <music-note pitch="C4" duration="half" dots="1"></music-note>
-  </music-measure>
-</music-staff>`,
-      },
-    },
-
-    // =========================================================================
-    // STAGE 4: Transform Phrase (Dotted-Quarter in 3/4 + Expressive A3-D5)
-    // =========================================================================
-    {
-      stage: 4,
-      name: STAGE_NAMES[4],
-      storyBeat: rubyText(
-        [
-          { text: '3' },
-          MUSIC_RUBY.hyoushi,
-          { text: 'の中の' },
-          MUSIC_RUBY.futenshibuOnpu,
-          { text: 'と' },
-          MUSIC_RUBY.kyoujaku,
-          { text: 'の波で、星の光をたっぷり歌い上げよう！' },
-        ],
-        'Shape singing dotted-quarter waltz waves and warm p-to-f swells across A3–D5!',
-      ),
-      targetAtoms: [
-        'rhythm:dotted-quarter-eighth',
-        'rhythm:dynamic-clap-contrast',
-        'pitch:low-a3-b3',
-        'pitch:d5-1',
-        'articulation:staccato-tenuto',
-      ],
-      rhythmExercise: {
-        id: 'waltz-s4-rhythm',
-        title: rubyText(
-          [
-            { text: 'リボン・ワルツ：5線譜の' },
-            MUSIC_RUBY.futenshibuOnpu,
-            { text: '＆' },
-            MUSIC_RUBY.kyoujaku,
-          ],
-          'Ribbon Waltz: 5-Line Dotted & Swell Claps',
-        ),
-        pillar: 'rhythm-reading',
-        runner: 'mic-clap',
-        modalities: ['clap-read', 'silent-valve'],
-        stage: 4,
-        meter: { beats: 3, beatType: 4 },
-        tempoBpm: 104,
-        writtenKey: 'C',
-        transposeSemitones: 0,
-        staffNotation: 'treble',
-        throughLineId: 'starlight-ribbon-waltz',
-        skillAtomIds: [
-          'rhythm:dotted-quarter-eighth',
-          'rhythm:dynamic-clap-contrast',
-          'rhythm:meter-3-4-waltz',
-        ],
-        rhythmSyllablesJa: ['ターン', 'タ', 'タン', 'ターー', 'ウン', 'ターン', 'タ', 'ターーー'],
-        rhythmCountsEn: ['1 - 2', '&', '3', '1 - 2', '(3)', '1 - 2', '&', '1 - 2 - 3'],
-        coachTip: rubyText(
-          [
-            { text: '3' },
-            MUSIC_RUBY.hyoushi,
-            {
-              text: 'の「ターン・タ・タン」は、2拍目のうら（＆）を急がずにゆったり入るのがコツだよ！',
-            },
-          ],
-          'In 3/4, let the dotted quarter breathe before the gentle "&" of beat 2—never rush it!',
-        ),
-        scoreHtml: `<music-staff instrument="trumpet" clef="treble" key="C" meter="3/4">
-  <music-measure meter="3/4">
-    <music-tempo bpm="104" beat="quarter"></music-tempo>
-    <music-dynamics level="p"></music-dynamics>
-    <music-note pitch="G4" duration="quarter" dots="1"></music-note>
-    <music-note pitch="A4" duration="eighth"></music-note>
     <music-note pitch="G4" duration="quarter"></music-note>
   </music-measure>
   <music-measure>
-    <music-note pitch="E4" duration="half"></music-note>
-    <music-rest duration="quarter"></music-rest>
-  </music-measure>
-  <music-measure>
-    <music-dynamics level="f"></music-dynamics>
-    <music-note pitch="A4" duration="quarter" dots="1">
-      <music-articulation type="accent"></music-articulation>
-    </music-note>
+    <music-note pitch="A4" duration="quarter" dots="1"></music-note>
     <music-note pitch="B4" duration="eighth"></music-note>
     <music-note pitch="C5" duration="quarter"></music-note>
   </music-measure>
@@ -521,42 +443,124 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
   </music-measure>
 </music-staff>`,
       },
+    },
+
+    // =========================================================================
+    // STAGE 4: 1./2. Volta Endings & Expressive mf → f Waltz Swell (A3–C5)
+    // =========================================================================
+    {
+      stage: 4,
+      name: STAGE_NAMES[4],
+      storyBeat: rubyText(
+        [
+          { text: '1番カッコ・2番カッコの地図と mf → f の' },
+          MUSIC_RUBY.kyoujaku,
+          { text: 'の波で、低いラ（A3）から高いド（C5）まで優雅に歌い上げよう！' },
+        ],
+        'Navigate 1st/2nd volta endings and an expressive mf → f waltz swell across A3–C5!',
+      ),
+      targetAtoms: [
+        'roadmap:volta-1-2',
+        'roadmap:repeat-barline',
+        'rhythm:dynamic-clap-contrast',
+        'pitch:low-a3-b3',
+        'articulation:staccato-tenuto',
+      ],
+      rhythmExercise: {
+        id: 'waltz-s4-rhythm',
+        title: rubyText(
+          [{ text: 'リボン・ワルツ：1・2番カッコ＆' }, MUSIC_RUBY.kyoujaku, { text: 'スウェル' }],
+          'Ribbon Waltz: 1./2. Volta & Dynamic Swell',
+        ),
+        pillar: 'rhythm-reading',
+        runner: 'roadmap-read',
+        modalities: ['clap-read', 'silent-valve'],
+        stage: 4,
+        meter: { beats: 3, beatType: 4 },
+        tempoBpm: 102,
+        writtenKey: 'C',
+        transposeSemitones: 0,
+        staffNotation: 'rhythm',
+        throughLineId: 'starlight-ribbon-waltz',
+        skillAtomIds: [
+          'roadmap:volta-1-2',
+          'roadmap:repeat-barline',
+          'rhythm:dynamic-clap-contrast',
+          'rhythm:dotted-quarter-eighth',
+        ],
+        rhythmSyllablesJa: ['ターン', 'タ', 'タン', 'タン', 'タン', 'タン', 'ターー', 'ウン'],
+        rhythmCountsEn: ['1 - 2', '&', '3', '1', '2', '3', '1 - 2', '(3)'],
+        coachTip: rubyText(
+          [
+            {
+              text: '1回目は「1.」からリピートへ！2回目は「1.」を飛びこえて「2.」の f で華やかに決めよう。',
+            },
+          ],
+          'Take the 1st ending back to the repeat on pass 1, then leap over it into the glowing f 2nd ending!',
+        ),
+        scoreHtml: `<music-staff notation="rhythm" meter="3/4">
+  <music-measure meter="3/4" repeat-start>
+    <music-tempo bpm="102" beat="quarter"></music-tempo>
+    <music-dynamics level="mf"></music-dynamics>
+    <music-rhythm duration="quarter" dots="1"></music-rhythm>
+    <music-rhythm duration="eighth"></music-rhythm>
+    <music-rhythm duration="quarter"></music-rhythm>
+  </music-measure>
+  <music-measure>
+    <music-rhythm duration="quarter"></music-rhythm>
+    <music-rhythm duration="quarter"></music-rhythm>
+    <music-rhythm duration="quarter"></music-rhythm>
+  </music-measure>
+  <music-measure ending="1" end-bar="repeat-end" repeat-count="1">
+    <music-rhythm duration="half"></music-rhythm>
+    <music-rest duration="quarter"></music-rest>
+  </music-measure>
+  <music-measure ending="2" end-bar="final">
+    <music-dynamics level="f"></music-dynamics>
+    <music-rhythm duration="quarter" dots="1">
+      <music-articulation type="accent"></music-articulation>
+    </music-rhythm>
+    <music-rhythm duration="eighth"></music-rhythm>
+    <music-rhythm duration="quarter"></music-rhythm>
+  </music-measure>
+</music-staff>`,
+      },
       trumpetExercise: {
         id: 'waltz-s4-trumpet',
         title: plainText(
-          'リボン・ワルツ：きらめく変奏フレーズ',
-          'Ribbon Waltz: Sparkling Variation',
+          'リボン・ワルツ：1・2番カッコ変奏フレーズ',
+          'Ribbon Waltz: Volta & Swell Variation',
         ),
         pillar: 'trumpet-pitch',
         runner: 'trumpet-play',
         modalities: ['trumpet-mic', 'silent-valve'],
         stage: 4,
         meter: { beats: 3, beatType: 4 },
-        tempoBpm: 104,
+        tempoBpm: 102,
         writtenKey: 'C',
         transposeSemitones: -2,
         staffNotation: 'treble',
         throughLineId: 'starlight-ribbon-waltz',
         skillAtomIds: [
+          'roadmap:volta-1-2',
+          'roadmap:repeat-barline',
           'pitch:low-a3-b3',
-          'pitch:d5-1',
           'articulation:staccato-tenuto',
-          'rhythm:dotted-quarter-eighth',
         ],
         minWrittenPitch: 'A3',
-        maxWrittenPitch: 'D5',
+        maxWrittenPitch: 'C5',
         coachTip: rubyText(
           [
             {
-              text: 'テヌート（−）のついた音は歌うようにたっぷり、低いラ・シはあたたかく響かせよう！',
+              text: '低いラ（A3・1-2）をあたたかく響かせて、2番カッコの f では高いド（C5）まで堂々と広げよう！',
             },
           ],
-          'Give every tenuto note a singing glow and let low A3–B3 resonate warmly!',
+          'Let low A3 resonate warmly on mf, then bloom into a radiant f in the 2nd ending up to C5!',
         ),
         scoreHtml: `<music-staff instrument="trumpet" clef="treble" key="C" meter="3/4">
-  <music-measure meter="3/4">
-    <music-tempo bpm="104" beat="quarter"></music-tempo>
-    <music-dynamics level="mp"></music-dynamics>
+  <music-measure meter="3/4" repeat-start>
+    <music-tempo bpm="102" beat="quarter"></music-tempo>
+    <music-dynamics level="mf"></music-dynamics>
     <music-note pitch="A3" duration="quarter"></music-note>
     <music-note pitch="C4" duration="quarter"></music-note>
     <music-note pitch="E4" duration="quarter"></music-note>
@@ -568,98 +572,92 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
     <music-note pitch="A4" duration="eighth"></music-note>
     <music-note pitch="G4" duration="quarter"></music-note>
   </music-measure>
-  <music-measure>
+  <music-measure ending="1" end-bar="repeat-end" repeat-count="1">
     <music-note pitch="F4" duration="half"></music-note>
-    <music-note pitch="E4" duration="quarter"></music-note>
-  </music-measure>
-  <music-measure>
-    <music-note pitch="D4" duration="half"></music-note>
     <music-rest duration="quarter"></music-rest>
   </music-measure>
-  <music-measure>
+  <music-measure ending="2" end-bar="final">
     <music-dynamics level="f"></music-dynamics>
-    <music-note pitch="B4" duration="quarter" dots="1"></music-note>
-    <music-note pitch="C5" duration="eighth"></music-note>
-    <music-note pitch="D5" duration="quarter">
+    <music-note pitch="B4" duration="quarter" dots="1">
+      <music-articulation type="accent"></music-articulation>
+    </music-note>
+    <music-note pitch="A4" duration="eighth"></music-note>
+    <music-note pitch="C5" duration="quarter">
       <music-articulation type="tenuto"></music-articulation>
     </music-note>
-  </music-measure>
-  <music-measure>
-    <music-note pitch="C5" duration="half"></music-note>
-    <music-note pitch="A4" duration="quarter"></music-note>
-  </music-measure>
-  <music-measure>
-    <music-note pitch="G4" duration="quarter"></music-note>
-    <music-note pitch="B4" duration="quarter"></music-note>
-    <music-note pitch="A4" duration="quarter"></music-note>
-  </music-measure>
-  <music-measure end-bar="final">
-    <music-note pitch="C5" duration="half" dots="1"></music-note>
   </music-measure>
 </music-staff>`,
       },
     },
 
     // =========================================================================
-    // STAGE 5: Grand Finale (D.S. al Coda Roadmap + Full Concert Waltz G3-E5)
+    // STAGE 5: Concert Grand Finale (1./2. Endings + D.S. al Coda & D5 Peak)
     // =========================================================================
     {
       stage: 5,
       name: STAGE_NAMES[5],
       storyBeat: rubyText(
         [
-          { text: 'セーニョ記号とコーダ（D.S. al Coda）の' },
+          { text: '【' },
+          { text: '中級', rt: 'ちゅうきゅう' },
+          { text: 'グランド・フィナーレ】1・2番カッコと D.S. al Coda の' },
           { text: '楽譜', rt: 'がくふ' },
-          { text: 'の地図を読み切って、星空のフィナーレを完成させよう！' },
+          { text: 'の地図を読み切って、きらめく高いレ（D5）の頂点へ！' },
         ],
-        'Navigate the Segno and Coda jumps (D.S. al Coda) to perform the complete Starlight Ribbon Waltz!',
+        'Intermediate Grand Finale • Master 1st/2nd endings + D.S. al Coda and soar to a shining D5 peak!',
       ),
       targetAtoms: [
+        'roadmap:volta-1-2',
         'roadmap:ds-al-coda',
-        'rhythm:tie-across-beat',
+        'rhythm:dotted-quarter-eighth',
         'rhythm:meter-3-4-waltz',
-        'pitch:e5-open-climax',
         'pitch:d5-1',
       ],
       rhythmExercise: {
         id: 'waltz-s5-rhythm',
         title: rubyText(
-          [{ text: 'リボン・ワルツ：D.S. al Coda 地図リーダー' }],
-          'Ribbon Waltz: D.S. al Coda Roadmap',
+          [{ text: 'リボン・ワルツ：1・2番カッコ＋D.S. al Coda 地図' }],
+          'Ribbon Waltz: Volta + D.S. al Coda Roadmap',
         ),
         pillar: 'rhythm-reading',
         runner: 'roadmap-read',
         modalities: ['clap-read', 'silent-valve'],
         stage: 5,
         meter: { beats: 3, beatType: 4 },
-        tempoBpm: 104,
+        tempoBpm: 102,
         writtenKey: 'C',
         transposeSemitones: 0,
         staffNotation: 'rhythm',
         throughLineId: 'starlight-ribbon-waltz',
         skillAtomIds: [
+          'roadmap:volta-1-2',
           'roadmap:ds-al-coda',
           'rhythm:meter-3-4-waltz',
           'rhythm:dotted-quarter-eighth',
         ],
-        rhythmSyllablesJa: ['タン', 'タン', 'タン', 'ターン', 'タ', 'タン', 'ターーー'],
-        rhythmCountsEn: ['1', '2', '3', '1 - 2', '&', '3', '1 - 2 - 3'],
+        rhythmSyllablesJa: [
+          'ターン',
+          'タ',
+          'タン',
+          'ターー',
+          'ウン',
+          'タン',
+          'タタ',
+          'タン',
+          'ターーー',
+        ],
+        rhythmCountsEn: ['1 - 2', '&', '3', '1 - 2', '(3)', '1', '2 &', '3', '1 - 2 - 3'],
         coachTip: rubyText(
           [
             {
-              text: '「D.S. al Coda」に着いたらセーニョ（𝄋）へ戻り、2回目は「To Coda」からコーダ（𝄌）へジャンプしよう！',
+              text: '①1番カッコ→リピート ②2番カッコの D.S. al Coda でセーニョ（𝄋）へ ③To Coda からコーダ（𝄌）へジャンプ！',
             },
           ],
-          'At D.S. al Coda, jump back to the Segno (𝄋), then on pass 2 take To Coda straight to the Coda (𝄌)!',
+          'Follow the full concert roadmap: 1st ending → repeat → 2nd ending (D.S. al Coda) → Segno → To Coda → Coda!',
         ),
         scoreHtml: `<music-staff notation="rhythm" meter="3/4">
-  <music-measure meter="3/4">
-    <music-tempo bpm="104" beat="quarter"></music-tempo>
-    <music-rhythm duration="quarter"></music-rhythm>
-    <music-rhythm duration="quarter"></music-rhythm>
-    <music-rhythm duration="quarter"></music-rhythm>
-  </music-measure>
-  <music-measure nav-marker="segno">
+  <music-measure meter="3/4" repeat-start nav-marker="segno">
+    <music-tempo bpm="102" beat="quarter"></music-tempo>
     <music-rhythm duration="quarter" dots="1"></music-rhythm>
     <music-rhythm duration="eighth"></music-rhythm>
     <music-rhythm duration="quarter"></music-rhythm>
@@ -668,9 +666,14 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
     <music-rhythm duration="half"></music-rhythm>
     <music-rest duration="quarter"></music-rest>
   </music-measure>
-  <music-measure nav-jump="ds-al-coda">
+  <music-measure ending="1" end-bar="repeat-end" repeat-count="1">
     <music-rhythm duration="quarter"></music-rhythm>
     <music-rhythm duration="eighth"></music-rhythm>
+    <music-rhythm duration="eighth"></music-rhythm>
+    <music-rhythm duration="quarter"></music-rhythm>
+  </music-measure>
+  <music-measure ending="2" nav-jump="ds-al-coda">
+    <music-rhythm duration="quarter" dots="1"></music-rhythm>
     <music-rhythm duration="eighth"></music-rhythm>
     <music-rhythm duration="quarter"></music-rhythm>
   </music-measure>
@@ -683,84 +686,74 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
         id: 'waltz-s5-trumpet',
         title: rubyText(
           [
-            { text: '星空のリボン・ワルツ（フィナーレ' },
-            { text: '本番', rt: 'ほんばん' },
-            { text: '）' },
+            { text: '星空のリボン・ワルツ（' },
+            { text: '中級', rt: 'ちゅうきゅう' },
+            { text: 'グランド・フィナーレ）' },
           ],
-          'Starlight Ribbon Waltz (Grand Finale)',
+          'Starlight Ribbon Waltz (Concert Grand Finale)',
         ),
         pillar: 'trumpet-pitch',
         runner: 'trumpet-play',
         modalities: ['trumpet-mic', 'silent-valve'],
         stage: 5,
         meter: { beats: 3, beatType: 4 },
-        tempoBpm: 104,
+        tempoBpm: 102,
         writtenKey: 'C',
         transposeSemitones: -2,
         staffNotation: 'treble',
         throughLineId: 'starlight-ribbon-waltz',
         skillAtomIds: [
+          'roadmap:volta-1-2',
           'roadmap:ds-al-coda',
-          'rhythm:tie-across-beat',
-          'pitch:e5-open-climax',
+          'rhythm:dotted-quarter-eighth',
           'pitch:d5-1',
         ],
-        minWrittenPitch: 'G3',
-        maxWrittenPitch: 'E5',
+        minWrittenPitch: 'A3',
+        maxWrittenPitch: 'D5',
         coachTip: rubyText(
           [
             {
-              text: 'コーダの高いミ（E5）は星がキラッと光るみたいに軽やかに！最後は高いドで優雅にしめくくろう。',
+              text: 'コーダで迎える高いレ（D5・1番）は星がキラッと光るみたいに軽やかに！最後は高いドで優雅にしめくくろう。',
             },
           ],
-          'Let the Coda E5 shimmer lightly like a star, then settle gracefully onto the final dotted-half C5!',
+          'Let the shining D5 peak in the Coda sparkle with steady breath, then settle gracefully onto the final C5!',
         ),
         scoreHtml: `<music-staff instrument="trumpet" clef="treble" key="C" meter="3/4">
   <music-measure meter="3/4">
-    <music-tempo bpm="104" beat="quarter"></music-tempo>
+    <music-tempo bpm="102" beat="quarter"></music-tempo>
     <music-dynamics level="mp"></music-dynamics>
-    <music-note pitch="G3" duration="quarter"></music-note>
+    <music-note pitch="A3" duration="quarter"></music-note>
     <music-note pitch="C4" duration="quarter"></music-note>
     <music-note pitch="E4" duration="quarter"></music-note>
   </music-measure>
-  <music-measure nav-marker="segno">
+  <music-measure repeat-start nav-marker="segno">
     <music-dynamics level="mf"></music-dynamics>
     <music-note pitch="G4" duration="quarter" dots="1"></music-note>
     <music-note pitch="A4" duration="eighth"></music-note>
     <music-note pitch="B4" duration="quarter"></music-note>
   </music-measure>
-  <music-measure>
-    <music-note pitch="C5" duration="half" tie="start"></music-note>
-    <music-note pitch="C5" duration="quarter" tie="end"></music-note>
-  </music-measure>
-  <music-measure>
-    <music-note pitch="D5" duration="quarter"></music-note>
-    <music-note pitch="C5" duration="quarter"></music-note>
-    <music-note pitch="A4" duration="quarter"></music-note>
-  </music-measure>
   <music-measure nav-jump="to-coda">
-    <music-note pitch="G4" duration="half"></music-note>
-    <music-rest duration="quarter"></music-rest>
+    <music-note pitch="C5" duration="half">
+      <music-articulation type="tenuto"></music-articulation>
+    </music-note>
+    <music-note pitch="G4" duration="quarter"></music-note>
   </music-measure>
-  <music-measure>
-    <music-note pitch="F4" duration="quarter" dots="1"></music-note>
-    <music-note pitch="G4" duration="eighth"></music-note>
-    <music-note pitch="A4" duration="quarter"></music-note>
+  <music-measure ending="1" end-bar="repeat-end" repeat-count="1">
+    <music-note pitch="F4" duration="quarter"></music-note>
+    <music-note pitch="E4" duration="quarter"></music-note>
+    <music-note pitch="D4" duration="quarter"></music-note>
   </music-measure>
-  <music-measure nav-jump="ds-al-coda">
-    <music-note pitch="B4" duration="half"></music-note>
+  <music-measure ending="2" nav-jump="ds-al-coda">
+    <music-note pitch="A4" duration="quarter" dots="1"></music-note>
+    <music-note pitch="B4" duration="eighth"></music-note>
     <music-note pitch="G4" duration="quarter"></music-note>
   </music-measure>
   <music-measure nav-marker="coda">
     <music-dynamics level="f"></music-dynamics>
     <music-note pitch="C5" duration="quarter"></music-note>
-    <music-note pitch="D5" duration="quarter"></music-note>
-    <music-note pitch="E5" duration="quarter">
-      <music-articulation type="tenuto"></music-articulation>
+    <music-note pitch="D5" duration="quarter">
+      <music-articulation type="accent"></music-articulation>
     </music-note>
-  </music-measure>
-  <music-measure>
-    <music-note pitch="D5" duration="half"></music-note>
     <music-note pitch="B4" duration="quarter"></music-note>
   </music-measure>
   <music-measure end-bar="final">
