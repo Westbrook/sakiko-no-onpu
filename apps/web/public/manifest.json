@@ -1,0 +1,12 @@
+{
+  "name": "咲子の音符 — Prism Fanfare",
+  "short_name": "咲子の音符",
+  "description": "手拍子・読譜とB♭トランペットのための音楽れんしゅうアプリ (Music reading, rhythm clapping & B-flat trumpet practice).",
+  "lang": "ja",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FFFDF8",
+  "theme_color": "#FFFDF8",
+  "categories": ["education", "music"]
+}

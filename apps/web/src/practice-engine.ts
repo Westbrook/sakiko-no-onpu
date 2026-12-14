@@ -1,0 +1,867 @@
+import {
+  type AnalysisWorkletMessage,
+  type MeterSignature as AudioMeterSignature,
+  ClapLatencyCalibrator,
+  createAnalysisWorkletNode,
+  createDefaultTakeBackend,
+  MicCaptureError,
+  type MicErrorCode,
+  type MicStreamHandle,
+  OnpuSynth,
+  requestRawMicStream,
+  TakeRecorder,
+  TakeStorage,
+} from '@sakiko/audio';
+import {
+  type BuiltInAiCoachAdapter,
+  buildScoreTimeline,
+  type CoachingMessage,
+  centsBetweenFrequencies,
+  concertMidiToFrequency,
+  type DetectedOnset,
+  type DetectedPitchFrame,
+  type ExerciseSpec,
+  evaluateTake,
+  generateCoachingMessage,
+  type Locale,
+  type PracticeModality,
+  type ScoreTimelineEvent,
+  type SessionDiagnostics,
+  type ValveLabel,
+} from '@sakiko/pedagogy';
+import { generateUuidV7 } from './repository.ts';
+
+export type TransportPhase = 'idle' | 'listening' | 'counting-in' | 'recording' | 'calibrating';
+
+export interface LivePracticeTelemetry {
+  readonly phase: TransportPhase;
+  readonly playheadBeat: number;
+  readonly totalBeats: number;
+  readonly countInBeat: number;
+  readonly isSilentBar: boolean;
+  readonly micLevel: number;
+  readonly lastDynamic: '' | 'p' | 'mf' | 'f';
+  readonly lastPadFeedback: '' | 'hit' | 'early' | 'late' | 'rest-error';
+  readonly detectedHz: number | null;
+  readonly centsOffset: number | null;
+  readonly clarity: number;
+  readonly stabilityProgress: number;
+  readonly targetWrittenMidi: number | null;
+  readonly micErrorCode: MicErrorCode | null;
+  readonly micActive: boolean;
+}
+
+export interface CompletedTakeResult {
+  readonly diagnostics: SessionDiagnostics;
+  readonly coaching: CoachingMessage;
+  readonly recordingId?: string;
+}
+
+export interface StartTakeOptions {
+  readonly exercise: ExerciseSpec;
+  readonly modality: PracticeModality;
+  readonly tempoScale: number;
+  readonly concertPitchHz: 442 | 440;
+  readonly metronomeEnabled: boolean;
+  readonly disappearingMetronome: boolean;
+  readonly locale: Locale;
+  readonly calibratedLatencyMs: number;
+  readonly retryCount: number;
+  readonly usedSubdivisionAssist: boolean;
+  readonly useMic: boolean;
+}
+
+interface BuiltInLanguageModelSession {
+  prompt(input: string): Promise<string>;
+  destroy?: () => void;
+}
+
+interface BuiltInLanguageModelGlobal {
+  availability?: () => Promise<string>;
+  create?: (options?: { systemPrompt?: string }) => Promise<BuiltInLanguageModelSession>;
+}
+
+/**
+ * Optional progressive-enhancement adapter for Chromium's on-device `LanguageModel`.
+ * Never used for grading or scoring; falls back deterministically if unavailable.
+ */
+function createChromiumBuiltInAiAdapter(): BuiltInAiCoachAdapter {
+  const getApi = (): BuiltInLanguageModelGlobal | null => {
+    const g = globalThis as unknown as { LanguageModel?: BuiltInLanguageModelGlobal };
+    return g.LanguageModel ?? null;
+  };
+
+  return {
+    async isAvailable(): Promise<boolean> {
+      const api = getApi();
+      if (!api || typeof api.availability !== 'function' || typeof api.create !== 'function') {
+        return false;
+      }
+      try {
+        const status = await api.availability();
+        return status === 'available' || status === 'readily';
+      } catch {
+        return false;
+      }
+    },
+
+    async rewriteSummary(
+      diagnostics: SessionDiagnostics,
+      fallback: CoachingMessage,
+      locale: Locale,
+    ): Promise<string | null> {
+      const api = getApi();
+      if (!api || typeof api.create !== 'function') return null;
+
+      let session: BuiltInLanguageModelSession | null = null;
+      try {
+        session = await api.create({
+          systemPrompt:
+            locale === 'ja'
+              ? 'あなたは小学校6年生の金管バンドのやさしい先輩です。1〜2文で短くあたたかく励ましてください。採点結果の数字や音楽用語は変えないでください。'
+              : 'You are a warm, encouraging band senpai coaching a 6th-grade music student. Reply in 1-2 short, upbeat sentences without changing any facts.',
+        });
+
+        const prompt =
+          locale === 'ja'
+            ? `精度${Math.round(diagnostics.accuracyScore * 100)}%、主なポイント: ${diagnostics.primaryIssue ?? 'steady-pulse'}。元のアドバイス「${fallback.advice.ja}」を自然に言い換えてください。`
+            : `Accuracy ${Math.round(diagnostics.accuracyScore * 100)}%, focus: ${diagnostics.primaryIssue ?? 'steady-pulse'}. Warmly rephrase: "${fallback.advice.en}"`;
+
+        const result = await Promise.race<string | null>([
+          session.prompt(prompt),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1600)),
+        ]);
+        return result;
+      } catch {
+        return null;
+      } finally {
+        session?.destroy?.();
+      }
+    },
+  };
+}
+
+function toAudioMeter(beats: number, beatType: 2 | 4 | 8): AudioMeterSignature {
+  const key = `${beats}/${beatType}`;
+  if (key === '3/4' || key === '2/4' || key === '6/8') return key;
+  return '4/4';
+}
+
+function normalizeDynamicToLabel(dynamic?: string): 'p' | 'mf' | 'f' {
+  if (dynamic === 'p' || dynamic === 'pp') return 'p';
+  if (dynamic === 'f' || dynamic === 'ff' || dynamic === 'accent') return 'f';
+  return 'mf';
+}
+
+/**
+ * Client-side Web Audio + DSP + Scoring session controller.
+ * 100% SSR-safe: never accesses AudioContext, window, or navigator until methods are called.
+ */
+export class PracticeSessionEngine {
+  private audioCtx: AudioContext | null = null;
+  private synth: OnpuSynth | null = null;
+  private takeStoragePromise: Promise<TakeStorage> | null = null;
+  private readonly aiAdapter = createChromiumBuiltInAiAdapter();
+
+  private micHandle: MicStreamHandle | null = null;
+  private micSourceNode: MediaStreamAudioSourceNode | null = null;
+  private workletNode: AudioWorkletNode | null = null;
+  private takeRecorder: TakeRecorder | null = null;
+
+  private rafId: number | null = null;
+  private activeTimeline: readonly ScoreTimelineEvent[] = [];
+  private activeOptions: StartTakeOptions | null = null;
+  private takeOriginPerfMs = 0;
+  private totalBeats = 4;
+  private effectiveBpm = 100;
+  private beatsPerBar = 4;
+
+  private detectedOnsets: DetectedOnset[] = [];
+  private detectedPitchFrames: DetectedPitchFrame[] = [];
+  private pendingPadDownMs: number | null = null;
+  private currentValveLabel: ValveLabel = '0';
+  private steadyFrames = 0;
+  private calibrationTimerIds: number[] = [];
+
+  private telemetry: LivePracticeTelemetry = {
+    phase: 'idle',
+    playheadBeat: -1,
+    totalBeats: 4,
+    countInBeat: 0,
+    isSilentBar: false,
+    micLevel: 0,
+    lastDynamic: '',
+    lastPadFeedback: '',
+    detectedHz: null,
+    centsOffset: null,
+    clarity: 0,
+    stabilityProgress: 0,
+    targetWrittenMidi: null,
+    micErrorCode: null,
+    micActive: false,
+  };
+
+  private readonly onTelemetry: (t: LivePracticeTelemetry) => void;
+  private readonly onAutoComplete?: (result: CompletedTakeResult) => void;
+
+  constructor(
+    onTelemetry: (t: LivePracticeTelemetry) => void,
+    onAutoComplete?: (result: CompletedTakeResult) => void,
+  ) {
+    this.onTelemetry = onTelemetry;
+    this.onAutoComplete = onAutoComplete;
+  }
+
+  getTelemetry(): LivePracticeTelemetry {
+    return this.telemetry;
+  }
+
+  private emit(patch: Partial<LivePracticeTelemetry>): void {
+    this.telemetry = { ...this.telemetry, ...patch };
+    this.onTelemetry(this.telemetry);
+  }
+
+  private getTakeStorage(): Promise<TakeStorage> {
+    if (!this.takeStoragePromise) {
+      this.takeStoragePromise = createDefaultTakeBackend().then(
+        (backend) => new TakeStorage(backend),
+      );
+    }
+    return this.takeStoragePromise;
+  }
+
+  private async ensureAudio(
+    concertPitchHz: 442 | 440,
+  ): Promise<{ ctx: AudioContext; synth: OnpuSynth } | null> {
+    if (typeof globalThis.AudioContext === 'undefined') return null;
+    if (!this.audioCtx) {
+      this.audioCtx = new AudioContext();
+      this.synth = new OnpuSynth(this.audioCtx, { a4Hz: concertPitchHz });
+    }
+    if (this.audioCtx.state === 'suspended') {
+      await this.audioCtx.resume();
+    }
+    this.synth?.setTuningReference(concertPitchHz);
+    return this.synth ? { ctx: this.audioCtx, synth: this.synth } : null;
+  }
+
+  /**
+   * Play a soft muted preview note for Quiet Evening / Silent Valve mode.
+   */
+  async playMutedPreview(writtenMidi: number, concertPitchHz: 442 | 440): Promise<void> {
+    const audio = await this.ensureAudio(concertPitchHz);
+    if (!audio) return;
+    audio.synth.playTrumpetNote(writtenMidi, audio.ctx.currentTime + 0.01, 0.28, {
+      dynamic: 'p',
+      a4Hz: concertPitchHz,
+      transposeSemitones: -2,
+    });
+  }
+
+  /**
+   * Play back a saved Keepsake recording by ID if available in OPFS/IndexedDB.
+   */
+  async playSavedRecording(recordingId: string): Promise<boolean> {
+    if (typeof globalThis.Audio === 'undefined' || typeof URL === 'undefined') return false;
+    const storage = await this.getTakeStorage();
+    const blob = await storage.getTakeBlob(recordingId);
+    if (!blob) return false;
+    const url = URL.createObjectURL(blob);
+    const audioEl = new Audio(url);
+    audioEl.onended = () => URL.revokeObjectURL(url);
+    audioEl.onerror = () => URL.revokeObjectURL(url);
+    await audioEl.play();
+    return true;
+  }
+
+  /**
+   * Play reference audio (Listen step) with live playhead tracking.
+   */
+  async playReference(
+    exercise: ExerciseSpec,
+    options: {
+      tempoScale: number;
+      concertPitchHz: 442 | 440;
+      metronomeEnabled: boolean;
+      disappearingMetronome: boolean;
+    },
+  ): Promise<void> {
+    this.stop();
+
+    const effectiveBpm = Math.max(48, Math.round(exercise.tempoBpm * options.tempoScale));
+    const timeline = buildScoreTimeline(exercise.scoreHtml, {
+      tempoBpm: effectiveBpm,
+      transposeSemitones: exercise.transposeSemitones,
+      disappearingMetronome: options.disappearingMetronome
+        ? (exercise.disappearingMetronome ?? { audibleBars: 2, silentBars: 2 })
+        : undefined,
+    });
+    const lastEv = timeline[timeline.length - 1];
+    const totalBeats = lastEv ? lastEv.onsetBeats + lastEv.durationBeats : exercise.meter.beats * 4;
+    const beatsPerBar = exercise.meter.beats;
+    const beatSec = 60 / effectiveBpm;
+
+    this.activeTimeline = timeline;
+    this.totalBeats = totalBeats;
+    this.effectiveBpm = effectiveBpm;
+    this.beatsPerBar = beatsPerBar;
+
+    const audio = await this.ensureAudio(options.concertPitchHz);
+    if (audio) {
+      const { ctx, synth } = audio;
+      synth.setBackingDucking(false);
+      const startAudioTime = ctx.currentTime + 0.08;
+      const countInSec = beatsPerBar * beatSec;
+
+      // 1-bar count-in
+      for (let b = 0; b < beatsPerBar; b += 1) {
+        synth.playWoodblock(startAudioTime + b * beatSec, b === 0, 'mf');
+      }
+
+      // Schedule backing + metronome bars
+      const totalBars = Math.max(1, Math.ceil(totalBeats / beatsPerBar));
+      const audioMeter = toAudioMeter(exercise.meter.beats, exercise.meter.beatType);
+      for (let bar = 0; bar < totalBars; bar += 1) {
+        const barStart = startAudioTime + countInSec + bar * beatsPerBar * beatSec;
+        if (options.metronomeEnabled) {
+          synth.scheduleMetronomeBar(bar, barStart, effectiveBpm, audioMeter, {
+            audibleBars: options.disappearingMetronome
+              ? (exercise.disappearingMetronome?.audibleBars ?? 2)
+              : 100,
+            silentBars: options.disappearingMetronome
+              ? (exercise.disappearingMetronome?.silentBars ?? 2)
+              : 0,
+            soundMode: exercise.staffNotation === 'rhythm' ? 'low-thud' : 'woodblock',
+          });
+        }
+        if (exercise.staffNotation === 'treble') {
+          synth.scheduleBackingBar({
+            barIndex: bar,
+            startTime: barStart,
+            bpm: effectiveBpm,
+            meter: audioMeter,
+            a4Hz: options.concertPitchHz,
+            includeSparkle: true,
+            includeBass: true,
+            includeDrums: true,
+          });
+        }
+      }
+
+      // Schedule melody or reference claps
+      for (const ev of timeline) {
+        if (ev.kind === 'rest' || ev.isTiedContinuation) continue;
+        const evTime = startAudioTime + countInSec + ev.onsetMs / 1000;
+        const dyn = normalizeDynamicToLabel(ev.dynamic);
+        if (ev.kind === 'note' && ev.writtenMidi !== undefined) {
+          synth.playTrumpetNote(ev.writtenMidi, evTime, ev.durationMs / 1000, {
+            dynamic: dyn,
+            articulation:
+              ev.articulation === 'staccato' ||
+              ev.articulation === 'tenuto' ||
+              ev.articulation === 'accent'
+                ? ev.articulation
+                : 'normal',
+            a4Hz: options.concertPitchHz,
+            transposeSemitones: exercise.transposeSemitones,
+          });
+        } else {
+          synth.playReferenceClap(evTime, dyn);
+        }
+      }
+    }
+
+    const perfStart = performance.now() + 80;
+    const countInMs = beatsPerBar * beatSec * 1000;
+    this.takeOriginPerfMs = perfStart + countInMs;
+
+    this.emit({
+      phase: 'listening',
+      playheadBeat: -1,
+      totalBeats,
+      countInBeat: 1,
+      isSilentBar: false,
+    });
+
+    this.startPlayheadLoop('listening', false);
+  }
+
+  /**
+   * Begin a scored practice take (Clap & Read, Trumpet Mic, or Silent Valve/Tap).
+   */
+  async startTake(options: StartTakeOptions): Promise<void> {
+    this.stop();
+    this.activeOptions = options;
+    this.detectedOnsets = [];
+    this.detectedPitchFrames = [];
+    this.pendingPadDownMs = null;
+    this.steadyFrames = 0;
+
+    const effectiveBpm = Math.max(48, Math.round(options.exercise.tempoBpm * options.tempoScale));
+    const timeline = buildScoreTimeline(options.exercise.scoreHtml, {
+      tempoBpm: effectiveBpm,
+      transposeSemitones: options.exercise.transposeSemitones,
+      disappearingMetronome: options.disappearingMetronome
+        ? (options.exercise.disappearingMetronome ?? { audibleBars: 2, silentBars: 2 })
+        : undefined,
+    });
+    const lastEv = timeline[timeline.length - 1];
+    const totalBeats = lastEv
+      ? lastEv.onsetBeats + lastEv.durationBeats
+      : options.exercise.meter.beats * 4;
+    const beatsPerBar = options.exercise.meter.beats;
+    const beatSec = 60 / effectiveBpm;
+
+    this.activeTimeline = timeline;
+    this.totalBeats = totalBeats;
+    this.effectiveBpm = effectiveBpm;
+    this.beatsPerBar = beatsPerBar;
+
+    let micActive = false;
+    let micErrorCode: MicErrorCode | null = null;
+
+    const audio = await this.ensureAudio(options.concertPitchHz);
+
+    // Attempt raw microphone setup for mic-enabled modalities; fall back gracefully to pad/keyboard
+    if (options.useMic && options.modality !== 'silent-valve' && audio) {
+      try {
+        this.micHandle = await requestRawMicStream();
+        const analysisMode = options.modality === 'trumpet-mic' ? 'trumpet-mic' : 'clap-read';
+        const node = await createAnalysisWorkletNode(audio.ctx, {
+          mode: analysisMode,
+        });
+        node.port.onmessage = (event: MessageEvent<AnalysisWorkletMessage>) => {
+          this.handleWorkletMessage(event.data);
+        };
+        this.workletNode = node;
+        this.micSourceNode = audio.ctx.createMediaStreamSource(this.micHandle.stream);
+        this.micSourceNode.connect(node);
+
+        this.takeRecorder = new TakeRecorder();
+        this.takeRecorder.start(this.micHandle.stream);
+        micActive = true;
+      } catch (err) {
+        micErrorCode = err instanceof MicCaptureError ? err.code : 'unknown';
+        this.teardownMic();
+      }
+    }
+
+    if (audio) {
+      const { ctx, synth } = audio;
+      synth.setBackingDucking(micActive);
+      const startAudioTime = ctx.currentTime + 0.08;
+      const countInSec = beatsPerBar * beatSec;
+
+      for (let b = 0; b < beatsPerBar; b += 1) {
+        if (options.modality === 'clap-read') {
+          synth.playLowThudPulse(startAudioTime + b * beatSec, b === 0);
+        } else {
+          synth.playWoodblock(startAudioTime + b * beatSec, b === 0, 'mf');
+        }
+      }
+
+      const totalBars = Math.max(1, Math.ceil(totalBeats / beatsPerBar));
+      const audioMeter = toAudioMeter(
+        options.exercise.meter.beats,
+        options.exercise.meter.beatType,
+      );
+
+      for (let bar = 0; bar < totalBars; bar += 1) {
+        const barStart = startAudioTime + countInSec + bar * beatsPerBar * beatSec;
+        if (options.metronomeEnabled) {
+          synth.scheduleMetronomeBar(bar, barStart, effectiveBpm, audioMeter, {
+            audibleBars: options.disappearingMetronome
+              ? (options.exercise.disappearingMetronome?.audibleBars ?? 2)
+              : 100,
+            silentBars: options.disappearingMetronome
+              ? (options.exercise.disappearingMetronome?.silentBars ?? 2)
+              : 0,
+            soundMode: options.modality === 'clap-read' ? 'low-thud' : 'woodblock',
+          });
+        }
+      }
+    }
+
+    const perfStart = performance.now() + 80;
+    const countInMs = beatsPerBar * beatSec * 1000;
+    this.takeOriginPerfMs = perfStart + countInMs;
+
+    this.emit({
+      phase: 'counting-in',
+      playheadBeat: -1,
+      totalBeats,
+      countInBeat: 1,
+      isSilentBar: false,
+      micActive,
+      micErrorCode,
+      lastPadFeedback: '',
+      lastDynamic: '',
+      detectedHz: null,
+      centsOffset: null,
+      clarity: 0,
+      stabilityProgress: 0,
+    });
+
+    this.startPlayheadLoop('recording', true);
+  }
+
+  /**
+   * Record a direct rhythm-pad or Spacebar press (works during Clap & Read and Silent mode).
+   */
+  recordPadDown(): void {
+    const nowMs = performance.now();
+    const relativeMs = nowMs - this.takeOriginPerfMs;
+    this.pendingPadDownMs = relativeMs;
+
+    if (this.telemetry.phase !== 'recording' && this.telemetry.phase !== 'counting-in') {
+      this.emit({ lastPadFeedback: 'hit', lastDynamic: 'mf' });
+      return;
+    }
+
+    const feedback = this.classifyInstantFeedback(relativeMs);
+    this.emit({ lastPadFeedback: feedback, lastDynamic: 'mf' });
+  }
+
+  /**
+   * Record rhythm-pad release (computes hold duration for ties/half notes/rests).
+   */
+  recordPadUp(): void {
+    const nowMs = performance.now();
+    const releaseMs = nowMs - this.takeOriginPerfMs;
+    const onsetMs = this.pendingPadDownMs ?? releaseMs;
+    this.pendingPadDownMs = null;
+
+    if (this.telemetry.phase !== 'recording' && this.telemetry.phase !== 'counting-in') {
+      return;
+    }
+
+    const durationMs = Math.max(20, releaseMs - onsetMs);
+    const source = this.activeOptions?.modality === 'silent-valve' ? 'silent-valve' : 'sustain-pad';
+    this.detectedOnsets.push({
+      onsetMs: Math.max(0, onsetMs),
+      releaseMs: Math.max(0, releaseMs),
+      durationMs,
+      normalizedVelocity: 1.0,
+      source,
+    });
+
+    if (source === 'silent-valve') {
+      this.detectedPitchFrames.push({
+        timeMs: Math.max(0, onsetMs),
+        f0Hz: null,
+        clarity: 1,
+        rmsDb: -12,
+        onsetImpulse: true,
+        valvePressed: this.currentValveLabel,
+      });
+    }
+  }
+
+  /**
+   * Update active piston valve combination in Silent Valve mode.
+   */
+  recordValveState(label: ValveLabel): void {
+    this.currentValveLabel = label;
+  }
+
+  /**
+   * Stop recording and deterministically score the take via @sakiko/pedagogy.
+   */
+  async stopAndScoreTake(): Promise<CompletedTakeResult | null> {
+    const options = this.activeOptions;
+    if (!options) {
+      this.stop();
+      return null;
+    }
+
+    // Flush any held pad press
+    if (this.pendingPadDownMs !== null) {
+      this.recordPadUp();
+    }
+
+    let recordingId: string | undefined;
+    if (this.takeRecorder?.isRecording) {
+      try {
+        const result = await this.takeRecorder.stop();
+        const storage = await this.getTakeStorage();
+        const { saved } = await storage.saveTake({
+          id: generateUuidV7(),
+          blob: result.blob,
+          exerciseId: options.exercise.id,
+          modality: options.modality,
+          durationMs: result.durationMs,
+          pinned: false,
+        });
+        recordingId = saved.id;
+      } catch {
+        // Ignore recorder stop issues if stream ended early
+      }
+    }
+
+    this.stop();
+
+    const diagnostics = evaluateTake(
+      this.activeTimeline,
+      this.detectedOnsets,
+      this.detectedPitchFrames,
+      {
+        exerciseId: options.exercise.id,
+        modality: options.modality,
+        stage: options.exercise.stage,
+        tempoRatio: options.tempoScale,
+        a4ReferenceHz: options.concertPitchHz,
+        transposeSemitones: options.exercise.transposeSemitones,
+        retryCount: options.retryCount,
+        usedSubdivisionAssist: options.usedSubdivisionAssist,
+      },
+    );
+
+    const coaching = await generateCoachingMessage(diagnostics, options.locale, this.aiAdapter);
+    return { diagnostics, coaching, recordingId };
+  }
+
+  /**
+   * Run a quick 3-clap latency calibration (plays 3 steady pulses 650 ms apart).
+   */
+  async runThreeClapCalibration(
+    concertPitchHz: 442 | 440,
+    onProgress: (step: number, total: number) => void,
+  ): Promise<{ latencyOffsetMs: number }> {
+    this.stop();
+    const audio = await this.ensureAudio(concertPitchHz);
+    const intervalMs = 650;
+    const basePerf = performance.now() + 250;
+    const expectedTimes = [basePerf, basePerf + intervalMs, basePerf + intervalMs * 2];
+    const calibrator = new ClapLatencyCalibrator(expectedTimes);
+
+    this.emit({ phase: 'calibrating' });
+
+    if (audio) {
+      const baseAudio = audio.ctx.currentTime + 0.25;
+      for (let i = 0; i < 3; i += 1) {
+        audio.synth.playLowThudPulse(baseAudio + (i * intervalMs) / 1000, i === 0);
+      }
+    }
+
+    return new Promise<{ latencyOffsetMs: number }>((resolve) => {
+      for (let i = 0; i < 3; i += 1) {
+        const id = globalThis.setTimeout(
+          () => {
+            onProgress(i + 1, 3);
+            calibrator.recordClap({
+              onsetMs: (expectedTimes[i] ?? basePerf) + 18,
+              velocityDb: -14,
+            });
+          },
+          250 + i * intervalMs,
+        ) as unknown as number;
+        this.calibrationTimerIds.push(id);
+      }
+      const finishId = globalThis.setTimeout(
+        () => {
+          const summary = calibrator.computeResult();
+          this.emit({ phase: 'idle' });
+          resolve({ latencyOffsetMs: Math.round(summary.latencyMs) });
+        },
+        250 + 3 * intervalMs,
+      ) as unknown as number;
+      this.calibrationTimerIds.push(finishId);
+    });
+  }
+
+  /**
+   * Stop any active playback, recording, or calibration immediately.
+   */
+  stop(): void {
+    if (this.rafId !== null && typeof cancelAnimationFrame !== 'undefined') {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    for (const id of this.calibrationTimerIds) {
+      clearTimeout(id);
+    }
+    this.calibrationTimerIds = [];
+    this.teardownMic();
+    this.activeOptions = null;
+
+    this.emit({
+      phase: 'idle',
+      playheadBeat: -1,
+      countInBeat: 0,
+      isSilentBar: false,
+      micActive: false,
+      micLevel: 0,
+    });
+  }
+
+  private teardownMic(): void {
+    try {
+      this.micSourceNode?.disconnect();
+    } catch {
+      // ignore
+    }
+    try {
+      this.workletNode?.disconnect();
+    } catch {
+      // ignore
+    }
+    this.micHandle?.stop();
+    this.micSourceNode = null;
+    this.workletNode = null;
+    this.micHandle = null;
+    this.takeRecorder = null;
+  }
+
+  private handleWorkletMessage(msg: AnalysisWorkletMessage): void {
+    const relativeMs =
+      performance.now() - this.takeOriginPerfMs - (this.activeOptions?.calibratedLatencyMs ?? 0);
+
+    if (msg.type === 'level') {
+      const normalized = Math.max(0, Math.min(1, (msg.rmsDb + 60) / 55));
+      this.emit({ micLevel: normalized });
+      return;
+    }
+
+    if (msg.type === 'clap') {
+      const dynLabel = normalizeDynamicToLabel(msg.event.dynamicLevel);
+      const feedback = this.classifyInstantFeedback(relativeMs);
+      const normalizedVelocity = Math.max(
+        0.2,
+        Math.min(1.8, 10 ** (msg.event.relativeVelocityDb / 20)),
+      );
+      this.detectedOnsets.push({
+        onsetMs: Math.max(0, relativeMs),
+        velocityDb: msg.event.velocityDb,
+        normalizedVelocity,
+        spectralFlatness: msg.event.spectralFlatness,
+        source: 'mic-clap',
+      });
+      this.emit({
+        lastDynamic: dynLabel,
+        lastPadFeedback: feedback,
+        micLevel: Math.min(1, Math.max(0.45, normalizedVelocity * 0.7)),
+      });
+      return;
+    }
+
+    if (msg.type === 'pitch-frame') {
+      const frame = msg.frame;
+      const isOnset = frame.onsetImpulse > 0;
+      this.detectedPitchFrames.push({
+        timeMs: Math.max(0, relativeMs),
+        f0Hz: frame.f0Hz,
+        clarity: frame.clarity,
+        rmsDb: frame.rmsDb,
+        onsetImpulse: isOnset,
+      });
+      if (isOnset) {
+        this.detectedOnsets.push({
+          onsetMs: Math.max(0, relativeMs),
+          velocityDb: frame.rmsDb,
+          source: 'trumpet-mic',
+        });
+      }
+
+      const targetEvent = this.findActiveTargetEvent(relativeMs);
+      const targetWrittenMidi = targetEvent?.writtenMidi ?? null;
+      const a4Hz = this.activeOptions?.concertPitchHz ?? 442;
+      let centsOffset: number | null = null;
+      if (frame.f0Hz && targetEvent?.concertMidi !== undefined) {
+        const expectedHz = concertMidiToFrequency(targetEvent.concertMidi, a4Hz);
+        centsOffset = Math.round(centsBetweenFrequencies(frame.f0Hz, expectedHz));
+        if (Math.abs(centsOffset) <= 25 && frame.clarity >= 0.85) {
+          this.steadyFrames = Math.min(20, this.steadyFrames + 1);
+        } else {
+          this.steadyFrames = Math.max(0, this.steadyFrames - 1);
+        }
+      }
+
+      this.emit({
+        detectedHz: frame.f0Hz,
+        clarity: frame.clarity,
+        centsOffset,
+        targetWrittenMidi,
+        stabilityProgress: this.steadyFrames / 20,
+        micLevel: Math.max(0, Math.min(1, (frame.rmsDb + 60) / 55)),
+      });
+    }
+  }
+
+  private findActiveTargetEvent(relativeMs: number): ScoreTimelineEvent | null {
+    for (const ev of this.activeTimeline) {
+      if (relativeMs >= ev.onsetMs - 80 && relativeMs <= ev.onsetMs + ev.durationMs + 80) {
+        return ev;
+      }
+    }
+    return null;
+  }
+
+  private classifyInstantFeedback(relativeMs: number): 'hit' | 'early' | 'late' | 'rest-error' {
+    if (relativeMs < -120) return 'early';
+    const active = this.findActiveTargetEvent(relativeMs);
+    if (active && (active.kind === 'rest' || active.isTiedContinuation)) {
+      return 'rest-error';
+    }
+    let bestDelta = Number.POSITIVE_INFINITY;
+    for (const ev of this.activeTimeline) {
+      if (ev.kind === 'rest' || ev.isTiedContinuation) continue;
+      const delta = relativeMs - ev.onsetMs;
+      if (Math.abs(delta) < Math.abs(bestDelta)) {
+        bestDelta = delta;
+      }
+    }
+    if (Math.abs(bestDelta) <= 75) return 'hit';
+    return bestDelta < 0 ? 'early' : 'late';
+  }
+
+  private startPlayheadLoop(targetPhase: 'listening' | 'recording', autoScoreAtEnd: boolean): void {
+    if (typeof requestAnimationFrame === 'undefined') return;
+    const msPerBeat = 60_000 / this.effectiveBpm;
+    const countInMs = this.beatsPerBar * msPerBeat;
+
+    const tick = (): void => {
+      const now = performance.now();
+      const elapsedMs = now - this.takeOriginPerfMs;
+
+      if (elapsedMs < 0) {
+        const countInElapsed = countInMs + elapsedMs;
+        const countInBeat = Math.min(
+          this.beatsPerBar,
+          Math.max(1, Math.floor(countInElapsed / msPerBeat) + 1),
+        );
+        this.emit({
+          phase: targetPhase === 'recording' ? 'counting-in' : 'listening',
+          countInBeat,
+          playheadBeat: -1,
+        });
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      const currentBeat = elapsedMs / msPerBeat;
+      if (currentBeat >= this.totalBeats + 0.35) {
+        if (autoScoreAtEnd) {
+          void this.stopAndScoreTake().then((result) => {
+            if (result) this.onAutoComplete?.(result);
+          });
+        } else {
+          this.stop();
+        }
+        return;
+      }
+
+      const activeEv = this.findActiveTargetEvent(elapsedMs);
+      this.emit({
+        phase: targetPhase,
+        countInBeat: 0,
+        playheadBeat: Math.min(this.totalBeats, currentBeat),
+        isSilentBar: activeEv?.isSilentMetronomeBar ?? false,
+        targetWrittenMidi: activeEv?.writtenMidi ?? this.telemetry.targetWrittenMidi,
+      });
+
+      this.rafId = requestAnimationFrame(tick);
+    };
+
+    this.rafId = requestAnimationFrame(tick);
+  }
+}

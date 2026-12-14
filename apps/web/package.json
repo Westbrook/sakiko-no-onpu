@@ -1,0 +1,33 @@
+{
+  "name": "@sakiko/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sakiko no Onpu (咲子の音符) — Lit SSR + Vite + Netlify web application.",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "npm run build:client && npm run build:ssr",
+    "build:client": "vite build",
+    "build:ssr": "vite build --ssr src/ssr/render-page.ts --outDir dist/server",
+    "preview": "vite preview --port 4173"
+  },
+  "dependencies": {
+    "@en-reve/elements": "file:../../vendor/en-reve-elements-0.1.0.tgz",
+    "@en-reve/primitives": "file:../../vendor/en-reve-primitives-0.1.0.tgz",
+    "@en-reve/ssr": "file:../../vendor/en-reve-ssr-0.1.0.tgz",
+    "@en-reve/styles": "file:../../vendor/en-reve-styles-0.1.0.tgz",
+    "@en-reve/tokens": "file:../../vendor/en-reve-tokens-0.1.0.tgz",
+    "@lit-labs/ssr": "4.1.0",
+    "@lit-labs/ssr-client": "1.1.8",
+    "@sakiko/audio": "*",
+    "@sakiko/content-prism-fanfare": "*",
+    "@sakiko/pedagogy": "*",
+    "@sakiko/ui": "*",
+    "lit": "^3.3.3",
+    "signal-polyfill": "^0.2.3",
+    "signal-utils": "^0.21.1"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}
