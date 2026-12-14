@@ -1,4 +1,9 @@
 export {
+  defineOnpuMascotCoach,
+  type MascotMood,
+  OnpuMascotCoach,
+} from './components/onpu-mascot-coach.ts';
+export {
   defineOnpuPitchRibbon,
   OnpuPitchRibbon,
 } from './components/onpu-pitch-ribbon.ts';
@@ -8,6 +13,12 @@ export {
   OnpuPrismEmblem,
 } from './components/onpu-prism-emblem.ts';
 export {
+  defineOnpuQuestMap,
+  type OnpuMapLaunchStageDetail,
+  type OnpuMapSelectSongDetail,
+  OnpuQuestMap,
+} from './components/onpu-quest-map.ts';
+export {
   defineOnpuRhythmPad,
   type OnpuRhythmDownDetail,
   OnpuRhythmPad,
@@ -16,12 +27,10 @@ export {
   type RhythmPadFeedback,
   type RhythmPadMode,
 } from './components/onpu-rhythm-pad.ts';
-
 export {
   defineOnpuRubyText,
   OnpuRubyText,
 } from './components/onpu-ruby-text.ts';
-
 export {
   defineOnpuScoreStage,
   type OnpuEventSelectDetail,
@@ -36,15 +45,27 @@ export {
   type OnpuValvesChangeDetail,
 } from './components/onpu-trumpet-valves.ts';
 export {
+  defineOnpuVictoryCurtain,
+  OnpuVictoryCurtain,
+  type VictoryRatingVariant,
+} from './components/onpu-victory-curtain.ts';
+export {
   SignalWatcherController,
   watchSignal,
 } from './signal-watcher.ts';
 export {
   type CreatePracticeStoreOptions,
+  computeStarsFromTake,
   createPracticeStore,
   type KeepsakeRecord,
+  type LearnerRankInfo,
   type PracticeStore,
   type ScopeFilter,
+  type SongStarsSummary,
+  type StageStarBreakdown,
+  type StarCount,
+  type TakeRewardInput,
+  type TakeRewardResult,
   type ThroughLineProgressSummary,
 } from './store.ts';
 export {
@@ -53,12 +74,15 @@ export {
   PRISM_FANFARE_PALETTE,
 } from './theme.ts';
 
+import { defineOnpuMascotCoach } from './components/onpu-mascot-coach.ts';
 import { defineOnpuPitchRibbon } from './components/onpu-pitch-ribbon.ts';
 import { defineOnpuPrismEmblem } from './components/onpu-prism-emblem.ts';
+import { defineOnpuQuestMap } from './components/onpu-quest-map.ts';
 import { defineOnpuRhythmPad } from './components/onpu-rhythm-pad.ts';
 import { defineOnpuRubyText } from './components/onpu-ruby-text.ts';
 import { defineOnpuScoreStage } from './components/onpu-score-stage.ts';
 import { defineOnpuTrumpetValves } from './components/onpu-trumpet-valves.ts';
+import { defineOnpuVictoryCurtain } from './components/onpu-victory-curtain.ts';
 
 export const ONPU_ELEMENT_TAGS = [
   'onpu-ruby-text',
@@ -67,6 +91,9 @@ export const ONPU_ELEMENT_TAGS = [
   'onpu-trumpet-valves',
   'onpu-pitch-ribbon',
   'onpu-prism-emblem',
+  'onpu-mascot-coach',
+  'onpu-quest-map',
+  'onpu-victory-curtain',
 ] as const;
 
 /**
@@ -80,4 +107,7 @@ export function registerOnpuElements(): void {
   defineOnpuTrumpetValves();
   defineOnpuPitchRibbon();
   defineOnpuPrismEmblem();
+  defineOnpuMascotCoach();
+  defineOnpuQuestMap();
+  defineOnpuVictoryCurtain();
 }

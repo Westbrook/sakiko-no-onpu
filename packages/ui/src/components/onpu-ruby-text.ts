@@ -32,6 +32,7 @@ export class OnpuRubyText extends LitElement {
       display: inline;
       line-break: strict;
       word-break: auto-phrase;
+      overflow-wrap: anywhere;
     }
 
     ruby {

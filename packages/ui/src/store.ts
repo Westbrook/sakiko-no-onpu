@@ -23,6 +23,44 @@ import { SignalMap } from 'signal-utils/map';
 
 export type ScopeFilter = 'through-line' | 'rhythm-only' | 'all';
 
+export type StarCount = 0 | 1 | 2 | 3;
+
+export interface LearnerRankInfo {
+  readonly level: number;
+  readonly titleJa: string;
+  readonly titleEn: string;
+  readonly nextLevelXp: number;
+  readonly levelProgressPercent: number;
+}
+
+export interface TakeRewardInput {
+  readonly key: string;
+  readonly kind: 'song-stage' | 'etude';
+  readonly accuracyScore: number;
+  readonly restOrTieErrors: number;
+  readonly maxCombo: number;
+  readonly nowIso?: string;
+}
+
+export interface TakeRewardResult {
+  readonly stars: StarCount;
+  readonly isNewBestStars: boolean;
+  readonly xpEarned: number;
+  readonly streakIncremented: boolean;
+}
+
+export interface StageStarBreakdown {
+  readonly rhythm: StarCount;
+  readonly trumpet: StarCount;
+  readonly best: StarCount;
+}
+
+export interface SongStarsSummary {
+  readonly earned: number;
+  readonly max: number;
+  readonly byStage: Record<ThroughLineStage, StageStarBreakdown>;
+}
+
 export interface KeepsakeRecord {
   readonly id: string;
   readonly exerciseId: string;
@@ -57,6 +95,13 @@ export interface CreatePracticeStoreOptions {
   readonly initialStage?: ThroughLineStage;
   readonly initialFsrsCards?: readonly FsrsCardState[];
   readonly initialKeepsakes?: readonly KeepsakeRecord[];
+  readonly initialStageStars?: Readonly<Record<string, StarCount>>;
+  readonly initialEtudeStars?: Readonly<Record<string, StarCount>>;
+  readonly initialPrismXp?: number;
+  readonly initialDailyXp?: number;
+  readonly initialDailyXpGoal?: number;
+  readonly initialStreakDays?: number;
+  readonly initialLastPracticeDate?: string | null;
   readonly nowIso?: () => string;
 }
 
@@ -79,6 +124,15 @@ export interface PracticeStore {
   readonly tempoScale: Signal.State<number>;
   readonly disappearingMetronome: Signal.State<boolean>;
 
+  // Angry Birds × Duolingo progression signals
+  readonly stageStars: SignalMap<string, StarCount>;
+  readonly etudeStars: SignalMap<string, StarCount>;
+  readonly prismXp: Signal.State<number>;
+  readonly dailyXp: Signal.State<number>;
+  readonly dailyXpGoal: Signal.State<number>;
+  readonly streakDays: Signal.State<number>;
+  readonly lastPracticeDate: Signal.State<string | null>;
+
   // Reactive collections
   readonly fsrsCards: SignalMap<string, FsrsCardState>;
   readonly completedStages: SignalMap<string, readonly ThroughLineStage[]>;
@@ -94,6 +148,10 @@ export interface PracticeStore {
   readonly throughLineProgress: Signal.Computed<ThroughLineProgressSummary>;
   readonly readingFluencyScore: Signal.Computed<number>;
   readonly trumpetFluencyScore: Signal.Computed<number>;
+  readonly totalStars: Signal.Computed<number>;
+  readonly maxStars: Signal.Computed<number>;
+  readonly dailyGoalPercent: Signal.Computed<number>;
+  readonly learnerRank: Signal.Computed<LearnerRankInfo>;
 
   // State transition actions
   setLocale(next: Locale): void;
@@ -110,8 +168,109 @@ export interface PracticeStore {
     stage: ThroughLineStage,
     pillar: 'rhythm-reading' | 'trumpet-pitch' | 'both',
   ): void;
+  recordTakeReward(input: TakeRewardInput): TakeRewardResult;
+  getSongStars(songId: string): SongStarsSummary;
   addKeepsake(record: KeepsakeRecord): void;
   toggleKeepsakePin(id: string): void;
+}
+
+interface RankTier {
+  readonly level: number;
+  readonly minXp: number;
+  readonly nextLevelXp: number;
+  readonly titleJa: string;
+  readonly titleEn: string;
+}
+
+const LEARNER_RANK_TIERS: readonly RankTier[] = [
+  {
+    level: 1,
+    minXp: 0,
+    nextLevelXp: 80,
+    titleJa: '見習いフェアリー',
+    titleEn: 'Apprentice Fairy',
+  },
+  {
+    level: 2,
+    minXp: 80,
+    nextLevelXp: 200,
+    titleJa: 'きらめきリズム星',
+    titleEn: 'Sparkle Rhythm Star',
+  },
+  {
+    level: 3,
+    minXp: 200,
+    nextLevelXp: 400,
+    titleJa: 'メロディ・ガーディアン',
+    titleEn: 'Melody Guardian',
+  },
+  {
+    level: 4,
+    minXp: 400,
+    nextLevelXp: 700,
+    titleJa: 'ファンファーレ・スター',
+    titleEn: 'Fanfare Star',
+  },
+  {
+    level: 5,
+    minXp: 700,
+    nextLevelXp: 700,
+    titleJa: 'プリズム・マエストロ',
+    titleEn: 'Prism Maestro',
+  },
+];
+
+const STAGES_LIST: readonly ThroughLineStage[] = [1, 2, 3, 4, 5];
+
+/**
+ * Pure Angry Birds 3-star scoring rubric:
+ * - 3 stars: accuracy >= 92% AND zero rest/tie violations
+ * - 2 stars: accuracy >= 80%
+ * - 1 star:  accuracy >= 60%
+ * - 0 stars: below 60%
+ */
+export function computeStarsFromTake(accuracyScore: number, restOrTieErrors: number): StarCount {
+  const safeAccuracy = Number.isFinite(accuracyScore) ? accuracyScore : 0;
+  const safeErrors = Number.isFinite(restOrTieErrors) ? Math.max(0, restOrTieErrors) : 0;
+  if (safeAccuracy >= 0.92 && safeErrors === 0) return 3;
+  if (safeAccuracy >= 0.8) return 2;
+  if (safeAccuracy >= 0.6) return 1;
+  return 0;
+}
+
+function clampStarCount(value: number): StarCount {
+  if (value >= 3) return 3;
+  if (value >= 2) return 2;
+  if (value >= 1) return 1;
+  return 0;
+}
+
+function resolveLearnerRank(xp: number): LearnerRankInfo {
+  const safeXp = Math.max(0, Math.floor(Number.isFinite(xp) ? xp : 0));
+  let tier = LEARNER_RANK_TIERS[0];
+  for (const candidate of LEARNER_RANK_TIERS) {
+    if (safeXp >= candidate.minXp) {
+      tier = candidate;
+    }
+  }
+  const span = tier.nextLevelXp - tier.minXp;
+  const levelProgressPercent =
+    span <= 0 ? 100 : Math.max(0, Math.min(100, Math.round(((safeXp - tier.minXp) / span) * 100)));
+
+  return {
+    level: tier.level,
+    titleJa: tier.titleJa,
+    titleEn: tier.titleEn,
+    nextLevelXp: tier.nextLevelXp,
+    levelProgressPercent,
+  };
+}
+
+function calendarDayDiff(prevDate: string, nextDate: string): number {
+  const prevMs = Date.parse(`${prevDate}T00:00:00.000Z`);
+  const nextMs = Date.parse(`${nextDate}T00:00:00.000Z`);
+  if (!Number.isFinite(prevMs) || !Number.isFinite(nextMs)) return 0;
+  return Math.round((nextMs - prevMs) / 86_400_000);
 }
 
 function toPedagogyScopeMode(filter: ScopeFilter): PracticeScopeMode {
@@ -176,6 +335,22 @@ export function createPracticeStore(
   const selectedEtudeId = new Signal.State<string | null>(null);
   const tempoScale = new Signal.State<number>(1.0);
   const disappearingMetronome = new Signal.State<boolean>(false);
+
+  const stageStars = new SignalMap<string, StarCount>(
+    Object.entries(options.initialStageStars ?? {}).map(
+      ([k, v]) => [k, clampStarCount(v)] as const,
+    ),
+  );
+  const etudeStars = new SignalMap<string, StarCount>(
+    Object.entries(options.initialEtudeStars ?? {}).map(
+      ([k, v]) => [k, clampStarCount(v)] as const,
+    ),
+  );
+  const prismXp = new Signal.State<number>(Math.max(0, options.initialPrismXp ?? 0));
+  const dailyXp = new Signal.State<number>(Math.max(0, options.initialDailyXp ?? 0));
+  const dailyXpGoal = new Signal.State<number>(Math.max(1, options.initialDailyXpGoal ?? 50));
+  const streakDays = new Signal.State<number>(Math.max(0, options.initialStreakDays ?? 0));
+  const lastPracticeDate = new Signal.State<string | null>(options.initialLastPracticeDate ?? null);
 
   const fsrsCards = new SignalMap<string, FsrsCardState>(
     (options.initialFsrsCards ?? []).map((card) => [card.atomId, card] as const),
@@ -268,6 +443,29 @@ export function createPracticeStore(
     return computePillarFluency(dag, snapshot, 'trumpet-pitch', getNowIso());
   });
 
+  const totalStars = new Signal.Computed<number>(() => {
+    let sum = 0;
+    for (const stars of stageStars.values()) {
+      sum += stars;
+    }
+    for (const stars of etudeStars.values()) {
+      sum += stars;
+    }
+    return sum;
+  });
+
+  const maxStars = new Signal.Computed<number>(
+    () => pack.throughLines.length * 5 * 2 * 3 + pack.rhythmEtudes.length * 3,
+  );
+
+  const dailyGoalPercent = new Signal.Computed<number>(() => {
+    const goal = Math.max(1, dailyXpGoal.get());
+    const earned = Math.max(0, dailyXp.get());
+    return Math.max(0, Math.min(100, Math.round((earned / goal) * 100)));
+  });
+
+  const learnerRank = new Signal.Computed<LearnerRankInfo>(() => resolveLearnerRank(prismXp.get()));
+
   return {
     pack,
     dag,
@@ -284,6 +482,13 @@ export function createPracticeStore(
     selectedEtudeId,
     tempoScale,
     disappearingMetronome,
+    stageStars,
+    etudeStars,
+    prismXp,
+    dailyXp,
+    dailyXpGoal,
+    streakDays,
+    lastPracticeDate,
     fsrsCards,
     completedStages,
     completedRhythmStages,
@@ -296,6 +501,10 @@ export function createPracticeStore(
     throughLineProgress,
     readingFluencyScore,
     trumpetFluencyScore,
+    totalStars,
+    maxStars,
+    dailyGoalPercent,
+    learnerRank,
 
     setLocale(next: Locale): void {
       locale.set(next);
@@ -362,6 +571,76 @@ export function createPracticeStore(
       }
       // Stage 1 can be cleared purely by clapping; Stages 2-5 mark overall stage progress too
       completedStages.set(songId, addUniqueStage(completedStages.get(songId), stage));
+    },
+
+    recordTakeReward(input: TakeRewardInput): TakeRewardResult {
+      const stars = computeStarsFromTake(input.accuracyScore, input.restOrTieErrors);
+      const targetMap = input.kind === 'song-stage' ? stageStars : etudeStars;
+      const previousBest = targetMap.get(input.key) ?? 0;
+      const isNewBestStars = stars > previousBest;
+      if (isNewBestStars) {
+        targetMap.set(input.key, stars);
+      }
+
+      const baseXp = stars === 3 ? 25 : stars === 2 ? 18 : stars === 1 ? 12 : 5;
+      const newStarBonus = isNewBestStars ? (stars - previousBest) * 5 : 0;
+      const comboBonus = Math.min(15, Math.max(0, Math.floor((input.maxCombo || 0) / 2)));
+      const xpEarned = baseXp + newStarBonus + comboBonus;
+
+      const timestamp = input.nowIso ?? getNowIso();
+      const today = timestamp.slice(0, 10);
+      const prevDate = lastPracticeDate.get();
+      let streakIncremented = false;
+
+      if (prevDate === null) {
+        streakDays.set(Math.max(1, streakDays.get() + 1));
+        dailyXp.set(xpEarned);
+        lastPracticeDate.set(today);
+        streakIncremented = true;
+      } else if (prevDate === today) {
+        dailyXp.set(dailyXp.get() + xpEarned);
+      } else {
+        const diff = calendarDayDiff(prevDate, today);
+        if (diff === 1) {
+          streakDays.set(streakDays.get() + 1);
+          dailyXp.set(xpEarned);
+          lastPracticeDate.set(today);
+          streakIncremented = true;
+        } else if (diff > 1) {
+          streakDays.set(1);
+          dailyXp.set(xpEarned);
+          lastPracticeDate.set(today);
+          streakIncremented = true;
+        } else {
+          dailyXp.set(dailyXp.get() + xpEarned);
+        }
+      }
+
+      prismXp.set(prismXp.get() + xpEarned);
+
+      return {
+        stars,
+        isNewBestStars,
+        xpEarned,
+        streakIncremented,
+      };
+    },
+
+    getSongStars(songId: string): SongStarsSummary {
+      let earned = 0;
+      const byStage = {} as Record<ThroughLineStage, StageStarBreakdown>;
+      for (const stage of STAGES_LIST) {
+        const rhythm = stageStars.get(`${songId}:${stage}:rhythm`) ?? 0;
+        const trumpet = stageStars.get(`${songId}:${stage}:trumpet`) ?? 0;
+        const best = Math.max(rhythm, trumpet) as StarCount;
+        byStage[stage] = { rhythm, trumpet, best };
+        earned += rhythm + trumpet;
+      }
+      return {
+        earned,
+        max: STAGES_LIST.length * 2 * 3,
+        byStage,
+      };
     },
 
     addKeepsake(record: KeepsakeRecord): void {

@@ -148,33 +148,76 @@ export class OnpuScoreStage extends LitElement {
   static override styles = css`
     :host {
       display: block;
+      font-family: var(--onpu-font-sans, 'Zen Maru Gothic', system-ui, sans-serif);
     }
 
     .stage-paper {
       position: relative;
-      padding-block: 18px 24px;
-      padding-inline: 20px;
-      border-radius: var(--onpu-radius-lg, 24px);
-      border: 1.5px solid var(--onpu-border, #eadee6);
-      background: var(--onpu-paper, #fffdf8);
-      box-shadow: var(--onpu-shadow-sm, 0 1px 2px rgba(31, 27, 46, 0.06), 0 2px 6px rgba(31, 27, 46, 0.04));
-      color: var(--onpu-ink, #1f1b2e);
+      padding-block: 22px 24px;
+      padding-inline: 22px;
+      border-radius: var(--onpu-radius-lg, 26px);
+      border: 2.5px solid var(--onpu-gold-rim, #d49514);
+      background: var(--onpu-paper, #fffbf4);
+      box-shadow:
+        inset 0 0 0 3px var(--onpu-paper, #fffbf4),
+        inset 0 0 0 4.5px rgba(212, 149, 20, 0.38),
+        var(--onpu-shadow-md, 0 3px 6px rgba(61, 38, 56, 0.07), 0 10px 24px rgba(196, 29, 114, 0.1));
+      color: var(--onpu-ink, #3d2638);
       overflow: hidden;
     }
 
+    .stage-paper::before {
+      content: '';
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline: 0;
+      height: 6px;
+      background: var(
+        --onpu-rainbow-pill,
+        linear-gradient(90deg, #ffe44d 0%, #7cefd4 34%, #82b6ff 67%, #ff72b6 100%)
+      );
+      pointer-events: none;
+    }
+
+    .corner-ornaments {
+      position: absolute;
+      inset: 6px 0 0 0;
+      width: 100%;
+      height: calc(100% - 6px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
     .stage-header {
+      position: relative;
+      z-index: 1;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      margin-block-end: 12px;
+      gap: 10px;
+      margin-block-end: 14px;
+      padding-block-end: 10px;
+      border-bottom: 1.5px dashed rgba(212, 149, 20, 0.32);
     }
 
     .stage-title {
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: var(--onpu-ink, #1f1b2e);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding-block: 4px;
+      padding-inline: 13px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background-color: #fff4b8;
+      background-image: var(
+        --onpu-rainbow-pill,
+        linear-gradient(90deg, #ffe44d 0%, #7cefd4 34%, #82b6ff 67%, #ff72b6 100%)
+      );
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.94rem;
+      font-weight: 800;
+      color: var(--onpu-ink, #3d2638);
     }
 
     .stage-pills {
@@ -188,37 +231,46 @@ export class OnpuScoreStage extends LitElement {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding-block: 3px;
-      padding-inline: 10px;
+      padding-block: 4px;
+      padding-inline: 11px;
       border-radius: var(--onpu-radius-pill, 9999px);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.76rem;
-      font-weight: 700;
+      font-weight: 800;
       font-variant-numeric: tabular-nums;
     }
 
     .pill-notation {
-      background: rgba(31, 27, 46, 0.06);
-      color: var(--onpu-ink-muted, #5c5470);
+      background: var(--onpu-brick-lavender, #f7f1ff);
+      border: 1.5px solid rgba(142, 86, 242, 0.25);
+      color: var(--onpu-orchid-strong, #6930c3);
     }
 
     .pill-countin {
-      background: var(--onpu-coral, #e8437c);
+      background: var(--onpu-pink-strong, #c41d72);
       color: #ffffff;
+      box-shadow: 0 2px 8px rgba(196, 29, 114, 0.3);
     }
 
     .pill-silent {
-      background: var(--onpu-sky-soft, rgba(18, 168, 216, 0.14));
-      color: var(--onpu-sky-strong, #0b7fa8);
+      background: var(--onpu-sky-soft, rgba(22, 184, 229, 0.15));
+      border: 1.5px solid rgba(10, 122, 158, 0.3);
+      color: var(--onpu-cyan-strong, #0a7a9e);
     }
 
     .canvas-wrap {
       position: relative;
+      z-index: 1;
       min-height: 124px;
+      padding-block-end: 10px;
+      border-radius: 16px;
+      background: var(--onpu-paper, #fffbf4);
     }
 
     .staff-host {
       position: relative;
       z-index: 1;
+      mix-blend-mode: multiply;
     }
 
     .overlay-layer {
@@ -234,15 +286,22 @@ export class OnpuScoreStage extends LitElement {
     }
 
     .playhead-line {
-      stroke: var(--onpu-coral, #e8437c);
-      stroke-width: 2.5;
+      stroke: var(--onpu-pink, #f54ea2);
+      stroke-width: 3;
       stroke-linecap: round;
+      transition: transform 40ms linear;
+    }
+
+    .playhead-cap {
+      fill: var(--onpu-gold, #f2b729);
+      stroke: var(--onpu-pink-strong, #c41d72);
+      stroke-width: 1.4;
       transition: transform 40ms linear;
     }
 
     .slur-path {
       fill: none;
-      stroke: var(--onpu-ink, #1f1b2e);
+      stroke: var(--onpu-ink, #3d2638);
       stroke-width: 1.8;
       stroke-linecap: round;
     }
@@ -250,24 +309,27 @@ export class OnpuScoreStage extends LitElement {
     .breath-mark {
       font-size: 16px;
       font-weight: 800;
-      fill: var(--onpu-sky-strong, #0b7fa8);
+      fill: var(--onpu-cyan-strong, #0a7a9e);
     }
 
     .lane-syllable {
-      font-size: 11px;
-      font-weight: 700;
-      fill: var(--onpu-ink-muted, #5c5470);
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      fill: var(--onpu-ink-muted, #6b5066);
       text-anchor: middle;
     }
 
     .lane-fingering {
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 800;
-      fill: var(--onpu-gold-strong, #b8800b);
+      fill: var(--onpu-gold-strong, #966400);
       text-anchor: middle;
     }
 
     .fallback-lane {
+      position: relative;
+      z-index: 1;
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
@@ -275,18 +337,21 @@ export class OnpuScoreStage extends LitElement {
     }
 
     .lane-chip {
-      padding-block: 2px;
-      padding-inline: 8px;
+      padding-block: 3px;
+      padding-inline: 10px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: rgba(31, 27, 46, 0.05);
-      color: var(--onpu-ink-muted, #5c5470);
+      background: var(--onpu-brick-lavender, #f7f1ff);
+      border: 1px solid rgba(142, 86, 242, 0.22);
+      color: var(--onpu-ink, #3d2638);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.78rem;
-      font-weight: 700;
+      font-weight: 800;
     }
 
     .lane-chip-valve {
-      background: var(--onpu-gold-soft, rgba(229, 169, 26, 0.16));
-      color: var(--onpu-gold-strong, #b8800b);
+      background: var(--onpu-brick-buttercream, #fff8e6);
+      border-color: rgba(212, 149, 20, 0.4);
+      color: var(--onpu-gold-strong, #966400);
       font-variant-numeric: tabular-nums;
     }
 
@@ -303,7 +368,8 @@ export class OnpuScoreStage extends LitElement {
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .playhead-line {
+      .playhead-line,
+      .playhead-cap {
         transition: none;
       }
     }
@@ -449,34 +515,34 @@ export class OnpuScoreStage extends LitElement {
       case 'correct':
         return svg`
           <g transform="translate(${pin.x.toFixed(1)}, ${badgeY.toFixed(1)})">
-            <circle r="7" fill="#16A36E" opacity="0.18" />
-            <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#0E7A50">★</text>
+            <circle r="7.5" fill="#19B87A" opacity="0.2" />
+            <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#0E7D52">★</text>
           </g>
         `;
       case 'early':
         return svg`
           <g transform="translate(${pin.x.toFixed(1)}, ${badgeY.toFixed(1)})">
-            <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#B8800B">←</text>
+            <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#966400">←</text>
           </g>
         `;
       case 'late':
         return svg`
           <g transform="translate(${pin.x.toFixed(1)}, ${badgeY.toFixed(1)})">
-            <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#B8800B">→</text>
+            <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#966400">→</text>
           </g>
         `;
       case 'false-attack':
         return svg`
           <g transform="translate(${pin.x.toFixed(1)}, ${badgeY.toFixed(1)})">
-            <circle r="7.5" fill="#E8437C" opacity="0.2" />
-            <text y="3.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#C7245E">!</text>
+            <circle r="7.5" fill="#F54EA2" opacity="0.22" />
+            <text y="3.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#C41D72">!</text>
           </g>
         `;
       case 'wrong-pitch': {
         const isSharp = (ev.centsMean ?? 0) >= 0;
         return svg`
           <g transform="translate(${pin.x.toFixed(1)}, ${badgeY.toFixed(1)})">
-            <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#C7245E">
+            <text y="3.5" text-anchor="middle" font-size="11" font-weight="800" fill="#C41D72">
               ${isSharp ? '♯' : '♭'}
             </text>
           </g>
@@ -485,7 +551,7 @@ export class OnpuScoreStage extends LitElement {
       case 'missed':
         return svg`
           <g transform="translate(${pin.x.toFixed(1)}, ${badgeY.toFixed(1)})">
-            <circle r="4.5" fill="none" stroke="#C7245E" stroke-width="1.6" />
+            <circle r="4.5" fill="none" stroke="#C41D72" stroke-width="1.6" />
           </g>
         `;
     }
@@ -517,14 +583,19 @@ export class OnpuScoreStage extends LitElement {
         ${
           showPlayhead
             ? svg`
-              <line
-                class="playhead-line"
-                x1="0"
-                y1=${(sys.staffTop - 10).toFixed(1)}
-                x2="0"
-                y2=${(sys.staffBottom + 14).toFixed(1)}
-                transform="translate(${playheadX.toFixed(1)}, 0)"
-              />
+              <g transform="translate(${playheadX.toFixed(1)}, 0)">
+                <line
+                  class="playhead-line"
+                  x1="0"
+                  y1=${(sys.staffTop - 10).toFixed(1)}
+                  x2="0"
+                  y2=${(sys.staffBottom + 14).toFixed(1)}
+                />
+                <polygon
+                  class="playhead-cap"
+                  points="0,${(sys.staffTop - 17).toFixed(1)} 5,${(sys.staffTop - 11).toFixed(1)} 0,${(sys.staffTop - 5).toFixed(1)} -5,${(sys.staffTop - 11).toFixed(1)}"
+                />
+              </g>
             `
             : null
         }
@@ -555,33 +626,35 @@ export class OnpuScoreStage extends LitElement {
           `;
         })}
 
-        ${sys.pins.map(
-          (pin) => svg`
-          ${this.renderEvaluationPin(pin)}
-          ${
-            this.showRhythmSyllables && pin.syllable
-              ? svg`
-                <text
-                  class="lane-syllable"
-                  x=${pin.x.toFixed(1)}
-                  y=${(pin.staffBottom + 20).toFixed(1)}
-                >${pin.syllable}</text>
-              `
-              : null
-          }
-          ${
-            this.showFingerings && pin.fingering
-              ? svg`
-                <text
-                  class="lane-fingering"
-                  x=${pin.x.toFixed(1)}
-                  y=${(pin.staffBottom + (this.showRhythmSyllables ? 35 : 20)).toFixed(1)}
-                >${pin.fingering}</text>
-              `
-              : null
-          }
-        `,
-        )}
+        ${sys.pins.map((pin) => {
+          const syllableOffset = this.notation === 'rhythm' ? 30 : 20;
+          const fingeringOffset = this.showRhythmSyllables ? syllableOffset + 15 : syllableOffset;
+          return svg`
+            ${this.renderEvaluationPin(pin)}
+            ${
+              this.showRhythmSyllables && pin.syllable
+                ? svg`
+                  <text
+                    class="lane-syllable"
+                    x=${pin.x.toFixed(1)}
+                    y=${(pin.staffBottom + syllableOffset).toFixed(1)}
+                  >${pin.syllable}</text>
+                `
+                : null
+            }
+            ${
+              this.showFingerings && pin.fingering
+                ? svg`
+                  <text
+                    class="lane-fingering"
+                    x=${pin.x.toFixed(1)}
+                    y=${(pin.staffBottom + fingeringOffset).toFixed(1)}
+                  >${pin.fingering}</text>
+                `
+                : null
+            }
+          `;
+        })}
       </svg>
     `;
   }
@@ -608,6 +681,19 @@ export class OnpuScoreStage extends LitElement {
 
     return html`
       <section class="stage-paper" role="region" aria-label=${description}>
+        <!-- Subtle pastel stained-glass corner prism triangles -->
+        <svg
+          class="corner-ornaments"
+          viewBox="0 0 800 260"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <polygon points="0,0 44,0 0,34" fill="#FFE8F3" opacity="0.85" />
+          <polygon points="800,0 756,0 800,34" fill="#E4F8FD" opacity="0.85" />
+          <polygon points="0,260 40,260 0,228" fill="#FFF4C8" opacity="0.85" />
+          <polygon points="800,260 760,260 800,228" fill="#F1E8FF" opacity="0.85" />
+        </svg>
+
         <div class="stage-header">
           <span class="stage-title">${this.title || (isJa ? '楽譜ステージ' : 'Score Stage')}</span>
           <div class="stage-pills">

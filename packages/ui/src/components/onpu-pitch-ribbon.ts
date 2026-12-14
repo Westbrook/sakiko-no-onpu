@@ -3,14 +3,15 @@ import {
   type Locale,
   writtenMidiToSoundingFrequency,
 } from '@sakiko/pedagogy';
-import { css, html, LitElement } from 'lit';
+import { css, html, LitElement, svg } from 'lit';
 
 /**
  * `<onpu-pitch-ribbon>`
  *
- * Calm, kid-friendly live tuner & "Steady Air Star" stability ribbon showing
+ * "Starlight Catcher" live tuner & Steady Air Star stability ribbon showing
  * target written pitch (ド / C4), optional Concert B♭ badge (実音 B♭3 / ベー),
- * smooth cent needle with tabular-nums readout, and encouraging lock indicator.
+ * glowing sky-mint sweet zone, smooth candy-jewel cent needle with tabular-nums,
+ * and golden star charge meter.
  */
 export class OnpuPitchRibbon extends LitElement {
   static override properties = {
@@ -51,19 +52,38 @@ export class OnpuPitchRibbon extends LitElement {
   static override styles = css`
     :host {
       display: block;
+      font-family: var(--onpu-font-sans, 'Zen Maru Gothic', system-ui, sans-serif);
     }
 
     .ribbon-card {
+      position: relative;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      padding-block: 14px;
-      padding-inline: 18px;
-      border-radius: var(--onpu-radius-lg, 24px);
-      border: 1.5px solid var(--onpu-border, #eadee6);
-      background: var(--onpu-surface, #ffffff);
-      box-shadow: var(--onpu-shadow-sm, 0 1px 2px rgba(31, 27, 46, 0.06), 0 2px 6px rgba(31, 27, 46, 0.04));
-      color: var(--onpu-ink, #1f1b2e);
+      padding-block: 18px 16px;
+      padding-inline: 20px;
+      border-radius: var(--onpu-radius-lg, 26px);
+      border: 2.5px solid var(--onpu-gold-rim, #d49514);
+      background: linear-gradient(180deg, #ffffff 0%, var(--onpu-paper, #fffbf4) 100%);
+      box-shadow:
+        inset 0 0 0 3px #ffffff,
+        inset 0 0 0 4.5px rgba(212, 149, 20, 0.32),
+        var(--onpu-shadow-md, 0 3px 6px rgba(61, 38, 56, 0.07), 0 10px 24px rgba(196, 29, 114, 0.1));
+      color: var(--onpu-ink, #3d2638);
+      overflow: hidden;
+    }
+
+    .ribbon-card::before {
+      content: '';
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline: 0;
+      height: 5px;
+      background: var(
+        --onpu-rainbow-pill,
+        linear-gradient(90deg, #ffe44d 0%, #7cefd4 34%, #82b6ff 67%, #ff72b6 100%)
+      );
+      pointer-events: none;
     }
 
     .header-row {
@@ -76,23 +96,28 @@ export class OnpuPitchRibbon extends LitElement {
 
     .target-group {
       display: flex;
-      align-items: baseline;
+      flex-wrap: wrap;
+      align-items: center;
       gap: 8px;
     }
 
     .target-note {
-      font-size: 1.25rem;
-      font-weight: 800;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 1.32rem;
+      font-weight: 900;
+      color: var(--onpu-ink, #3d2638);
     }
 
     .valve-chip {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.78rem;
-      font-weight: 700;
-      padding-block: 2px;
-      padding-inline: 8px;
+      font-weight: 800;
+      padding-block: 3px;
+      padding-inline: 10px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: var(--onpu-gold-soft, rgba(229, 169, 26, 0.16));
-      color: var(--onpu-gold-strong, #b8800b);
+      background: var(--onpu-brick-buttercream, #fff8e6);
+      border: 1.5px solid var(--onpu-gold-rim, #d49514);
+      color: var(--onpu-gold-strong, #966400);
       font-variant-numeric: tabular-nums;
     }
 
@@ -104,34 +129,39 @@ export class OnpuPitchRibbon extends LitElement {
     }
 
     .concert-chip {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.78rem;
-      font-weight: 600;
+      font-weight: 800;
       padding-block: 3px;
       padding-inline: 10px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: var(--onpu-sky-soft, rgba(18, 168, 216, 0.14));
-      color: var(--onpu-sky-strong, #0b7fa8);
+      background: var(--onpu-sky-soft, rgba(22, 184, 229, 0.15));
+      border: 1.5px solid rgba(10, 122, 158, 0.3);
+      color: var(--onpu-cyan-strong, #0a7a9e);
       font-variant-numeric: tabular-nums;
     }
 
     .tuning-chip {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.75rem;
-      font-weight: 600;
+      font-weight: 800;
       padding-block: 3px;
-      padding-inline: 8px;
+      padding-inline: 9px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: var(--onpu-paper, #fffdf8);
-      border: 1px solid var(--onpu-border, #eadee6);
-      color: var(--onpu-ink-muted, #5c5470);
+      background: var(--onpu-brick-lavender, #f7f1ff);
+      border: 1.5px solid rgba(142, 86, 242, 0.24);
+      color: var(--onpu-orchid-strong, #6930c3);
       font-variant-numeric: tabular-nums;
     }
 
+    /* Starlight Catcher meter trough */
     .meter-track {
       position: relative;
-      height: 36px;
+      height: 44px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: var(--onpu-paper, #fffdf8);
-      border: 1.5px solid var(--onpu-border, #eadee6);
+      background: linear-gradient(180deg, #f3ebff 0%, #fffbf4 100%);
+      border: 2px solid #dfd0f2;
+      box-shadow: inset 0 2px 6px rgba(61, 38, 56, 0.08);
       overflow: hidden;
     }
 
@@ -141,44 +171,65 @@ export class OnpuPitchRibbon extends LitElement {
       left: 50%;
       width: var(--sweet-width, 40%);
       transform: translateX(-50%);
-      background: rgba(18, 168, 216, 0.14);
-      border-inline: 1px dashed rgba(11, 127, 168, 0.35);
+      background: linear-gradient(
+        90deg,
+        rgba(22, 184, 229, 0.12) 0%,
+        rgba(124, 239, 212, 0.34) 50%,
+        rgba(22, 184, 229, 0.12) 100%
+      );
+      border-inline: 1.5px dashed rgba(10, 122, 158, 0.45);
     }
 
     .center-tick {
       position: absolute;
       inset-block: 4px;
       left: 50%;
-      width: 2px;
+      width: 2.5px;
       transform: translateX(-50%);
-      background: var(--onpu-sky-strong, #0b7fa8);
+      background: linear-gradient(180deg, #16b8e5 0%, #0e7d52 100%);
       border-radius: 2px;
+    }
+
+    .center-star {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+      opacity: 0.72;
     }
 
     .needle {
       position: absolute;
-      top: 4px;
-      bottom: 4px;
+      top: 5px;
+      bottom: 5px;
       left: 50%;
-      width: 12px;
-      margin-left: -6px;
+      width: 14px;
+      margin-left: -7px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: var(--onpu-coral, #e8437c);
-      box-shadow: 0 2px 6px rgba(31, 27, 46, 0.18);
+      background: linear-gradient(180deg, #ff8ac6 0%, #f54ea2 55%, #c41d72 100%);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(196, 29, 114, 0.34);
       transform: translateX(var(--needle-offset, 0%));
       transition:
-        transform 80ms linear,
-        background-color 100ms ease-out;
+        left 75ms linear,
+        background 100ms ease-out,
+        box-shadow 100ms ease-out;
     }
 
     .needle[data-locked='true'] {
-      background: var(--onpu-mint, #16a36e);
-      box-shadow: 0 0 0 4px rgba(22, 163, 110, 0.22);
+      background: linear-gradient(180deg, #7cefd4 0%, #19b87a 55%, #0e7d52 100%);
+      box-shadow:
+        0 0 0 4px rgba(25, 184, 122, 0.28),
+        0 2px 10px rgba(14, 125, 82, 0.35);
     }
 
     .needle[data-idle='true'] {
-      opacity: 0.3;
-      background: var(--onpu-ink-muted, #5c5470);
+      opacity: 0.34;
+      background: var(--onpu-ink-muted, #6b5066);
+      box-shadow: none;
     }
 
     .footer-row {
@@ -187,41 +238,50 @@ export class OnpuPitchRibbon extends LitElement {
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      font-size: 0.82rem;
+      font-size: 0.84rem;
     }
 
     .status-text {
-      font-weight: 700;
-      color: var(--onpu-ink, #1f1b2e);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-weight: 800;
+      color: var(--onpu-ink, #3d2638);
     }
 
     .status-text[data-locked='true'] {
-      color: #0e7a50;
+      color: var(--onpu-mint-strong, #0e7d52);
     }
 
     .readouts {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 12px;
+      font-weight: 700;
       font-variant-numeric: tabular-nums;
-      color: var(--onpu-ink-muted, #5c5470);
+      color: var(--onpu-ink-muted, #6b5066);
     }
 
     .star-bar {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
+      padding-block: 3px;
+      padding-inline: 10px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: var(--onpu-brick-buttercream, #fff8e6);
+      border: 1.5px solid rgba(212, 149, 20, 0.42);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--onpu-gold-strong, #b8800b);
+      font-weight: 800;
+      color: var(--onpu-gold-strong, #966400);
       font-variant-numeric: tabular-nums;
     }
 
     .star-track {
       width: 96px;
-      height: 8px;
+      height: 10px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: rgba(229, 169, 26, 0.18);
+      background: rgba(212, 149, 20, 0.2);
       overflow: hidden;
     }
 
@@ -229,7 +289,7 @@ export class OnpuPitchRibbon extends LitElement {
       height: 100%;
       width: var(--star-pct, 0%);
       border-radius: inherit;
-      background: linear-gradient(90deg, #e5a91a 0%, #e8437c 100%);
+      background: linear-gradient(90deg, #ffe44d 0%, #f2b729 48%, #f54ea2 100%);
       transition: width 100ms linear;
     }
 
@@ -249,16 +309,15 @@ export class OnpuPitchRibbon extends LitElement {
       this.centsOffset !== null && !Number.isNaN(this.centsOffset) && this.detectedHz !== null;
     const clampedCents = hasSignal ? Math.max(-50, Math.min(50, this.centsOffset ?? 0)) : 0;
     const isLocked = hasSignal && Math.abs(this.centsOffset ?? 999) <= this.toleranceCents;
-    // Map -50..+50 cents to -440%..+440% of 12px needle width (roughly +/- 44% of track width using calc)
     const pctPosition = 50 + (clampedCents / 50) * 44;
     const sweetWidthPct = Math.min(80, Math.max(16, (this.toleranceCents / 50) * 88));
     const starPct = Math.round(Math.max(0, Math.min(1, this.stabilityProgress || 0)) * 100);
 
     let statusHint: string;
     if (!hasSignal) {
-      statusHint = isJa ? 'まっすぐな息で吹いてみよう' : 'Blow a steady airstream';
+      statusHint = isJa ? 'まっすぐな息でスターをキャッチ！' : 'Blow steady air to catch the star!';
     } else if (isLocked) {
-      statusHint = isJa ? '★ ぴったり！そのままキープ！' : '★ Centered! Hold steady!';
+      statusHint = isJa ? 'ぴったり！スターライト・チャージ中！' : 'Centered! Charging Starlight!';
     } else if ((this.centsOffset ?? 0) < 0) {
       statusHint = isJa ? 'すこし低め → 息をまっすぐ速く' : 'Slightly flat -> faster air';
     } else {
@@ -277,7 +336,7 @@ export class OnpuPitchRibbon extends LitElement {
       <div
         class="ribbon-card"
         role="region"
-        aria-label=${isJa ? 'トランペット音程チューナー' : 'Trumpet Pitch Tuner'}
+        aria-label=${isJa ? 'スターライト・ピッチキャッチャー（音程チューナー）' : 'Starlight Catcher Pitch Tuner'}
       >
         <div class="header-row">
           <div class="target-group">
@@ -308,6 +367,17 @@ export class OnpuPitchRibbon extends LitElement {
         <div class="meter-track" aria-hidden="true">
           <div class="sweet-zone" style="--sweet-width: ${sweetWidthPct.toFixed(1)}%;"></div>
           <div class="center-tick"></div>
+          ${svg`
+            <svg class="center-star" viewBox="0 0 24 24">
+              <path
+                d="M12 2.4 L14.8 8.6 L21.4 9.6 L16.6 14.2 L17.8 20.8 L12 17.6 L6.2 20.8 L7.4 14.2 L2.6 9.6 L9.2 8.6 Z"
+                fill=${isLocked ? '#F2B729' : '#7CEFD4'}
+                stroke=${isLocked ? '#966400' : '#0A7A9E'}
+                stroke-width="1.5"
+                stroke-linejoin="round"
+              />
+            </svg>
+          `}
           <div
             class="needle"
             data-locked=${isLocked ? 'true' : 'false'}
@@ -323,7 +393,17 @@ export class OnpuPitchRibbon extends LitElement {
             <span>${centsFormatted}</span>
             <span>${hzFormatted}</span>
             <div class="star-bar" aria-label=${isJa ? 'まっすぐ息スター' : 'Steady Air Star'}>
-              <span>★</span>
+              ${svg`
+                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M12 2.2 L15 8.4 L21.8 9.4 L16.9 14.2 L18.1 21 L12 17.8 L5.9 21 L7.1 14.2 L2.2 9.4 L9 8.4 Z"
+                    fill="#F2B729"
+                    stroke="#966400"
+                    stroke-width="1.5"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              `}
               <div class="star-track">
                 <div class="star-fill" style="--star-pct: ${starPct}%;"></div>
               </div>

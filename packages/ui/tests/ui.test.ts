@@ -159,23 +159,56 @@ function createFixturePack(): ContentPack {
 }
 
 describe('@sakiko/ui theme & store contracts', () => {
-  it('resolves Prism Fanfare @en-reve/tokens theme with zero contrast diagnostics', async () => {
-    const { createPrismTheme, emitPrismThemeCSS } = await import('../src/theme.ts');
+  it('resolves Prism Fanfare @en-reve/tokens theme with zero contrast diagnostics and Precure tokens', async () => {
+    const { createPrismTheme, emitPrismThemeCSS, PRISM_FANFARE_PALETTE } = await import(
+      '../src/theme.ts'
+    );
     const resolved = createPrismTheme();
     expect(resolved.diagnostics).toHaveLength(0);
     expect(resolved.name).toBe('prism-fanfare');
+    expect(PRISM_FANFARE_PALETTE.stagePaper).toBe('#FFFBF4');
+    expect(PRISM_FANFARE_PALETTE.ink).toBe('#3D2638');
 
     const cssText = emitPrismThemeCSS();
-    expect(cssText.includes('--onpu-paper: #FFFDF8;')).toBe(true);
-    expect(cssText.includes('--onpu-coral: #E8437C;')).toBe(true);
-    expect(cssText.includes('--onpu-sky: #12A8D8;')).toBe(true);
-    expect(cssText.includes('--onpu-gold: #E5A91A;')).toBe(true);
+    const expectedDeclarations = [
+      '--onpu-paper: #FFFBF4;',
+      '--onpu-coral: #F54EA2;',
+      '--onpu-pink: #F54EA2;',
+      '--onpu-pink-strong: #C41D72;',
+      '--onpu-orchid: #8E56F2;',
+      '--onpu-orchid-strong: #6930C3;',
+      '--onpu-sky: #16B8E5;',
+      '--onpu-cyan-strong: #0A7A9E;',
+      '--onpu-gold: #F2B729;',
+      '--onpu-gold-rim: #D49514;',
+      '--onpu-gold-strong: #966400;',
+      '--onpu-mint: #19B87A;',
+      '--onpu-mint-strong: #0E7D52;',
+      '--onpu-rainbow-pill:',
+      '--onpu-candy-cta:',
+      '--onpu-gold-gradient:',
+      '--onpu-cosmos-bg:',
+      '--onpu-brick-lavender: #F7F1FF;',
+      '--onpu-brick-buttercream: #FFF8E6;',
+      '--onpu-lace-pink: #FFE8F3;',
+      "--onpu-font-display: 'Zen Maru Gothic'",
+    ];
+    for (const decl of expectedDeclarations) {
+      expect(cssText.includes(decl)).toBe(true);
+    }
   });
 
-  it('creates isolated per-request Signal stores with reactive computed derivations', async () => {
-    const { createPracticeStore } = await import('../src/store.ts');
+  it('creates isolated per-request Signal stores with reactive computed derivations and star/XP/streak/rank progression', async () => {
+    const { computeStarsFromTake, createPracticeStore } = await import('../src/store.ts');
     const pack = createFixturePack();
     const fixedNow = () => '2026-12-13T12:00:00.000Z';
+
+    // Pure star rubric verification
+    expect(computeStarsFromTake(0.95, 0)).toBe(3);
+    expect(computeStarsFromTake(0.95, 1)).toBe(2);
+    expect(computeStarsFromTake(0.8, 2)).toBe(2);
+    expect(computeStarsFromTake(0.6, 0)).toBe(1);
+    expect(computeStarsFromTake(0.59, 0)).toBe(0);
 
     const storeA = createPracticeStore(pack, { initialLocale: 'ja', nowIso: fixedNow });
     const storeB = createPracticeStore(pack, { initialLocale: 'en', nowIso: fixedNow });
@@ -203,15 +236,103 @@ describe('@sakiko/ui theme & store contracts', () => {
     storeA.recordAtomReview('rhythm:quarter-pulse', 4, fixedNow());
     expect(storeA.readingFluencyScore.get()).toBeGreaterThan(0);
     expect(storeA.dueQueue.get().length).toBeGreaterThan(0);
+
+    // Initial star/XP/streak/rank signals
+    expect(storeA.totalStars.get()).toBe(0);
+    expect(storeA.maxStars.get()).toBe(33); // 1 song * 5 stages * 2 pillars * 3 + 1 etude * 3
+    expect(storeA.dailyXpGoal.get()).toBe(50);
+    expect(storeA.dailyGoalPercent.get()).toBe(0);
+    expect(storeA.streakDays.get()).toBe(0);
+    expect(storeA.lastPracticeDate.get()).toBeNull();
+    expect(storeA.learnerRank.get().level).toBe(1);
+    expect(storeA.learnerRank.get().titleJa).toBe('見習いフェアリー');
+    expect(storeA.learnerRank.get().titleEn).toBe('Apprentice Fairy');
+
+    // First take earns 3 stars, XP, and starts streak on Day 1
+    const firstReward = storeA.recordTakeReward({
+      key: 'prism-march:1:rhythm',
+      kind: 'song-stage',
+      accuracyScore: 0.96,
+      restOrTieErrors: 0,
+      maxCombo: 8,
+      nowIso: '2026-12-13T12:00:00.000Z',
+    });
+    expect(firstReward.stars).toBe(3);
+    expect(firstReward.isNewBestStars).toBe(true);
+    expect(firstReward.streakIncremented).toBe(true);
+    expect(firstReward.xpEarned).toBeGreaterThan(25);
+    expect(storeA.streakDays.get()).toBe(1);
+    expect(storeA.lastPracticeDate.get()).toBe('2026-12-13');
+    expect(storeA.totalStars.get()).toBe(3);
+    expect(storeA.dailyGoalPercent.get()).toBeGreaterThan(50);
+    // Isolation check: storeB unaffected
+    expect(storeB.totalStars.get()).toBe(0);
+    expect(storeB.streakDays.get()).toBe(0);
+
+    // Same-day lower take preserves best stars and does not double-increment streak
+    const replayReward = storeA.recordTakeReward({
+      key: 'prism-march:1:rhythm',
+      kind: 'song-stage',
+      accuracyScore: 0.82,
+      restOrTieErrors: 0,
+      maxCombo: 4,
+      nowIso: '2026-12-13T18:30:00.000Z',
+    });
+    expect(replayReward.stars).toBe(2);
+    expect(replayReward.isNewBestStars).toBe(false);
+    expect(replayReward.streakIncremented).toBe(false);
+    expect(storeA.stageStars.get('prism-march:1:rhythm')).toBe(3);
+    expect(storeA.streakDays.get()).toBe(1);
+
+    // Trumpet take + Etude take on next day advance streak to 2 and accumulate song/total stars
+    const trumpetReward = storeA.recordTakeReward({
+      key: 'prism-march:1:trumpet',
+      kind: 'song-stage',
+      accuracyScore: 0.86,
+      restOrTieErrors: 0,
+      maxCombo: 6,
+      nowIso: '2026-12-14T09:00:00.000Z',
+    });
+    expect(trumpetReward.stars).toBe(2);
+    expect(trumpetReward.streakIncremented).toBe(true);
+    expect(storeA.streakDays.get()).toBe(2);
+
+    storeA.recordTakeReward({
+      key: 'etude-quarter',
+      kind: 'etude',
+      accuracyScore: 0.94,
+      restOrTieErrors: 0,
+      maxCombo: 10,
+      nowIso: '2026-12-14T09:10:00.000Z',
+    });
+    expect(storeA.totalStars.get()).toBe(8); // 3 rhythm + 2 trumpet + 3 etude
+    expect(storeA.dailyGoalPercent.get()).toBe(100);
+    expect(storeA.learnerRank.get().level).toBe(2);
+
+    const songSummary = storeA.getSongStars('prism-march');
+    expect(songSummary.earned).toBe(5);
+    expect(songSummary.max).toBe(30);
+    expect(songSummary.byStage[1]).toEqual({ rhythm: 3, trumpet: 2, best: 3 });
+    expect(songSummary.byStage[2]).toEqual({ rhythm: 0, trumpet: 0, best: 0 });
+
+    // Rank ceiling check (Prism Maestro)
+    storeA.prismXp.set(750);
+    expect(storeA.learnerRank.get().level).toBe(5);
+    expect(storeA.learnerRank.get().titleJa).toBe('プリズム・マエストロ');
+    expect(storeA.learnerRank.get().titleEn).toBe('Prism Maestro');
+    expect(storeA.learnerRank.get().levelProgressPercent).toBe(100);
   });
 });
 
 describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
-  it('renders all 6 custom <onpu-*> elements and en-reve elements via @en-reve/ssr with DSD and zero browser globals', async () => {
+  it('renders all 9 custom <onpu-*> elements and en-reve elements via @en-reve/ssr with DSD and zero browser globals', async () => {
     const { html } = await import('lit');
     const { renderToString } = await import('@en-reve/ssr');
-    await import('../src/define.ts');
+    const { ONPU_ELEMENT_TAGS } = await import('../src/define.ts');
 
+    expect(ONPU_ELEMENT_TAGS).toHaveLength(9);
+
+    const pack = createFixturePack();
     const sampleRuby: RubyText = {
       ja: '手拍子でリズムを読もう',
       jaRuby: [
@@ -223,8 +344,37 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
       en: 'Read the rhythm by clapping',
     };
 
+    const sampleAdvice: RubyText = {
+      ja: '休符のウンを心の中で数えるとバッチリ！',
+      jaRuby: [
+        { text: '休符', rt: 'きゅうふ' },
+        { text: 'のウンを' },
+        { text: '心', rt: 'こころ' },
+        { text: 'の' },
+        { text: '中', rt: 'なか' },
+        { text: 'で' },
+        { text: '数', rt: 'かぞ' },
+        { text: 'えるとバッチリ！' },
+      ],
+      en: 'Counting rests silently inside keeps your groove crisp!',
+    };
+
     const scoreHtml =
       '<music-staff notation="rhythm" meter="4/4"><music-measure><music-rhythm duration="4"></music-rhythm></music-measure></music-staff>';
+
+    const songStarsMap = {
+      'prism-march': {
+        earned: 5,
+        max: 30,
+        byStage: {
+          1: { rhythm: 3 as const, trumpet: 2 as const, best: 3 as const },
+          2: { rhythm: 0 as const, trumpet: 0 as const, best: 0 as const },
+          3: { rhythm: 0 as const, trumpet: 0 as const, best: 0 as const },
+          4: { rhythm: 0 as const, trumpet: 0 as const, best: 0 as const },
+          5: { rhythm: 0 as const, trumpet: 0 as const, best: 0 as const },
+        },
+      },
+    };
 
     const rendered = await renderToString(html`
       <div>
@@ -233,11 +383,18 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
           stage="3"
           rhythm-seeds="3"
           trumpet-seeds="2"
+          stars-earned="9"
           song-title="きらめき☆プリズム・マーチ"
           locale="ja"
         ></onpu-prism-emblem>
         <onpu-ruby-text .text=${sampleRuby} locale="ja" ?furigana=${true}></onpu-ruby-text>
-        <onpu-rhythm-pad locale="ja" mode="clap" last-dynamic="f" last-feedback="hit"></onpu-rhythm-pad>
+        <onpu-rhythm-pad
+          locale="ja"
+          mode="clap"
+          last-dynamic="f"
+          last-feedback="hit"
+          combo-count="4"
+        ></onpu-rhythm-pad>
         <onpu-trumpet-valves
           locale="ja"
           .pressedValves=${[1, 3]}
@@ -262,37 +419,130 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
           .rhythmSyllables=${['タン', 'タン', 'タタ', 'ウン']}
           .fingerings=${['0']}
         ></onpu-score-stage>
+        <onpu-mascot-coach
+          mood="celebrating"
+          locale="ja"
+          ?furigana=${true}
+          .message=${sampleRuby}
+          badge-text="プリズムコーチ"
+        ></onpu-mascot-coach>
+        <onpu-quest-map
+          .songs=${pack.throughLines}
+          selected-song-id="prism-march"
+          selected-stage="2"
+          locale="ja"
+          ?furigana=${true}
+          .songStarsMap=${songStarsMap}
+          .unlockedStages=${{ 'prism-march': 2 as const }}
+          active-route="through-line"
+        ></onpu-quest-map>
+        <onpu-victory-curtain
+          locale="ja"
+          ?furigana=${true}
+          stars="3"
+          accuracy-percent="96"
+          xp-earned="44"
+          max-combo="8"
+          mean-abs-onset-error-ms="18"
+          mean-cents-offset="-3.2"
+          rating-label="バッチリ (Easy)"
+          rating-variant="success"
+          .headline=${sampleRuby}
+          .advice=${sampleAdvice}
+          next-step="つぎはステージ2へすすもう！"
+          ?needs-micro-repair=${true}
+          ?can-advance-stage=${true}
+          ?ai-powered=${true}
+          ?is-new-best=${true}
+        ></onpu-victory-curtain>
       </div>
     `);
 
     const doc = parseFragment(rendered) as unknown as AstNode;
 
-    // Verify Declarative Shadow DOM emitted for en-reve and all 6 onpu-* components
+    // Verify Declarative Shadow DOM emitted for en-reve and all 9 onpu-* components
     expect(hasDeclarativeShadowRoot(doc, 'en-button')).toBe(true);
-    expect(hasDeclarativeShadowRoot(doc, 'onpu-prism-emblem')).toBe(true);
-    expect(hasDeclarativeShadowRoot(doc, 'onpu-ruby-text')).toBe(true);
-    expect(hasDeclarativeShadowRoot(doc, 'onpu-rhythm-pad')).toBe(true);
-    expect(hasDeclarativeShadowRoot(doc, 'onpu-trumpet-valves')).toBe(true);
-    expect(hasDeclarativeShadowRoot(doc, 'onpu-pitch-ribbon')).toBe(true);
-    expect(hasDeclarativeShadowRoot(doc, 'onpu-score-stage')).toBe(true);
+    for (const tag of ONPU_ELEMENT_TAGS) {
+      expect(hasDeclarativeShadowRoot(doc, tag)).toBe(true);
+    }
 
-    // Verify <onpu-ruby-text> emitted semantic <ruby> elements and accessible aria-label
+    // Verify <onpu-ruby-text> emitted semantic <ruby> elements
     const rubyHosts = findElements(doc, 'onpu-ruby-text');
     expect(findElements(rubyHosts[0], 'ruby').length).toBe(2);
+
+    // Verify <onpu-rhythm-pad> displays combo sticker & keeps button.pad-shell free of aria-label (WCAG 2.5.3)
+    const padHosts = findElements(doc, 'onpu-rhythm-pad');
+    const padText = collectText(padHosts[0]);
+    expect(padText.includes('×4 COMBO!')).toBe(true);
+    const padButtons = findElements(padHosts[0], 'button');
+    expect(padButtons).toHaveLength(1);
+    expect(getAttr(padButtons[0], 'aria-label')).toBeUndefined();
 
     // Verify <onpu-score-stage> emitted semantic light-DOM <music-staff> without evaluating music-notes
     const stageHosts = findElements(doc, 'onpu-score-stage');
     expect(findElements(stageHosts[0], 'music-staff').length).toBe(1);
 
-    // Verify <onpu-trumpet-valves> rendered 3 piston buttons with 1-3 active
+    // Verify <onpu-trumpet-valves> rendered 3 piston buttons with 1-3 active and WCAG 2.5.3 clean naming
     const valveHosts = findElements(doc, 'onpu-trumpet-valves');
     const valveText = collectText(valveHosts[0]);
     expect(valveText.includes('運指 1-3')).toBe(true);
+    const pistonButtons = findElements(valveHosts[0], 'button').filter(
+      (btn) => getAttr(btn, 'class') === 'piston-btn',
+    );
+    expect(pistonButtons).toHaveLength(3);
+    for (const btn of pistonButtons) {
+      expect(getAttr(btn, 'aria-label')).toBeUndefined();
+      expect(collectText(btn).includes('ピストン')).toBe(true);
+    }
 
     // Verify <onpu-pitch-ribbon> rendered Concert Bb3 badge at A4 = 442 Hz
     const pitchHosts = findElements(doc, 'onpu-pitch-ribbon');
     const pitchText = collectText(pitchHosts[0]);
     expect(pitchText.includes('A4 = 442 Hz')).toBe(true);
     expect(pitchText.includes('Bb3')).toBe(true);
+
+    // Verify <onpu-mascot-coach> rendered Pipon SVG, name tag, badge, and nested <onpu-ruby-text>
+    const mascotHosts = findElements(doc, 'onpu-mascot-coach');
+    expect(findElements(mascotHosts[0], 'svg').length).toBeGreaterThanOrEqual(1);
+    expect(findElements(mascotHosts[0], 'onpu-ruby-text').length).toBe(1);
+    const mascotText = collectText(mascotHosts[0]);
+    expect(mascotText.includes('ピポン')).toBe(true);
+    expect(mascotText.includes('プリズムコーチ')).toBe(true);
+
+    // Verify <onpu-quest-map> rendered episode card (WCAG 2.5.3 clean) + 5 stage buttons + PLAY sticker
+    const mapHosts = findElements(doc, 'onpu-quest-map');
+    const mapButtons = findElements(mapHosts[0], 'button');
+    expect(mapButtons.length).toBe(6); // 1 world card + 5 stage stepping-stones
+    const worldCards = mapButtons.filter((btn) => getAttr(btn, 'class') === 'world-card');
+    const stageNodes = mapButtons.filter((btn) => getAttr(btn, 'class') === 'node-btn');
+    expect(worldCards).toHaveLength(1);
+    expect(getAttr(worldCards[0], 'aria-label')).toBeUndefined();
+    expect(stageNodes).toHaveLength(5);
+    for (const btn of stageNodes) {
+      expect(Boolean(getAttr(btn, 'aria-label'))).toBe(true);
+    }
+    const mapText = collectText(mapHosts[0]);
+    expect(mapText.includes('5 / 30')).toBe(true);
+    expect(mapText.includes('ちょうせん！')).toBe(true);
+
+    // Verify <onpu-victory-curtain> rendered 3 earned stars, XP/combo/accuracy/diagnostics, Pipon, and 4 CTA buttons
+    const victoryHosts = findElements(doc, 'onpu-victory-curtain');
+    const victoryText = collectText(victoryHosts[0]);
+    expect(victoryText.includes('+44 XP')).toBe(true);
+    expect(victoryText.includes('96%')).toBe(true);
+    expect(victoryText.includes('8 COMBO')).toBe(true);
+    expect(victoryText.includes('±18 ms')).toBe(true);
+    expect(victoryText.includes('-3.2 ¢')).toBe(true);
+    expect(victoryText.includes('じこベスト更新！')).toBe(true);
+    expect(victoryText.includes('スロー魔法リプレイ (75%)')).toBe(true);
+    expect(findElements(victoryHosts[0], 'onpu-mascot-coach').length).toBe(1);
+    const victoryButtons = findElements(victoryHosts[0], 'button');
+    expect(victoryButtons.length).toBe(4);
+    expect(victoryButtons.map((btn) => getAttr(btn, 'data-testid'))).toEqual([
+      'victory-next-button',
+      'micro-repair-button',
+      'victory-replay-button',
+      'pin-keepsake-button',
+    ]);
   });
 });

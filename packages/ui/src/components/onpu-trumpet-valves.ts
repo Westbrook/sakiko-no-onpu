@@ -78,19 +78,38 @@ export class OnpuTrumpetValves extends LitElement {
       display: block;
       user-select: none;
       -webkit-user-select: none;
+      font-family: var(--onpu-font-sans, 'Zen Maru Gothic', system-ui, sans-serif);
     }
 
     .valve-panel {
+      position: relative;
       display: flex;
       flex-direction: column;
       gap: 14px;
-      padding-block: 16px;
-      padding-inline: 18px;
-      border-radius: var(--onpu-radius-lg, 24px);
-      border: 1.5px solid var(--onpu-border, #eadee6);
-      background: var(--onpu-surface, #ffffff);
-      box-shadow: var(--onpu-shadow-sm, 0 1px 2px rgba(31, 27, 46, 0.06), 0 2px 6px rgba(31, 27, 46, 0.04));
-      color: var(--onpu-ink, #1f1b2e);
+      padding-block: 20px 18px;
+      padding-inline: 20px;
+      border-radius: var(--onpu-radius-lg, 26px);
+      border: 2.5px solid var(--onpu-gold-rim, #d49514);
+      background: linear-gradient(180deg, #ffffff 0%, var(--onpu-paper, #fffbf4) 100%);
+      box-shadow:
+        inset 0 0 0 3px #ffffff,
+        inset 0 0 0 4.5px rgba(212, 149, 20, 0.34),
+        var(--onpu-shadow-md, 0 3px 6px rgba(61, 38, 56, 0.07), 0 10px 24px rgba(196, 29, 114, 0.1));
+      color: var(--onpu-ink, #3d2638);
+      overflow: hidden;
+    }
+
+    .valve-panel::before {
+      content: '';
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline: 0;
+      height: 5px;
+      background: var(
+        --onpu-rainbow-pill,
+        linear-gradient(90deg, #ffe44d 0%, #7cefd4 34%, #82b6ff 67%, #ff72b6 100%)
+      );
+      pointer-events: none;
     }
 
     .readout-row {
@@ -103,51 +122,66 @@ export class OnpuTrumpetValves extends LitElement {
 
     .note-readout {
       display: flex;
-      align-items: baseline;
+      flex-wrap: wrap;
+      align-items: center;
       gap: 10px;
     }
 
     .written-note {
-      font-size: 1.35rem;
-      font-weight: 800;
-      color: var(--onpu-ink, #1f1b2e);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 1.42rem;
+      font-weight: 900;
+      color: var(--onpu-ink, #3d2638);
+      text-shadow: var(
+        --onpu-sticker-shadow,
+        0 2px 0 #ffffff,
+        0 -2px 0 #ffffff,
+        2px 0 0 #ffffff,
+        -2px 0 0 #ffffff,
+        0 4px 10px rgba(196, 29, 114, 0.18)
+      );
     }
 
     .combo-badge {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 44px;
-      padding-block: 3px;
-      padding-inline: 10px;
+      min-width: 48px;
+      padding-block: 4px;
+      padding-inline: 12px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: var(--onpu-gold-soft, rgba(229, 169, 26, 0.16));
-      color: var(--onpu-gold-strong, #b8800b);
+      background: var(--onpu-brick-buttercream, #fff8e6);
+      border: 1.5px solid var(--onpu-gold-rim, #d49514);
+      color: var(--onpu-gold-strong, #966400);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-weight: 800;
       font-size: 0.85rem;
       font-variant-numeric: tabular-nums;
     }
 
     .combo-badge[data-match='true'] {
-      background: var(--onpu-mint-soft, rgba(22, 163, 110, 0.14));
-      color: #0e7a50;
+      background: #dcfce7;
+      border-color: var(--onpu-mint, #19b87a);
+      color: var(--onpu-mint-strong, #0e7d52);
     }
 
     .concert-badge {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.8rem;
-      font-weight: 600;
+      font-weight: 800;
       padding-block: 4px;
-      padding-inline: 10px;
+      padding-inline: 11px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: var(--onpu-sky-soft, rgba(18, 168, 216, 0.14));
-      color: var(--onpu-sky-strong, #0b7fa8);
+      background: var(--onpu-sky-soft, rgba(22, 184, 229, 0.15));
+      border: 1.5px solid rgba(10, 122, 158, 0.3);
+      color: var(--onpu-cyan-strong, #0a7a9e);
       font-variant-numeric: tabular-nums;
     }
 
     .pistons {
       display: grid;
-      grid-template-columns: repeat(3, minmax(64px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(3, minmax(68px, 1fr));
+      gap: 14px;
       align-items: stretch;
     }
 
@@ -157,71 +191,105 @@ export class OnpuTrumpetValves extends LitElement {
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      min-height: 88px;
-      min-width: 64px;
-      padding-block: 12px;
+      gap: 7px;
+      min-height: 98px;
+      min-width: 68px;
+      padding-block: 14px 12px;
       padding-inline: 8px;
-      border-radius: var(--onpu-radius-md, 16px);
-      border: 2px solid #e0c276;
-      background: linear-gradient(180deg, #fffaf0 0%, #f9ebc2 100%);
+      border-radius: 22px;
+      border: 2.5px solid #c99212;
+      background: linear-gradient(180deg, #fff8d9 0%, #f5c851 54%, #dc9c18 100%);
       box-shadow:
-        0 4px 0 #c99a2e,
-        var(--onpu-shadow-sm, 0 1px 2px rgba(31, 27, 46, 0.06));
-      color: var(--onpu-ink, #1f1b2e);
+        inset 0 2px 0 rgba(255, 255, 255, 0.85),
+        0 6px 0 #9c6b08,
+        0 10px 18px rgba(150, 100, 0, 0.18);
+      color: var(--onpu-ink, #3d2638);
       cursor: pointer;
       touch-action: manipulation;
       font-family: inherit;
       transition:
-        transform 60ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-        box-shadow 60ms ease-out,
-        border-color 60ms ease-out;
+        transform 70ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+        box-shadow 70ms ease-out,
+        border-color 70ms ease-out;
+    }
+
+    .piston-btn::before {
+      content: '';
+      position: absolute;
+      top: 4px;
+      left: 14%;
+      width: 72%;
+      height: 26%;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0) 100%);
+      pointer-events: none;
     }
 
     @media (hover: hover) and (pointer: fine) {
       .piston-btn:not(:disabled):hover {
-        border-color: var(--onpu-coral, #e8437c);
+        border-color: var(--onpu-pink, #f54ea2);
+        transform: translateY(-2px);
       }
     }
 
     .piston-btn:focus-visible {
-      outline: 3px solid var(--onpu-sky, #12a8d8);
-      outline-offset: 3px;
+      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline-offset: 4px;
     }
 
     .piston-btn[aria-pressed='true'] {
-      transform: translateY(3px) scale(0.96);
-      border-color: var(--onpu-coral, #e8437c);
-      background: linear-gradient(180deg, #ffe9f1 0%, #ffd2e3 100%);
+      transform: translateY(4px) scale(0.97);
+      border-color: #ffffff;
+      background: linear-gradient(180deg, #ff8ac6 0%, #f54ea2 52%, #c41d72 100%);
+      color: #ffffff;
       box-shadow:
-        0 1px 0 #c7245e,
-        0 0 0 3px rgba(232, 67, 124, 0.22);
+        0 0 0 2.5px var(--onpu-pink, #f54ea2),
+        0 2px 0 #8d1457,
+        0 0 0 6px rgba(245, 78, 162, 0.24);
     }
 
     .piston-btn[data-target='true']:not([aria-pressed='true']) {
-      border-color: var(--onpu-sky, #12a8d8);
+      border-color: var(--onpu-cyan, #16b8e5);
       box-shadow:
-        0 4px 0 #0b7fa8,
-        0 0 0 3px rgba(18, 168, 216, 0.2);
+        inset 0 2px 0 rgba(255, 255, 255, 0.9),
+        0 6px 0 #0a7a9e,
+        0 0 0 4px rgba(22, 184, 229, 0.32);
     }
 
     .piston-cap {
+      position: relative;
       display: grid;
       place-items: center;
-      width: 38px;
-      height: 38px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
-      background: #ffffff;
-      border: 2px solid rgba(184, 128, 11, 0.45);
-      font-size: 1.05rem;
-      font-weight: 800;
+      background: radial-gradient(circle at 32% 28%, #ffffff 0%, #fffaf2 64%, #f2e1c4 100%);
+      border: 2.5px solid #b57b08;
+      box-shadow:
+        inset 0 2px 4px rgba(255, 255, 255, 0.95),
+        inset 0 -2px 4px rgba(181, 123, 8, 0.24),
+        0 2px 4px rgba(61, 38, 56, 0.16);
+      color: var(--onpu-ink, #3d2638);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 1.15rem;
+      font-weight: 900;
       font-variant-numeric: tabular-nums;
     }
 
+    .piston-btn[aria-pressed='true'] .piston-cap {
+      border-color: #c41d72;
+      color: #c41d72;
+    }
+
     .piston-key {
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: var(--onpu-ink-muted, #5c5470);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #5b3b06;
+    }
+
+    .piston-btn[aria-pressed='true'] .piston-key {
+      color: #ffffff;
     }
 
     .partial-row {
@@ -230,12 +298,14 @@ export class OnpuTrumpetValves extends LitElement {
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      padding-block-start: 4px;
     }
 
     .partial-label {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--onpu-ink-muted, #5c5470);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--onpu-ink-muted, #6b5066);
     }
 
     .partial-buttons {
@@ -246,36 +316,50 @@ export class OnpuTrumpetValves extends LitElement {
 
     .partial-btn {
       min-height: 44px;
-      min-width: 56px;
+      min-width: 60px;
       padding-block: 6px;
-      padding-inline: 12px;
+      padding-inline: 14px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      border: 1.5px solid var(--onpu-border, #eadee6);
-      background: var(--onpu-paper, #fffdf8);
-      color: var(--onpu-ink, #1f1b2e);
-      font-size: 0.8rem;
-      font-weight: 700;
+      border: 2px solid var(--onpu-border, #f2d8e6);
+      background: #ffffff;
+      box-shadow: 0 3px 0 rgba(196, 29, 114, 0.14);
+      color: var(--onpu-ink, #3d2638);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.82rem;
+      font-weight: 800;
       cursor: pointer;
       touch-action: manipulation;
-      font-family: inherit;
       transition:
         transform 80ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
         background-color 80ms ease-out;
     }
 
     .partial-btn:active {
-      transform: scale(0.96);
+      transform: translateY(2px) scale(0.97);
     }
 
     .partial-btn[aria-pressed='true'] {
-      border-color: var(--onpu-sky-strong, #0b7fa8);
-      background: var(--onpu-sky-soft, rgba(18, 168, 216, 0.14));
-      color: var(--onpu-sky-strong, #0b7fa8);
+      border-color: var(--onpu-cyan-strong, #0a7a9e);
+      background: var(--onpu-sky-soft, rgba(22, 184, 229, 0.15));
+      color: var(--onpu-cyan-strong, #0a7a9e);
+      box-shadow: 0 3px 0 rgba(10, 122, 158, 0.25);
     }
 
     .partial-btn:focus-visible {
-      outline: 3px solid var(--onpu-sky, #12a8d8);
+      outline: 3px solid var(--onpu-cyan, #16b8e5);
       outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -435,14 +519,13 @@ export class OnpuTrumpetValves extends LitElement {
                 ?disabled=${this.disabled}
                 aria-pressed=${isPressed ? 'true' : 'false'}
                 data-target=${isTarget ? 'true' : 'false'}
-                aria-label=${
-                  isJa ? `${valve}番ピストン（キー ${keys}）` : `Valve ${valve} (Keys ${keys})`
-                }
                 @pointerdown=${(e: PointerEvent) => this.handlePistonPointerDown(valve, e)}
                 @pointerup=${(e: PointerEvent) => this.handlePistonPointerUp(valve, e)}
                 @pointercancel=${(e: PointerEvent) => this.handlePistonPointerUp(valve, e)}
               >
+                <span class="sr-only">${isJa ? 'ピストン ' : 'Valve '}</span>
                 <span class="piston-cap">${valve}</span>
+                <span class="sr-only">${isJa ? ' キー ' : ' Keys '}</span>
                 <span class="piston-key">${keys}</span>
               </button>
             `;
