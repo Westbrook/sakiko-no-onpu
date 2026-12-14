@@ -155,4 +155,170 @@ describe('PracticeSessionEngine combo, fever & SFX controls', () => {
     expect(stopAllCalls).toBe(2);
     expect(resumeCalls).toBe(2);
   });
+
+  it('schedules only first-pass events of the target measure in playMeasureReference while keeping the full timeline', async () => {
+    const engine = new PracticeSessionEngine(() => {});
+    const trumpetExercise = PRISM_FANFARE_PACK.throughLines[0]?.stages[1]?.trumpetExercise;
+    expect(trumpetExercise).toBeDefined();
+    if (!trumpetExercise) return;
+
+    let stopAllCalls = 0;
+    const woodblockTimes: number[] = [];
+    const metronomeBars: number[] = [];
+    const scheduledNotes: Array<{ midi: number; startTime: number; durationSec: number }> = [];
+    const scheduledClaps: number[] = [];
+
+    const mockCtx = {
+      state: 'running' as AudioContextState,
+      currentTime: 2.0,
+      suspend: async () => {},
+      resume: async () => {},
+    };
+    const mockSynth = {
+      stopAllPlayback: () => {
+        stopAllCalls += 1;
+      },
+      setTuningReference: () => {},
+      setSfxEnabled: () => {},
+      setBackingDucking: () => {},
+      playWoodblock: (time: number) => {
+        woodblockTimes.push(time);
+      },
+      playLowThudPulse: () => {},
+      scheduleMetronomeBar: (barIndex: number) => {
+        metronomeBars.push(barIndex);
+      },
+      scheduleBackingBar: () => {},
+      playTrumpetNote: (midi: number, startTime: number, durationSec: number) => {
+        scheduledNotes.push({ midi, startTime, durationSec });
+      },
+      playReferenceClap: (startTime: number) => {
+        scheduledClaps.push(startTime);
+      },
+    };
+
+    const internal = engine as unknown as {
+      audioCtx: unknown;
+      synth: unknown;
+      playheadStartBeat: number;
+      playheadEndBeat: number;
+    };
+    internal.audioCtx = mockCtx;
+    internal.synth = mockSynth;
+
+    await engine.playMeasureReference(trumpetExercise, 1, {
+      tempoScale: 1,
+      concertPitchHz: 442,
+      metronomeEnabled: true,
+    });
+
+    const fullTimeline = engine.getActiveTimeline();
+    expect(fullTimeline.length).toBeGreaterThan(4);
+
+    const firstPassMatch = fullTimeline.find((ev) => ev.measureIndex === 1);
+    expect(firstPassMatch).toBeDefined();
+    if (!firstPassMatch) return;
+
+    const targetMeasureEvents = fullTimeline.filter(
+      (ev) =>
+        ev.measureIndex === 1 && ev.expandedMeasureIndex === firstPassMatch.expandedMeasureIndex,
+    );
+    const expectedPlayableNotes = targetMeasureEvents.filter(
+      (ev) => ev.kind === 'note' && !ev.isTiedContinuation && ev.writtenMidi !== undefined,
+    );
+    const expectedFirstBeat = targetMeasureEvents[0]?.onsetBeats ?? 0;
+    const lastMeasureEv = targetMeasureEvents[targetMeasureEvents.length - 1];
+    const expectedEndBeat = lastMeasureEv
+      ? lastMeasureEv.onsetBeats + lastMeasureEv.durationBeats
+      : 0;
+
+    expect(stopAllCalls).toBe(1);
+    expect(woodblockTimes).toHaveLength(2);
+    expect(metronomeBars).toEqual([0]);
+    expect(scheduledNotes).toHaveLength(expectedPlayableNotes.length);
+    expect(scheduledNotes.map((n) => n.midi)).toEqual(
+      expectedPlayableNotes.map((ev) => ev.writtenMidi),
+    );
+    expect(scheduledClaps).toHaveLength(0);
+
+    // Playhead bounds match only measure 1, while activeTimeline remains the full score
+    const telemetry = engine.getTelemetry();
+    expect(telemetry.phase).toBe('listening');
+    expect(telemetry.playingMeasureIndex).toBe(1);
+    expect(telemetry.playheadBeat).toBe(expectedFirstBeat);
+    expect(internal.playheadStartBeat).toBe(expectedFirstBeat);
+    expect(internal.playheadEndBeat).toBe(expectedEndBeat);
+
+    engine.stop();
+    expect(engine.getTelemetry().phase).toBe('idle');
+    expect(engine.getTelemetry().playingMeasureIndex).toBeNull();
+    expect(engine.getTelemetry().playheadBeat).toBe(-1);
+  });
+
+  it('toggles and stops saved recording playback cleanly without overlap', async () => {
+    const engine = new PracticeSessionEngine(() => {});
+    let pauseCalls = 0;
+    let playCalls = 0;
+    let revokedUrls = 0;
+
+    class MockAudio {
+      currentTime = 0;
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      readonly src: string;
+      constructor(src: string) {
+        this.src = src;
+      }
+      async play(): Promise<void> {
+        playCalls += 1;
+      }
+      pause(): void {
+        pauseCalls += 1;
+      }
+    }
+
+    const origAudio = globalThis.Audio;
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+
+    (globalThis as unknown as { Audio: unknown }).Audio = MockAudio;
+    URL.createObjectURL = () => 'blob:mock-take-1';
+    URL.revokeObjectURL = () => {
+      revokedUrls += 1;
+    };
+
+    const internal = engine as unknown as {
+      takeStoragePromise: Promise<{ getTakeBlob: (id: string) => Promise<Blob | null> }>;
+    };
+    internal.takeStoragePromise = Promise.resolve({
+      getTakeBlob: async (id: string) =>
+        id === 'rec-1' ? new Blob(['audio'], { type: 'audio/webm' }) : null,
+    });
+
+    try {
+      const started = await engine.playSavedRecording('rec-1');
+      expect(started).toBe(true);
+      expect(playCalls).toBe(1);
+      expect(engine.getTelemetry().playingRecordingId).toBe('rec-1');
+
+      // Calling again with the same recordingId toggles playback off cleanly
+      const toggledOff = await engine.playSavedRecording('rec-1');
+      expect(toggledOff).toBe(false);
+      expect(pauseCalls).toBe(1);
+      expect(revokedUrls).toBe(1);
+      expect(engine.getTelemetry().playingRecordingId).toBeNull();
+
+      // Calling stop() while playing also stops and revokes cleanly
+      await engine.playSavedRecording('rec-1');
+      expect(engine.getTelemetry().playingRecordingId).toBe('rec-1');
+      engine.stop();
+      expect(pauseCalls).toBe(2);
+      expect(revokedUrls).toBe(2);
+      expect(engine.getTelemetry().playingRecordingId).toBeNull();
+    } finally {
+      (globalThis as unknown as { Audio: unknown }).Audio = origAudio;
+      URL.createObjectURL = origCreateObjectURL;
+      URL.revokeObjectURL = origRevokeObjectURL;
+    }
+  });
 });

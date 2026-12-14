@@ -825,18 +825,42 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await waitForHydratedScore(page, 'score-stage');
       await expectNoBlockingAxeViolations(page, `Focused Game Arena (${localeCase.url})`);
 
-      // Complete a quick take so Victory Overlay Modal is also scanned by axe-core
+      // Complete a quick take so Victory Overlay Modal and In-Stage Record Review are both scanned by axe-core
       await page.locator('[data-testid="record-button"]').click();
       await page.locator('[data-testid="rhythm-pad"] button.pad-shell').click();
       await page.locator('[data-testid="finish-score-button"]').click();
       await expect(page.locator('[data-testid="victory-modal"]')).toBeVisible();
       await expect(page.locator('[data-testid="post-take-feedback"]')).toBeVisible();
+      await expect(
+        page.locator('[data-testid="post-take-feedback"] [data-testid="victory-breakdown-strip"]'),
+      ).toBeVisible();
+      await expect(
+        page.locator('[data-testid="post-take-feedback"] [data-testid="victory-review-button"]'),
+      ).toBeVisible();
       await expectNoBlockingAxeViolations(
         page,
-        `Focused Game Arena + Victory Modal (${localeCase.url})`,
+        `Focused Game Arena + Victory Popover (${localeCase.url})`,
       );
-      await page.locator('[data-testid="victory-dismiss-button"]').click();
+
+      // Dismiss Victory Popover into In-Stage Record Review and scan it with axe-core
+      await page
+        .locator('[data-testid="post-take-feedback"] [data-testid="victory-review-button"]')
+        .click();
       await expect(page.locator('[data-testid="victory-modal"]')).toHaveCount(0);
+      await expect(page.locator('[data-testid="take-review-bar"]')).toBeVisible();
+      await expect(page.locator('[data-testid="reopen-results-button"]')).toBeVisible();
+      await expect(
+        page.locator('onpu-score-stage[data-testid="score-stage"] .eval-pin-btn').first(),
+      ).toBeVisible();
+      await expectNoBlockingAxeViolations(
+        page,
+        `Focused Game Arena + In-Stage Record Review (${localeCase.url})`,
+      );
+
+      // Clear review bar cleanly before switching modality
+      await page.locator('[data-testid="take-review-bar"] [data-testid="review-clear"]').click();
+      await expect(page.locator('[data-testid="take-review-bar"]')).toHaveCount(0);
+      await expect(page.locator('[data-testid="rhythm-pad"]')).toBeVisible();
 
       // Switch to Silent Valve so <onpu-trumpet-valves> is also scanned by axe-core
       const modalitySwitch = page.locator('[data-testid="modality-switch"]');
@@ -861,4 +885,203 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await expectNoBlockingAxeViolations(page, `Prism Album (${localeCase.url})`);
     });
   }
+
+  test('completes Results Popover <-> In-Stage Record Review workflow with interactive score pins, next-issue navigation, bar playback, popover reopen, review clear, and zero horizontal overflow', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+
+    const assertNoOverflow = async (label: string): Promise<void> => {
+      const overflow = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(overflow.scrollWidth, `${label} overflowed horizontally`).toBeLessThanOrEqual(
+        overflow.innerWidth,
+      );
+    };
+
+    const readSelectedEventIndices = async (): Promise<{
+      stageIndex: number | null;
+      reviewBarIndex: number | null;
+      selectedPinAttr: string | null;
+    }> =>
+      page.evaluate(() => {
+        const shell = document.querySelector('onpu-app-shell');
+        const stage = shell?.shadowRoot?.querySelector(
+          'onpu-score-stage[data-testid="score-stage"]',
+        ) as (HTMLElement & { selectedEventIndex?: number | null }) | null;
+        const reviewBar = shell?.shadowRoot?.querySelector(
+          'onpu-take-review-bar[data-testid="take-review-bar"]',
+        ) as (HTMLElement & { selectedEventIndex?: number | null }) | null;
+        const selectedPin = stage?.shadowRoot?.querySelector('.eval-pin-btn[data-selected="true"]');
+        return {
+          stageIndex: stage?.selectedEventIndex ?? null,
+          reviewBarIndex: reviewBar?.selectedEventIndex ?? null,
+          selectedPinAttr: selectedPin?.getAttribute('data-event-index') ?? null,
+        };
+      });
+
+    await page.goto('/?lang=en');
+    await waitForHydratedScore(page, 'map-score-preview');
+
+    // Launch Stage 1 into Focused Game Arena
+    await page.locator('[data-testid="map-play-cta"]').click();
+    await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
+    await waitForHydratedScore(page, 'score-stage');
+
+    // Complete a take (record -> tap rhythm pad -> finish & score)
+    await page.locator('[data-testid="record-button"]').click();
+    const finishBtn = page.locator('[data-testid="finish-score-button"]');
+    await expect(finishBtn).toBeVisible();
+
+    const padButton = page.locator('[data-testid="rhythm-pad"] button.pad-shell');
+    await expect(padButton).toBeVisible();
+    await padButton.click();
+    await page.waitForTimeout(100);
+    await finishBtn.click();
+
+    // 1. Victory Popover opens with mini breakdown chips and Review on Score button
+    const victoryModal = page.locator('[data-testid="victory-modal"]');
+    const victoryCurtain = page.locator('[data-testid="post-take-feedback"]');
+    const breakdownStrip = victoryCurtain.locator('[data-testid="victory-breakdown-strip"]');
+    const reviewButton = victoryCurtain.locator('[data-testid="victory-review-button"]');
+
+    await expect(victoryModal).toBeVisible();
+    await expect(victoryCurtain).toBeVisible();
+    await expect(breakdownStrip).toBeVisible();
+    expect(await breakdownStrip.locator('.breakdown-chip').count()).toBeGreaterThanOrEqual(4);
+    await expect(reviewButton).toBeVisible();
+    await assertNoOverflow('Victory Popover');
+
+    // 2. Click "Review on Score" -> popover closes, Take Review Bar + Reopen Results pill + interactive score pins appear
+    await reviewButton.click();
+    await expect(victoryModal).toHaveCount(0);
+
+    const reviewBar = page.locator('[data-testid="take-review-bar"]');
+    const reopenResultsBtn = page.locator('[data-testid="reopen-results-button"]');
+    const evalPins = page.locator('onpu-score-stage[data-testid="score-stage"] .eval-pin-btn');
+
+    await expect(reviewBar).toBeVisible();
+    await expect(reopenResultsBtn).toBeVisible();
+    await expect(evalPins.first()).toBeVisible();
+    const pinCount = await evalPins.count();
+    expect(pinCount).toBeGreaterThan(1);
+    await assertNoOverflow('In-Stage Record Review');
+
+    const readReviewDetailText = async (): Promise<{
+      location: string;
+      detail: string;
+    }> =>
+      page.evaluate(() => {
+        const readDeep = (node: Node | null): string => {
+          if (!node) return '';
+          if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
+          let out = '';
+          if (node instanceof Element && node.shadowRoot) {
+            for (const child of node.shadowRoot.childNodes) {
+              out += readDeep(child);
+            }
+          }
+          for (const child of node.childNodes) {
+            out += readDeep(child);
+          }
+          return out;
+        };
+        const shell = document.querySelector('onpu-app-shell');
+        const bar = shell?.shadowRoot?.querySelector(
+          'onpu-take-review-bar[data-testid="take-review-bar"]',
+        );
+        return {
+          location: readDeep(bar?.shadowRoot?.querySelector('.meta-location') ?? null).trim(),
+          detail: readDeep(bar?.shadowRoot?.querySelector('.detail-copy') ?? null).trim(),
+        };
+      });
+
+    // Verify initial coaching detail & selected note halo render cleanly
+    const detailCopy = reviewBar.locator('.detail-copy');
+    const metaLocation = reviewBar.locator('.meta-location');
+    await expect(detailCopy).toBeVisible();
+    await expect(metaLocation).toBeVisible();
+    const initialDetail = await readReviewDetailText();
+    expect(initialDetail.location.length).toBeGreaterThan(2);
+    expect(initialDetail.detail.length).toBeGreaterThan(10);
+
+    const initialSelection = await readSelectedEventIndices();
+    expect(initialSelection.stageIndex).not.toBeNull();
+    expect(initialSelection.reviewBarIndex).toBe(initialSelection.stageIndex);
+    expect(initialSelection.selectedPinAttr).toBe(String(initialSelection.stageIndex));
+    await expect(
+      page.locator('onpu-score-stage[data-testid="score-stage"] .eval-selected-notehead-ring'),
+    ).toHaveCount(1);
+
+    // 3a. Click "Next Fix" when visible and confirm selectedEventIndex advances
+    const nextIssueBtn = reviewBar.locator('[data-testid="review-next-issue"]');
+    if (await nextIssueBtn.isVisible()) {
+      await nextIssueBtn.click();
+      await expect
+        .poll(async () => (await readSelectedEventIndices()).stageIndex)
+        .not.toBe(initialSelection.stageIndex);
+      const afterNext = await readSelectedEventIndices();
+      expect(afterNext.reviewBarIndex).toBe(afterNext.stageIndex);
+      expect(afterNext.selectedPinAttr).toBe(String(afterNext.stageIndex));
+      const nextDetail = await readReviewDetailText();
+      expect(nextDetail.location.length).toBeGreaterThan(2);
+      expect(nextDetail.detail.length).toBeGreaterThan(10);
+    }
+
+    // 3b. Click a different interactive .eval-pin-btn directly on <onpu-score-stage>
+    const currentSelection = await readSelectedEventIndices();
+    let targetPinIndex = 0;
+    let targetEventIndexAttr = '';
+    for (let i = 0; i < pinCount; i += 1) {
+      const idxAttr = await evalPins.nth(i).getAttribute('data-event-index');
+      if (idxAttr !== null && idxAttr !== String(currentSelection.stageIndex)) {
+        targetPinIndex = i;
+        targetEventIndexAttr = idxAttr;
+        break;
+      }
+    }
+    expect(targetEventIndexAttr).not.toBe('');
+    await evalPins.nth(targetPinIndex).click();
+
+    await expect
+      .poll(async () => (await readSelectedEventIndices()).stageIndex)
+      .toBe(Number(targetEventIndexAttr));
+    const afterPinClick = await readSelectedEventIndices();
+    expect(afterPinClick.reviewBarIndex).toBe(Number(targetEventIndexAttr));
+    expect(afterPinClick.selectedPinAttr).toBe(targetEventIndexAttr);
+    await expect(detailCopy).toBeVisible();
+    const pinDetail = await readReviewDetailText();
+    expect(pinDetail.location.length).toBeGreaterThan(2);
+    expect(pinDetail.detail.length).toBeGreaterThan(10);
+
+    // 4. Click "Hear Bar" -> single-bar playback triggers cleanly with 0 console/page errors
+    const hearBarBtn = reviewBar.locator('[data-testid="review-hear-bar"]');
+    await expect(hearBarBtn).toBeVisible();
+    await expect(hearBarBtn).toBeEnabled();
+    await hearBarBtn.click();
+    await expect(hearBarBtn).toHaveAttribute('data-playing', 'true');
+    await expect(hearBarBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // 5. Click Arena "Results" pill -> Victory Popover re-opens cleanly
+    await reopenResultsBtn.click();
+    await expect(victoryModal).toBeVisible();
+    await expect(victoryCurtain).toBeVisible();
+    await expect(breakdownStrip).toBeVisible();
+
+    // 6. Dismiss popover again via × and click "Done" (review-clear) -> review bar closes & Rhythm Pad returns
+    await page.locator('[data-testid="victory-dismiss-button"]').click();
+    await expect(victoryModal).toHaveCount(0);
+    await expect(reviewBar).toBeVisible();
+
+    await reviewBar.locator('[data-testid="review-clear"]').click();
+    await expect(reviewBar).toHaveCount(0);
+    await expect(reopenResultsBtn).toHaveCount(0);
+    await expect(page.locator('[data-testid="rhythm-pad"]')).toBeVisible();
+    await assertNoOverflow('Game Arena After Review Clear');
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
 });

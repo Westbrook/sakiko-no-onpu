@@ -8,6 +8,7 @@ import {
   type PracticeModality,
   type RubyText,
   type ScoreTimelineEvent,
+  summarizeTakeBreakdown,
   type ThroughLineStage,
   type ValveNumber,
 } from '@sakiko/pedagogy';
@@ -17,10 +18,14 @@ import {
   type LearnerRankInfo,
   type MascotMood,
   type OnpuCoachDismissDetail,
+  type OnpuEventSelectDetail,
   type OnpuMapLaunchStageDetail,
   type OnpuMapSelectSongDetail,
+  type OnpuReviewHearMeasureDetail,
+  type OnpuReviewSelectEventDetail,
   type OnpuValvesChangeDetail,
   type PracticeStore,
+  resolvePrintedEventEvaluation,
   type ScopeFilter,
   SignalWatcherController,
   type SongStarsSummary,
@@ -274,6 +279,10 @@ export class OnpuAppShell extends LitElement {
     telemetry: { state: true },
     lastTake: { state: true },
     lastTakeReward: { state: true },
+    resultsPopoverOpen: { state: true },
+    selectedReviewEventIndex: { state: true },
+    playingMeasureReview: { state: true },
+    playingSavedTake: { state: true },
     retryCount: { state: true },
     calibratedLatencyMs: { state: true },
     calibrationStatus: { state: true },
@@ -291,6 +300,10 @@ export class OnpuAppShell extends LitElement {
   declare pressedValves: readonly ValveNumber[];
   declare lastTake: CompletedTakeResult | null;
   declare lastTakeReward: TakeRewardResult | null;
+  declare resultsPopoverOpen: boolean;
+  declare selectedReviewEventIndex: number | null;
+  declare playingMeasureReview: boolean;
+  declare playingSavedTake: boolean;
   declare retryCount: number;
   declare calibratedLatencyMs: number;
   declare calibrationStatus: string;
@@ -352,6 +365,10 @@ export class OnpuAppShell extends LitElement {
     this.pressedValves = [];
     this.lastTake = null;
     this.lastTakeReward = null;
+    this.resultsPopoverOpen = false;
+    this.selectedReviewEventIndex = null;
+    this.playingMeasureReview = false;
+    this.playingSavedTake = false;
     this.retryCount = 0;
     this.calibratedLatencyMs = 0;
     this.calibrationStatus = '';
@@ -375,6 +392,8 @@ export class OnpuAppShell extends LitElement {
       comboCount: 0,
       maxCombo: 0,
       feverActive: false,
+      playingMeasureIndex: null,
+      playingRecordingId: null,
     };
     this.store = createPracticeStore(PRISM_FANFARE_PACK, {
       initialLocale: this.initialLocale,
@@ -455,6 +474,10 @@ export class OnpuAppShell extends LitElement {
     this.engine = new PracticeSessionEngine(
       (next) => {
         this.telemetry = next;
+        this.playingMeasureReview = next.playingMeasureIndex !== null && next.phase === 'listening';
+        this.playingSavedTake =
+          next.playingRecordingId !== null &&
+          next.playingRecordingId === this.lastTake?.recordingId;
       },
       (result) => {
         void this.handleCompletedTake(result);
@@ -2105,6 +2128,65 @@ export class OnpuAppShell extends LitElement {
       min-width: 0;
     }
 
+    .reopen-results-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 38px;
+      padding: 5px 13px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      border: 2px solid var(--onpu-gold-rim, #d49514);
+      background: linear-gradient(180deg, #fff8d6 0%, #ffe680 100%);
+      color: var(--onpu-ink, #3d2638);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.82rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        0 2px 0 rgba(180, 120, 12, 0.34);
+      transition:
+        transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
+        box-shadow var(--onpu-duration-instant, 90ms) ease-out,
+        filter var(--onpu-duration-instant, 90ms) ease-out;
+    }
+
+    .reopen-results-btn::after {
+      content: '';
+      position: absolute;
+      inset-block: -3px;
+      inset-inline: -2px;
+    }
+
+    .reopen-results-btn:active {
+      transform: translateY(1px) scale(0.97);
+    }
+
+    .reopen-results-btn:focus-visible {
+      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline-offset: 2px;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .reopen-results-btn:hover {
+        transform: translateY(-1px);
+        filter: brightness(1.03);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.9),
+          0 3px 8px rgba(212, 149, 20, 0.28);
+      }
+    }
+
+    .reopen-stars {
+      color: #c77b00;
+      letter-spacing: -0.02em;
+    }
+
     .game-play-deck {
       display: flex;
       flex-direction: column;
@@ -2403,11 +2485,18 @@ export class OnpuAppShell extends LitElement {
       .hud-pill-btn,
       .emblem-nav-btn,
       .victory-close-btn,
+      .reopen-results-btn,
       .assist-chevron {
         transition: none;
       }
     }
   `;
+
+  private readonly handleWindowKeyDown = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape' && this.resultsPopoverOpen) {
+      this.handleDismissVictory();
+    }
+  };
 
   override willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (
@@ -2423,12 +2512,16 @@ export class OnpuAppShell extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', this.handleWindowKeyDown);
       void this.hydrateFromRepository();
     }
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.handleWindowKeyDown);
+    }
     this.engine.stop();
     if (this.toastTimer) clearTimeout(this.toastTimer);
   }
@@ -2582,12 +2675,20 @@ export class OnpuAppShell extends LitElement {
     }
   }
 
+  private clearActiveTakeReview(): void {
+    this.lastTake = null;
+    this.lastTakeReward = null;
+    this.resultsPopoverOpen = false;
+    this.selectedReviewEventIndex = null;
+    this.playingMeasureReview = false;
+    this.playingSavedTake = false;
+  }
+
   private handleScopeChange(e: Event): void {
     const next = readEventString(e);
     if (next === 'through-line' || next === 'rhythm-only' || next === 'all') {
       this.store.setScopeFilter(next as ScopeFilter);
-      this.lastTake = null;
-      this.lastTakeReward = null;
+      this.clearActiveTakeReview();
       this.engine.stop();
       this.playUiPop();
     }
@@ -2597,8 +2698,7 @@ export class OnpuAppShell extends LitElement {
     const next = readEventString(e);
     if (next === 'clap-read' || next === 'trumpet-mic' || next === 'silent-valve') {
       this.store.setModality(next as PracticeModality);
-      this.lastTake = null;
-      this.lastTakeReward = null;
+      this.clearActiveTakeReview();
       this.engine.stop();
       this.playUiPop();
     }
@@ -2607,8 +2707,7 @@ export class OnpuAppShell extends LitElement {
   private handleMapSelectSong(e: CustomEvent<OnpuMapSelectSongDetail>): void {
     const { songId } = e.detail;
     this.store.selectSong(songId);
-    this.lastTake = null;
-    this.lastTakeReward = null;
+    this.clearActiveTakeReview();
     this.engine.stop();
     this.playUiPop();
     void this.repo.savePreferences({ selectedSongId: songId });
@@ -2629,8 +2728,7 @@ export class OnpuAppShell extends LitElement {
     } else {
       this.store.setModality(recommendedModality);
     }
-    this.lastTake = null;
-    this.lastTakeReward = null;
+    this.clearActiveTakeReview();
     this.engine.stop();
     this.playUiPop();
     this.inStage = true;
@@ -2643,8 +2741,7 @@ export class OnpuAppShell extends LitElement {
     const stage = this.store.selectedStage.get();
     if (song && !this.store.isStageUnlocked(song.id, stage)) return;
     this.store.selectEtude(null);
-    this.lastTake = null;
-    this.lastTakeReward = null;
+    this.clearActiveTakeReview();
     this.engine.stop();
     this.playUiPop();
     this.inStage = true;
@@ -2652,6 +2749,7 @@ export class OnpuAppShell extends LitElement {
   }
 
   private handleBackToMap(): void {
+    this.clearActiveTakeReview();
     this.engine.stop();
     this.playUiPop();
     this.inStage = false;
@@ -2659,6 +2757,7 @@ export class OnpuAppShell extends LitElement {
   }
 
   private openAlbum(): void {
+    this.clearActiveTakeReview();
     this.engine.stop();
     this.playUiPop();
     this.inStage = false;
@@ -2667,12 +2766,38 @@ export class OnpuAppShell extends LitElement {
   }
 
   private handleDismissVictory(): void {
-    this.lastTake = null;
-    this.lastTakeReward = null;
+    this.resultsPopoverOpen = false;
     this.playUiPop();
   }
 
+  private handleReviewClear(): void {
+    this.engine.stop();
+    this.clearActiveTakeReview();
+    this.playUiPop();
+  }
+
+  private async handleReviewHearMeasure(measureIndex: number): Promise<void> {
+    const exercise = this.store.activeExercise.get();
+    if (!exercise) return;
+    if (this.playingMeasureReview && this.telemetry.playingMeasureIndex === measureIndex) {
+      this.engine.stop();
+      return;
+    }
+    await this.engine.playMeasureReference(exercise, measureIndex, {
+      tempoScale: this.store.tempoScale.get(),
+      concertPitchHz: this.store.concertPitchHz.get(),
+      metronomeEnabled: this.store.metronomeEnabled.get(),
+    });
+  }
+
+  private async handleReviewPlayRecording(): Promise<void> {
+    const recordingId = this.lastTake?.recordingId;
+    if (!recordingId) return;
+    await this.engine.playSavedRecording(recordingId);
+  }
+
   private handleAlbumPracticeRhythm(): void {
+    this.clearActiveTakeReview();
     this.engine.stop();
     this.playUiPop();
     this.inStage = false;
@@ -2688,8 +2813,7 @@ export class OnpuAppShell extends LitElement {
     this.store.setScopeFilter('through-line');
     this.store.selectSong(song.id, unlocked);
     this.store.setModality('trumpet-mic');
-    this.lastTake = null;
-    this.lastTakeReward = null;
+    this.clearActiveTakeReview();
     this.engine.stop();
     this.inStage = true;
     this.playUiPop();
@@ -2701,6 +2825,7 @@ export class OnpuAppShell extends LitElement {
     const unlocked = this.storeView.value.unlockedStagesMap[songId] ?? (1 as ThroughLineStage);
     this.store.selectEtude(null);
     this.store.selectSong(songId, unlocked);
+    this.clearActiveTakeReview();
     this.engine.stop();
     this.inStage = false;
     this.activeTab = 'quest-map';
@@ -2718,8 +2843,7 @@ export class OnpuAppShell extends LitElement {
         ? 'clap-read'
         : 'trumpet-mic',
     );
-    this.lastTake = null;
-    this.lastTakeReward = null;
+    this.clearActiveTakeReview();
     this.engine.stop();
     this.inStage = true;
     this.playUiPop();
@@ -2743,8 +2867,7 @@ export class OnpuAppShell extends LitElement {
       this.store.setModality('trumpet-mic');
     }
     this.store.selectSong(song.id, targetStage);
-    this.lastTake = null;
-    this.lastTakeReward = null;
+    this.clearActiveTakeReview();
     this.engine.stop();
     this.inStage = true;
     this.playUiPop();
@@ -2780,8 +2903,7 @@ export class OnpuAppShell extends LitElement {
     this.store.selectEtude(null);
     this.store.selectSong(matchedSong.id, targetStage);
     this.store.setModality(keepsake.modality);
-    this.lastTake = null;
-    this.lastTakeReward = null;
+    this.clearActiveTakeReview();
     this.engine.stop();
     this.inStage = true;
     this.playUiPop();
@@ -2841,8 +2963,7 @@ export class OnpuAppShell extends LitElement {
   private async handleStartTake(): Promise<void> {
     const exercise = this.store.activeExercise.get();
     if (!exercise) return;
-    this.lastTake = null;
-    this.lastTakeReward = null;
+    this.clearActiveTakeReview();
     const modality = this.store.modality.get();
     this.gordonStep = modality === 'clap-read' ? 2 : modality === 'silent-valve' ? 3 : 4;
 
@@ -2874,6 +2995,13 @@ export class OnpuAppShell extends LitElement {
 
   private async handleCompletedTake(result: CompletedTakeResult): Promise<void> {
     this.lastTake = result;
+    this.resultsPopoverOpen = true;
+    const breakdown = summarizeTakeBreakdown(result.diagnostics.evaluations);
+    this.selectedReviewEventIndex =
+      breakdown.issueEventIndices[0] ??
+      result.diagnostics.evaluations[0]?.expected.printedEventIndex ??
+      0;
+
     const exercise = this.store.activeExercise.get();
     if (!exercise) return;
 
@@ -2956,12 +3084,13 @@ export class OnpuAppShell extends LitElement {
       const nextEtude = idx >= 0 ? PRISM_RHYTHM_ETUDES[idx + 1] : undefined;
       if (nextEtude) {
         this.store.selectEtude(nextEtude.id);
-        this.lastTake = null;
-        this.lastTakeReward = null;
+        this.clearActiveTakeReview();
         this.engine.stop();
         return;
       }
       this.store.selectEtude(null);
+      this.clearActiveTakeReview();
+      this.engine.stop();
       this.inStage = false;
       this.activeTab = 'rhythm-studio';
       return;
@@ -2975,8 +3104,7 @@ export class OnpuAppShell extends LitElement {
         return;
       }
       this.store.selectStage(nextStage);
-      this.lastTake = null;
-      this.lastTakeReward = null;
+      this.clearActiveTakeReview();
       this.engine.stop();
       void this.repo.savePreferences({ selectedStage: nextStage });
     }
@@ -2991,8 +3119,7 @@ export class OnpuAppShell extends LitElement {
     this.store.setTempoScale(0.75);
     this.store.showRhythmSyllables.set(true);
     this.store.setModality('clap-read');
-    this.lastTake = null;
-    this.lastTakeReward = null;
+    this.clearActiveTakeReview();
     this.showToast(
       this.store.locale.get() === 'ja'
         ? 'スロー魔法リプレイ（75%テンポ）でリズムを整えよう！'
@@ -3032,8 +3159,7 @@ export class OnpuAppShell extends LitElement {
     this.store.selectEtude(etudeId);
     this.store.setModality('clap-read');
     this.inStage = true;
-    this.lastTake = null;
-    this.lastTakeReward = null;
+    this.clearActiveTakeReview();
     this.engine.stop();
     this.playUiPop();
     this.scrollToTop();
@@ -3716,6 +3842,26 @@ export class OnpuAppShell extends LitElement {
       modality !== 'silent-valve' &&
       (this.telemetry.micActive || Boolean(this.telemetry.micErrorCode));
 
+    const reviewTake = this.lastTake && !this.resultsPopoverOpen ? this.lastTake : null;
+    const showReviewBar = Boolean(reviewTake && !isRecording);
+    const selectedReviewEval =
+      reviewTake && this.selectedReviewEventIndex !== null
+        ? resolvePrintedEventEvaluation(
+            reviewTake.diagnostics.evaluations,
+            this.selectedReviewEventIndex,
+          )
+        : undefined;
+    const reviewHighlightMeasureIndex = reviewTake
+      ? (selectedReviewEval?.expected.measureIndex ??
+        reviewTake.diagnostics.repairMeasureIndex ??
+        null)
+      : null;
+    const reviewStars = Math.max(0, Math.min(3, this.lastTakeReward?.stars ?? 0));
+    const reviewStarGlyphs = `${'★'.repeat(reviewStars)}${'☆'.repeat(3 - reviewStars)}`;
+    const reviewAccuracyPct = reviewTake
+      ? Math.round(reviewTake.diagnostics.accuracyScore * 100)
+      : 0;
+
     return html`
       <main class="game-arena-shell" data-testid="practice-view">
         <!-- Compact Single-Row Arena Status Strip -->
@@ -3785,6 +3931,29 @@ export class OnpuAppShell extends LitElement {
           </div>
 
           <div class="game-arena-controls">
+            ${
+              reviewTake
+                ? html`
+                  <button
+                    type="button"
+                    class="reopen-results-btn"
+                    data-testid="reopen-results-button"
+                    @click=${() => {
+                      this.resultsPopoverOpen = true;
+                      this.playUiPop();
+                    }}
+                  >
+                    <span class="reopen-stars" aria-hidden="true">${reviewStarGlyphs}</span>
+                    <span class="sr-only">
+                      ${locale === 'ja' ? `星${reviewStars}つ、` : `${reviewStars} stars, `}
+                    </span>
+                    <span>
+                      ${reviewAccuracyPct}% · ${locale === 'ja' ? '結果を見る' : 'Results'}
+                    </span>
+                  </button>
+                `
+                : nothing
+            }
             <span
               class="combo-badge"
               data-testid="combo-badge"
@@ -3820,11 +3989,17 @@ export class OnpuAppShell extends LitElement {
                 .rhythmSyllables=${syllables}
                 .fingerings=${fingerings}
                 .evaluations=${this.lastTake?.diagnostics.evaluations ?? []}
+                .selectedEventIndex=${reviewTake ? this.selectedReviewEventIndex : null}
+                .highlightMeasureIndex=${reviewHighlightMeasureIndex}
                 .accessibleSummary=${
                   locale === 'ja'
                     ? `${exercise.title.ja}、${exercise.meter.beats}/${exercise.meter.beatType}拍子、テンポ${effectiveBpm}。${exercise.coachTip.ja}`
                     : `${exercise.title.en}, ${exercise.meter.beats}/${exercise.meter.beatType} meter, ${effectiveBpm} BPM. ${exercise.coachTip.en}`
                 }
+                @onpu-event-select=${(e: CustomEvent<OnpuEventSelectDetail>) => {
+                  this.selectedReviewEventIndex = e.detail.eventIndex;
+                  this.playUiPop();
+                }}
               ></onpu-score-stage>
 
               <!-- Compact Single-Row Play Deck -->
@@ -3995,68 +4170,49 @@ export class OnpuAppShell extends LitElement {
             : nothing
         }
 
-        <!-- Interactive Modality Performance Surface -->
+        <!-- Interactive Modality Performance Surface / In-Stage Record Review Deck -->
         <section
           class="modality-deck"
-          data-split=${modality === 'trumpet-mic' || modality === 'silent-valve' ? 'true' : 'false'}
+          data-split=${!showReviewBar && (modality === 'trumpet-mic' || modality === 'silent-valve') ? 'true' : 'false'}
         >
           ${
-            modality === 'clap-read'
+            showReviewBar && reviewTake
               ? html`
-                <onpu-rhythm-pad
-                  data-testid="rhythm-pad"
+                <onpu-take-review-bar
+                  data-testid="take-review-bar"
                   .locale=${locale}
-                  .mode=${padMode}
-                  .active=${isRecording}
-                  .micLevel=${this.telemetry.micLevel}
-                  .lastDynamic=${this.telemetry.lastDynamic}
-                  .lastFeedback=${this.telemetry.lastPadFeedback}
-                  .comboCount=${this.telemetry.comboCount}
-                  @onpu-rhythm-down=${() => this.engine.recordPadDown()}
-                  @onpu-rhythm-up=${() => this.engine.recordPadUp()}
-                ></onpu-rhythm-pad>
+                  .furigana=${furigana}
+                  .evaluations=${reviewTake.diagnostics.evaluations}
+                  .selectedEventIndex=${this.selectedReviewEventIndex}
+                  .stars=${this.lastTakeReward?.stars ?? 0}
+                  .accuracyPercent=${reviewAccuracyPct}
+                  .hasRecording=${Boolean(reviewTake.recordingId)}
+                  .playingRecording=${this.playingSavedTake}
+                  .playingMeasure=${this.playingMeasureReview}
+                  @onpu-review-select-event=${(e: CustomEvent<OnpuReviewSelectEventDetail>) => {
+                    this.selectedReviewEventIndex = e.detail.eventIndex;
+                    this.playUiPop();
+                  }}
+                  @onpu-review-open-popover=${() => {
+                    this.resultsPopoverOpen = true;
+                    this.playUiPop();
+                  }}
+                  @onpu-review-clear=${this.handleReviewClear}
+                  @onpu-review-hear-measure=${(e: CustomEvent<OnpuReviewHearMeasureDetail>) => {
+                    void this.handleReviewHearMeasure(e.detail.measureIndex);
+                  }}
+                  @onpu-review-play-recording=${this.handleReviewPlayRecording}
+                  @onpu-review-slow-practice=${this.handleMicroRepair}
+                ></onpu-take-review-bar>
               `
-              : modality === 'trumpet-mic'
+              : modality === 'clap-read'
                 ? html`
-                  <onpu-pitch-ribbon
-                    data-testid="pitch-ribbon"
-                    .locale=${locale}
-                    .targetWrittenMidi=${this.telemetry.targetWrittenMidi ?? 60}
-                    .detectedHz=${this.telemetry.detectedHz}
-                    .centsOffset=${this.telemetry.centsOffset}
-                    .clarity=${this.telemetry.clarity}
-                    .stabilityProgress=${this.telemetry.stabilityProgress}
-                    .concertPitchHz=${concertPitchHz}
-                    .showConcertBadge=${showConcertBadge}
-                    .toleranceCents=${stageNum <= 3 ? 35 : 20}
-                  ></onpu-pitch-ribbon>
-
-                  <onpu-trumpet-valves
-                    data-testid="trumpet-valves"
-                    .locale=${locale}
-                    .pressedValves=${this.pressedValves}
-                    .targetMidi=${this.telemetry.targetWrittenMidi}
-                    .showConcertBadge=${showConcertBadge}
-                    .concertPitchHz=${concertPitchHz}
-                    @onpu-valves-change=${this.handleValvesChange}
-                  ></onpu-trumpet-valves>
-                `
-                : html`
-                  <onpu-trumpet-valves
-                    data-testid="trumpet-valves"
-                    .locale=${locale}
-                    .pressedValves=${this.pressedValves}
-                    .targetMidi=${this.telemetry.targetWrittenMidi}
-                    .showConcertBadge=${showConcertBadge}
-                    .concertPitchHz=${concertPitchHz}
-                    @onpu-valves-change=${this.handleValvesChange}
-                  ></onpu-trumpet-valves>
-
                   <onpu-rhythm-pad
                     data-testid="rhythm-pad"
                     .locale=${locale}
-                    mode="hold"
+                    .mode=${padMode}
                     .active=${isRecording}
+                    .micLevel=${this.telemetry.micLevel}
                     .lastDynamic=${this.telemetry.lastDynamic}
                     .lastFeedback=${this.telemetry.lastPadFeedback}
                     .comboCount=${this.telemetry.comboCount}
@@ -4064,12 +4220,60 @@ export class OnpuAppShell extends LitElement {
                     @onpu-rhythm-up=${() => this.engine.recordPadUp()}
                   ></onpu-rhythm-pad>
                 `
+                : modality === 'trumpet-mic'
+                  ? html`
+                    <onpu-pitch-ribbon
+                      data-testid="pitch-ribbon"
+                      .locale=${locale}
+                      .targetWrittenMidi=${this.telemetry.targetWrittenMidi ?? 60}
+                      .detectedHz=${this.telemetry.detectedHz}
+                      .centsOffset=${this.telemetry.centsOffset}
+                      .clarity=${this.telemetry.clarity}
+                      .stabilityProgress=${this.telemetry.stabilityProgress}
+                      .concertPitchHz=${concertPitchHz}
+                      .showConcertBadge=${showConcertBadge}
+                      .toleranceCents=${stageNum <= 3 ? 35 : 20}
+                    ></onpu-pitch-ribbon>
+
+                    <onpu-trumpet-valves
+                      data-testid="trumpet-valves"
+                      .locale=${locale}
+                      .pressedValves=${this.pressedValves}
+                      .targetMidi=${this.telemetry.targetWrittenMidi}
+                      .showConcertBadge=${showConcertBadge}
+                      .concertPitchHz=${concertPitchHz}
+                      @onpu-valves-change=${this.handleValvesChange}
+                    ></onpu-trumpet-valves>
+                  `
+                  : html`
+                    <onpu-trumpet-valves
+                      data-testid="trumpet-valves"
+                      .locale=${locale}
+                      .pressedValves=${this.pressedValves}
+                      .targetMidi=${this.telemetry.targetWrittenMidi}
+                      .showConcertBadge=${showConcertBadge}
+                      .concertPitchHz=${concertPitchHz}
+                      @onpu-valves-change=${this.handleValvesChange}
+                    ></onpu-trumpet-valves>
+
+                    <onpu-rhythm-pad
+                      data-testid="rhythm-pad"
+                      .locale=${locale}
+                      mode="hold"
+                      .active=${isRecording}
+                      .lastDynamic=${this.telemetry.lastDynamic}
+                      .lastFeedback=${this.telemetry.lastPadFeedback}
+                      .comboCount=${this.telemetry.comboCount}
+                      @onpu-rhythm-down=${() => this.engine.recordPadDown()}
+                      @onpu-rhythm-up=${() => this.engine.recordPadUp()}
+                    ></onpu-rhythm-pad>
+                  `
           }
         </section>
 
         <!-- Victory Overlay Modal -->
         ${
-          this.lastTake
+          this.lastTake && this.resultsPopoverOpen
             ? html`
               <div
                 class="victory-modal-backdrop"
@@ -4141,6 +4345,8 @@ export class OnpuAppShell extends LitElement {
         .canAdvanceStage=${canAdvanceStage}
         .aiPowered=${result.coaching.source === 'browser-ai'}
         .isNewBest=${reward?.isNewBestStars ?? false}
+        .evaluations=${diag.evaluations}
+        @onpu-victory-review=${this.handleDismissVictory}
         @onpu-victory-next=${this.handleVictoryNext}
         @onpu-victory-replay=${this.handleVictoryReplay}
         @onpu-victory-repair=${this.handleMicroRepair}
@@ -4960,7 +5166,9 @@ export class OnpuAppShell extends LitElement {
   }
 
   private renderFloatingPipon(locale: Locale, furigana: boolean) {
-    if (this.lastTake) return nothing;
+    const isRecording =
+      this.telemetry.phase === 'recording' || this.telemetry.phase === 'counting-in';
+    if (this.resultsPopoverOpen || (this.lastTake && !isRecording)) return nothing;
 
     const {
       selectedSong: song,

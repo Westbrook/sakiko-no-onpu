@@ -55,6 +55,8 @@ export interface LivePracticeTelemetry {
   readonly comboCount: number;
   readonly maxCombo: number;
   readonly feverActive: boolean;
+  readonly playingMeasureIndex: number | null;
+  readonly playingRecordingId: string | null;
 }
 
 export interface CompletedTakeResult {
@@ -180,9 +182,15 @@ export class PracticeSessionEngine {
   private activeOptions: StartTakeOptions | null = null;
   private takeOriginPerfMs = 0;
   private pausedAtPerfMs: number | null = null;
-  private totalBeats = 4;
+  private playheadStartBeat = 0;
+  private playheadEndBeat = 4;
+  private countInBeats = 4;
+  private activeMeasurePreview = false;
   private effectiveBpm = 100;
-  private beatsPerBar = 4;
+
+  private activeRecordingAudio: HTMLAudioElement | null = null;
+  private activeRecordingUrl: string | null = null;
+  private activeRecordingId: string | null = null;
 
   private detectedOnsets: DetectedOnset[] = [];
   private detectedPitchFrames: DetectedPitchFrame[] = [];
@@ -213,6 +221,8 @@ export class PracticeSessionEngine {
     comboCount: 0,
     maxCombo: 0,
     feverActive: false,
+    playingMeasureIndex: null,
+    playingRecordingId: null,
   };
 
   private readonly onTelemetry: (t: LivePracticeTelemetry) => void;
@@ -260,8 +270,8 @@ export class PracticeSessionEngine {
   private async ensureAudio(
     concertPitchHz: 442 | 440,
   ): Promise<{ ctx: AudioContext; synth: OnpuSynth } | null> {
-    if (typeof globalThis.AudioContext === 'undefined') return null;
     if (!this.audioCtx) {
+      if (typeof globalThis.AudioContext === 'undefined') return null;
       this.audioCtx = new AudioContext();
       this.synth = new OnpuSynth(this.audioCtx, {
         a4Hz: concertPitchHz,
@@ -314,18 +324,75 @@ export class PracticeSessionEngine {
   }
 
   /**
-   * Play back a saved Keepsake recording by ID if available in OPFS/IndexedDB.
+   * Stop any currently playing saved recording and revoke its object URL cleanly.
+   */
+  stopSavedRecording(): void {
+    const audioEl = this.activeRecordingAudio;
+    const url = this.activeRecordingUrl;
+    this.activeRecordingAudio = null;
+    this.activeRecordingUrl = null;
+    this.activeRecordingId = null;
+
+    if (audioEl) {
+      audioEl.onended = null;
+      audioEl.onerror = null;
+      try {
+        audioEl.pause();
+        audioEl.currentTime = 0;
+      } catch {
+        // ignore audio stop errors in non-DOM/mock environments
+      }
+    }
+    if (url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(url);
+    }
+    if (this.telemetry.playingRecordingId !== null) {
+      this.emit({ playingRecordingId: null });
+    }
+  }
+
+  /**
+   * Play or toggle off a saved Keepsake recording by ID if available in OPFS/IndexedDB.
+   * Returns `true` when playback started, or `false` when toggled off / unavailable.
    */
   async playSavedRecording(recordingId: string): Promise<boolean> {
+    if (this.activeRecordingId === recordingId && this.activeRecordingAudio) {
+      this.stopSavedRecording();
+      return false;
+    }
+
+    this.stop();
+
     if (typeof globalThis.Audio === 'undefined' || typeof URL === 'undefined') return false;
     const storage = await this.getTakeStorage();
     const blob = await storage.getTakeBlob(recordingId);
     if (!blob) return false;
+
     const url = URL.createObjectURL(blob);
     const audioEl = new Audio(url);
-    audioEl.onended = () => URL.revokeObjectURL(url);
-    audioEl.onerror = () => URL.revokeObjectURL(url);
-    await audioEl.play();
+    this.activeRecordingAudio = audioEl;
+    this.activeRecordingUrl = url;
+    this.activeRecordingId = recordingId;
+
+    const cleanup = (): void => {
+      if (this.activeRecordingAudio === audioEl) {
+        this.stopSavedRecording();
+      } else if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(url);
+      }
+    };
+
+    audioEl.onended = cleanup;
+    audioEl.onerror = cleanup;
+
+    try {
+      await audioEl.play();
+    } catch {
+      cleanup();
+      return false;
+    }
+
+    this.emit({ playingRecordingId: recordingId });
     return true;
   }
 
@@ -357,9 +424,11 @@ export class PracticeSessionEngine {
     const beatSec = 60 / effectiveBpm;
 
     this.activeTimeline = timeline;
-    this.totalBeats = totalBeats;
+    this.playheadStartBeat = 0;
+    this.playheadEndBeat = totalBeats;
+    this.countInBeats = beatsPerBar;
+    this.activeMeasurePreview = false;
     this.effectiveBpm = effectiveBpm;
-    this.beatsPerBar = beatsPerBar;
 
     const audio = await this.ensureAudio(options.concertPitchHz);
     if (audio) {
@@ -436,6 +505,123 @@ export class PracticeSessionEngine {
       totalBeats,
       countInBeat: 1,
       isSilentBar: false,
+      playingMeasureIndex: null,
+    });
+
+    this.startPlayheadLoop('listening', false);
+  }
+
+  /**
+   * Play a crisp 1-bar model preview for the first pass of a single measure,
+   * with a 2-beat woodblock/low-thud lead-in and playhead animated strictly across
+   * that measure's beat range on the full score timeline.
+   */
+  async playMeasureReference(
+    exercise: ExerciseSpec,
+    measureIndex: number,
+    options: {
+      tempoScale: number;
+      concertPitchHz: 442 | 440;
+      metronomeEnabled: boolean;
+    },
+  ): Promise<void> {
+    this.stop();
+
+    const effectiveBpm = Math.max(48, Math.round(exercise.tempoBpm * options.tempoScale));
+    const timeline = buildScoreTimeline(exercise.scoreHtml, {
+      tempoBpm: effectiveBpm,
+      transposeSemitones: exercise.transposeSemitones,
+    });
+    const firstMatch = timeline.find((ev) => ev.measureIndex === measureIndex);
+    if (!firstMatch) return;
+
+    const firstExpandedMeasure = firstMatch.expandedMeasureIndex;
+    const measureEvents = timeline.filter(
+      (ev) => ev.measureIndex === measureIndex && ev.expandedMeasureIndex === firstExpandedMeasure,
+    );
+    if (measureEvents.length === 0) return;
+
+    const firstEv = measureEvents[0];
+    const lastMeasureEv = measureEvents[measureEvents.length - 1];
+    const lastTimelineEv = timeline[timeline.length - 1];
+    const fullTotalBeats = lastTimelineEv
+      ? lastTimelineEv.onsetBeats + lastTimelineEv.durationBeats
+      : exercise.meter.beats * 4;
+
+    const measureStartBeat = firstEv.onsetBeats;
+    const measureEndBeat = lastMeasureEv.onsetBeats + lastMeasureEv.durationBeats;
+    const measureStartMs = firstEv.onsetMs;
+    const leadInBeats = 2;
+    const beatSec = 60 / effectiveBpm;
+
+    this.activeTimeline = timeline;
+    this.playheadStartBeat = measureStartBeat;
+    this.playheadEndBeat = measureEndBeat;
+    this.countInBeats = leadInBeats;
+    this.activeMeasurePreview = true;
+    this.effectiveBpm = effectiveBpm;
+
+    const audio = await this.ensureAudio(options.concertPitchHz);
+    if (audio) {
+      const { ctx, synth } = audio;
+      synth.setBackingDucking(false);
+      const startAudioTime = ctx.currentTime + 0.08;
+      const leadInSec = leadInBeats * beatSec;
+
+      // Crisp 2-beat woodblock/low-thud lead-in
+      for (let b = 0; b < leadInBeats; b += 1) {
+        if (exercise.staffNotation === 'rhythm') {
+          synth.playLowThudPulse(startAudioTime + b * beatSec, b === 0);
+        } else {
+          synth.playWoodblock(startAudioTime + b * beatSec, b === 0, 'mf');
+        }
+      }
+
+      // Optional single-measure metronome pulse
+      if (options.metronomeEnabled) {
+        const audioMeter = toAudioMeter(exercise.meter.beats, exercise.meter.beatType);
+        synth.scheduleMetronomeBar(0, startAudioTime + leadInSec, effectiveBpm, audioMeter, {
+          audibleBars: 100,
+          silentBars: 0,
+          soundMode: exercise.staffNotation === 'rhythm' ? 'low-thud' : 'woodblock',
+        });
+      }
+
+      // Schedule ONLY this measure's notes or reference claps
+      for (const ev of measureEvents) {
+        if (ev.kind === 'rest' || ev.isTiedContinuation) continue;
+        const offsetSec = Math.max(0, (ev.onsetMs - measureStartMs) / 1000);
+        const evTime = startAudioTime + leadInSec + offsetSec;
+        const dyn = normalizeDynamicToLabel(ev.dynamic);
+        if (ev.kind === 'note' && ev.writtenMidi !== undefined) {
+          synth.playTrumpetNote(ev.writtenMidi, evTime, ev.durationMs / 1000, {
+            dynamic: dyn,
+            articulation:
+              ev.articulation === 'staccato' ||
+              ev.articulation === 'tenuto' ||
+              ev.articulation === 'accent'
+                ? ev.articulation
+                : 'normal',
+            a4Hz: options.concertPitchHz,
+            transposeSemitones: exercise.transposeSemitones,
+          });
+        } else {
+          synth.playReferenceClap(evTime, dyn);
+        }
+      }
+    }
+
+    const perfStart = performance.now() + 80;
+    const leadInMs = leadInBeats * beatSec * 1000;
+    this.takeOriginPerfMs = perfStart + leadInMs;
+
+    this.emit({
+      phase: 'listening',
+      playheadBeat: measureStartBeat,
+      totalBeats: fullTotalBeats,
+      countInBeat: 1,
+      isSilentBar: false,
+      playingMeasureIndex: measureIndex,
     });
 
     this.startPlayheadLoop('listening', false);
@@ -500,9 +686,11 @@ export class PracticeSessionEngine {
     const beatSec = 60 / effectiveBpm;
 
     this.activeTimeline = timeline;
-    this.totalBeats = totalBeats;
+    this.playheadStartBeat = 0;
+    this.playheadEndBeat = totalBeats;
+    this.countInBeats = beatsPerBar;
+    this.activeMeasurePreview = false;
     this.effectiveBpm = effectiveBpm;
-    this.beatsPerBar = beatsPerBar;
 
     let micActive = false;
     let micErrorCode: MicErrorCode | null = null;
@@ -778,6 +966,8 @@ export class PracticeSessionEngine {
     }
     this.calibrationTimerIds = [];
     this.pausedAtPerfMs = null;
+    this.activeMeasurePreview = false;
+    this.stopSavedRecording();
     this.synth?.stopAllPlayback();
     if (this.audioCtx?.state === 'suspended' && typeof this.audioCtx.resume === 'function') {
       void this.audioCtx.resume().catch(() => {});
@@ -797,6 +987,8 @@ export class PracticeSessionEngine {
       comboCount: 0,
       maxCombo: 0,
       feverActive: false,
+      playingMeasureIndex: null,
+      playingRecordingId: null,
     });
   }
 
@@ -966,7 +1158,8 @@ export class PracticeSessionEngine {
   private startPlayheadLoop(targetPhase: 'listening' | 'recording', autoScoreAtEnd: boolean): void {
     if (typeof requestAnimationFrame === 'undefined') return;
     const msPerBeat = 60_000 / this.effectiveBpm;
-    const countInMs = this.beatsPerBar * msPerBeat;
+    const leadInBeats = Math.max(1, this.countInBeats);
+    const countInMs = leadInBeats * msPerBeat;
 
     const tick = (): void => {
       const now = performance.now();
@@ -975,20 +1168,20 @@ export class PracticeSessionEngine {
       if (elapsedMs < 0) {
         const countInElapsed = countInMs + elapsedMs;
         const countInBeat = Math.min(
-          this.beatsPerBar,
+          leadInBeats,
           Math.max(1, Math.floor(countInElapsed / msPerBeat) + 1),
         );
         this.emit({
           phase: targetPhase === 'recording' ? 'counting-in' : 'listening',
           countInBeat,
-          playheadBeat: -1,
+          playheadBeat: this.activeMeasurePreview ? this.playheadStartBeat : -1,
         });
         this.rafId = requestAnimationFrame(tick);
         return;
       }
 
-      const currentBeat = elapsedMs / msPerBeat;
-      if (currentBeat >= this.totalBeats + 0.35) {
+      const currentBeat = this.playheadStartBeat + elapsedMs / msPerBeat;
+      if (currentBeat >= this.playheadEndBeat + 0.35) {
         if (autoScoreAtEnd) {
           void this.stopAndScoreTake().then((result) => {
             if (result) this.onAutoComplete?.(result);
@@ -999,11 +1192,11 @@ export class PracticeSessionEngine {
         return;
       }
 
-      const activeEv = this.findActiveTargetEvent(elapsedMs);
+      const activeEv = this.findActiveTargetEvent(this.playheadStartBeat * msPerBeat + elapsedMs);
       this.emit({
         phase: targetPhase,
         countInBeat: 0,
-        playheadBeat: Math.min(this.totalBeats, currentBeat),
+        playheadBeat: Math.min(this.playheadEndBeat, currentBeat),
         isSilentBar: activeEv?.isSilentMetronomeBar ?? false,
         targetWrittenMidi: activeEv?.writtenMidi ?? this.telemetry.targetWrittenMidi,
       });
