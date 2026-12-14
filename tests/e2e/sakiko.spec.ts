@@ -355,7 +355,9 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     // Finish & score take
     await finishBtn.click();
 
-    // Verify Victory Curtain appears with stars, XP, accuracy, combo, mascot & coaching
+    // Verify Victory Overlay Modal & Victory Curtain appear with stars, XP, accuracy, combo, mascot & coaching
+    const victoryModal = page.locator('[data-testid="victory-modal"]');
+    await expect(victoryModal).toBeVisible();
     const victoryCurtain = page.locator('[data-testid="post-take-feedback"]');
     await expect(victoryCurtain).toBeVisible();
     await expect(victoryCurtain.locator('.star-burst-row')).toBeVisible();
@@ -367,6 +369,10 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(victoryCurtain.locator('.coaching-card')).toBeVisible();
     await expect(victoryCurtain.locator('[data-testid="victory-replay-button"]')).toBeVisible();
     await expect(victoryCurtain.locator('[data-testid="pin-keepsake-button"]')).toBeVisible();
+
+    // Close Victory Overlay Modal cleanly via × button
+    await page.locator('[data-testid="victory-dismiss-button"]').click();
+    await expect(victoryModal).toHaveCount(0);
 
     // Return cleanly to Quest Map and confirm Hub tabs + updated Adventure HUD XP & Streak
     await backToMapBtn.click();
@@ -441,21 +447,34 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     expect(errors.consoleErrors).toEqual([]);
   });
 
-  test('dismisses Pipon tips via × button and restores them from Settings dialog', async ({
+  test('renders floating Pipon on Quest Map and Game Arena without blocking clicks, dismisses via ×, and restores from Settings', async ({
     page,
   }) => {
     const errors = attachErrorCollectors(page);
     await page.goto('/?lang=en');
     await waitForHydratedScore(page, 'map-score-preview');
 
-    const spotlightCoach = page.locator('onpu-mascot-coach[tip-id="map-spotlight"]');
+    const spotlightCoach = page.locator('onpu-mascot-coach[floating][tip-id="map-spotlight"]');
     await expect(spotlightCoach).toBeVisible();
 
-    // Click the × dismiss button inside <onpu-mascot-coach dismissable tip-id="map-spotlight">
+    // Floating Pipon must NOT block clicking map-play-cta -> enters Game Arena where floating stage Pipon appears
+    await page.locator('[data-testid="map-play-cta"]').click();
+    await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
+    await waitForHydratedScore(page, 'score-stage');
+
+    const stageCoach = page.locator('onpu-mascot-coach[floating]');
+    await expect(stageCoach).toBeVisible();
+
+    // Floating Pipon must NOT block clicking the Rhythm Pad inside Game Arena
+    await page.locator('[data-testid="rhythm-pad"] button.pad-shell').click();
+
+    // Return to Quest Map, dismiss via ×, and restore via Settings
+    await page.locator('[data-testid="back-to-map-button"]').click();
+    await expect(spotlightCoach).toBeVisible();
+
     await spotlightCoach.locator('button.dismiss-btn').click();
     await expect(spotlightCoach).toHaveCount(0);
 
-    // Open Settings dialog, click Restore Pipon Tips, close Settings -> Pipon reappears
     await page.locator('[data-testid="settings-button"]').click();
     const dialog = page.locator('[data-testid="settings-dialog"]');
     await expect(dialog).toHaveAttribute('open', '');
@@ -465,6 +484,136 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await dialog.locator('en-button[variant="primary"]', { hasText: 'Close' }).click();
     await expect(dialog.locator('dialog')).not.toBeVisible();
     await expect(spotlightCoach).toBeVisible();
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
+
+  test('maintains zero header layout shift on ja ↔ en toggle across desktop (1440×900) and tablet (820×1180) and keeps persistent header mounted on Stage visit', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+    const readRect = async (testId: string) =>
+      page.evaluate((id) => {
+        const shell = document.querySelector('onpu-app-shell');
+        const el = shell?.shadowRoot?.querySelector(`[data-testid="${id}"]`);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      }, testId);
+
+    for (const vp of [
+      { label: 'desktop', width: 1440, height: 900 },
+      { label: 'tablet', width: 820, height: 1180 },
+    ]) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/?lang=ja');
+      await waitForHydratedScore(page, 'map-score-preview');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+
+      const jaLocale = await readRect('locale-toggle');
+      const jaSettings = await readRect('settings-button');
+      if (!jaLocale || !jaSettings) {
+        throw new Error(`${vp.label}: missing ja header controls`);
+      }
+
+      await page.locator('[data-testid="locale-toggle"] en-segmented-item[value="en"]').click();
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+      const enLocale = await readRect('locale-toggle');
+      const enSettings = await readRect('settings-button');
+      if (!enLocale || !enSettings) {
+        throw new Error(`${vp.label}: missing en header controls`);
+      }
+
+      for (const [name, ja, en] of [
+        ['locale-toggle', jaLocale, enLocale],
+        ['settings-button', jaSettings, enSettings],
+      ] as const) {
+        expect(
+          Math.abs(ja.x - en.x),
+          `${vp.label} ${name} x shift (${ja.x} -> ${en.x})`,
+        ).toBeLessThanOrEqual(1.5);
+        expect(
+          Math.abs(ja.y - en.y),
+          `${vp.label} ${name} y shift (${ja.y} -> ${en.y})`,
+        ).toBeLessThanOrEqual(1.5);
+        expect(
+          Math.abs(ja.width - en.width),
+          `${vp.label} ${name} width shift (${ja.width} -> ${en.width})`,
+        ).toBeLessThanOrEqual(1.5);
+        expect(
+          Math.abs(ja.height - en.height),
+          `${vp.label} ${name} height shift (${ja.height} -> ${en.height})`,
+        ).toBeLessThanOrEqual(1.5);
+      }
+    }
+
+    // Persistent Header on Stage Visit (desktop 1440×900)
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/?lang=ja');
+    await waitForHydratedScore(page, 'map-score-preview');
+
+    const mapLocaleRect = await readRect('locale-toggle');
+    if (!mapLocaleRect) {
+      throw new Error('Missing locale-toggle on Quest Map');
+    }
+
+    await page.locator('[data-testid="map-play-cta"]').click();
+    await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
+    await waitForHydratedScore(page, 'score-stage');
+
+    const arenaLocaleRect = await readRect('locale-toggle');
+    if (!arenaLocaleRect) {
+      throw new Error('Missing locale-toggle in Focused Game Arena');
+    }
+    expect(
+      Math.abs(mapLocaleRect.x - arenaLocaleRect.x),
+      `stage visit locale-toggle x shift (${mapLocaleRect.x} -> ${arenaLocaleRect.x})`,
+    ).toBeLessThanOrEqual(1.5);
+    expect(
+      Math.abs(mapLocaleRect.y - arenaLocaleRect.y),
+      `stage visit locale-toggle y shift (${mapLocaleRect.y} -> ${arenaLocaleRect.y})`,
+    ).toBeLessThanOrEqual(1.5);
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
+
+  test('supports HUD & Prism Album deep links (hud-stars -> Album -> Clap Dojo -> World Launch -> FSRS Review Launch)', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+    await page.goto('/');
+    await waitForHydratedScore(page, 'map-score-preview');
+
+    // Click HUD stars pill to open Prism Album
+    await page.locator('[data-testid="hud-stars"]').click();
+    const albumView = page.locator('[data-testid="album-view"]');
+    await expect(albumView).toBeVisible();
+
+    // Click Rhythm fluency practice button -> opens Clap Dojo
+    await albumView.locator('[data-testid="album-practice-rhythm"]').click();
+    await expect(page.locator('[data-testid="rhythm-studio-view"]')).toBeVisible();
+
+    // Return to Prism Album via HUD stars pill -> launch World 1 into Focused Game Arena
+    await page.locator('[data-testid="hud-stars"]').click();
+    await expect(albumView).toBeVisible();
+    await albumView.locator('[data-testid="album-world-launch-sparkling-prism-march"]').click();
+    await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
+    await waitForHydratedScore(page, 'score-stage');
+
+    // Return to Hub -> open Prism Album -> launch FSRS Sparkle Review into Focused Game Arena
+    await page.locator('[data-testid="back-to-map-button"]').click();
+    await expect(page.locator('[data-testid="main-tabs"]')).toBeVisible();
+    await page.locator('[data-testid="hud-stars"]').click();
+    await expect(albumView).toBeVisible();
+
+    const reviewLaunchButtons = albumView.locator('[data-testid="album-review-launch"]');
+    expect(await reviewLaunchButtons.count()).toBeGreaterThan(0);
+    await reviewLaunchButtons.first().click();
+    await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
+    await waitForHydratedScore(page, 'score-stage');
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
@@ -676,15 +825,18 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await waitForHydratedScore(page, 'score-stage');
       await expectNoBlockingAxeViolations(page, `Focused Game Arena (${localeCase.url})`);
 
-      // Complete a quick take so Victory Curtain is also scanned by axe-core
+      // Complete a quick take so Victory Overlay Modal is also scanned by axe-core
       await page.locator('[data-testid="record-button"]').click();
       await page.locator('[data-testid="rhythm-pad"] button.pad-shell').click();
       await page.locator('[data-testid="finish-score-button"]').click();
+      await expect(page.locator('[data-testid="victory-modal"]')).toBeVisible();
       await expect(page.locator('[data-testid="post-take-feedback"]')).toBeVisible();
       await expectNoBlockingAxeViolations(
         page,
-        `Focused Game Arena + Victory Curtain (${localeCase.url})`,
+        `Focused Game Arena + Victory Modal (${localeCase.url})`,
       );
+      await page.locator('[data-testid="victory-dismiss-button"]').click();
+      await expect(page.locator('[data-testid="victory-modal"]')).toHaveCount(0);
 
       // Switch to Silent Valve so <onpu-trumpet-valves> is also scanned by axe-core
       const modalitySwitch = page.locator('[data-testid="modality-switch"]');

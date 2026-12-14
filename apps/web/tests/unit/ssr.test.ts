@@ -104,12 +104,19 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
 
     // New Precure game components are rendered with open DSD on initial SSR load
     expect(findElements(appShells[0] as AstNode, 'onpu-quest-map').length).toBe(1);
+    const mascotCoaches = findElements(appShells[0] as AstNode, 'onpu-mascot-coach');
+    expect(mascotCoaches.length).toBeGreaterThanOrEqual(1);
+    expect(mascotCoaches.some((el) => getAttr(el, 'floating') !== undefined)).toBe(true);
+
+    const scoreStages = findElements(appShells[0] as AstNode, 'onpu-score-stage');
+    expect(scoreStages.length).toBeGreaterThanOrEqual(1);
     expect(
-      findElements(appShells[0] as AstNode, 'onpu-mascot-coach').length,
-    ).toBeGreaterThanOrEqual(1);
-    expect(findElements(appShells[0] as AstNode, 'onpu-score-stage').length).toBeGreaterThanOrEqual(
-      1,
-    );
+      scoreStages.some(
+        (el) =>
+          getAttr(el, 'data-testid') === 'map-score-preview' &&
+          getAttr(el, 'compact') !== undefined,
+      ),
+    ).toBe(true);
 
     const renderedText = collectText(appShells[0] as AstNode);
     expect(renderedText).toContain('咲子');
@@ -118,23 +125,41 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     expect(renderedText).toContain('プリズムアルバム');
     expect(renderedText).toContain('見習いフェアリー');
 
+    // Clickable Stars & Rank HUD pills
+    const nativeButtons = findElements(appShells[0] as AstNode, 'button');
+    const nativeBtnIds = nativeButtons.map((el) => getAttr(el, 'data-testid'));
+    expect(nativeBtnIds).toContain('hud-stars');
+    expect(nativeBtnIds).toContain('hud-rank');
+    expect(nativeBtnIds.some((id) => (id ?? '').startsWith('album-world-launch-'))).toBe(true);
+
+    // Zero-shift locale-toggle uses empty visual label + aria-label
+    const segmentedControls = findElements(appShells[0] as AstNode, 'en-segmented-control');
+    const localeToggle = segmentedControls.find(
+      (el) => getAttr(el, 'data-testid') === 'locale-toggle',
+    );
+    expect(localeToggle).toBeDefined();
+    expect(localeToggle ? getAttr(localeToggle, 'label') : undefined).toBe('');
+    expect(localeToggle ? getAttr(localeToggle, 'aria-label') : undefined).toBe('言語切替');
+
     // Japanese locale includes the Furigana toggle
     const jaToggleButtons = findElements(appShells[0] as AstNode, 'en-toggle-button');
     expect(jaToggleButtons.some((el) => getAttr(el, 'data-testid') === 'furigana-toggle')).toBe(
       true,
     );
 
-    // Settings dialog exposes notation/playhead/metronome switches and restore Pipon tips button
+    // Settings dialog & Prism Album deep-link buttons
     const settingSwitches = findElements(appShells[0] as AstNode, 'en-switch');
     const switchIds = settingSwitches.map((el) => getAttr(el, 'data-testid'));
     expect(switchIds).toContain('setting-fingerings');
     expect(switchIds).toContain('setting-counting');
     expect(switchIds).toContain('setting-playhead');
     expect(switchIds).toContain('setting-metronome');
-    const settingButtons = findElements(appShells[0] as AstNode, 'en-button');
-    expect(settingButtons.some((el) => getAttr(el, 'data-testid') === 'restore-pipon-tips')).toBe(
-      true,
-    );
+    const enButtons = findElements(appShells[0] as AstNode, 'en-button');
+    const enButtonIds = enButtons.map((el) => getAttr(el, 'data-testid'));
+    expect(enButtonIds).toContain('restore-pipon-tips');
+    expect(enButtonIds).toContain('album-practice-rhythm');
+    expect(enButtonIds).toContain('album-practice-trumpet');
+    expect(enButtonIds).toContain('album-review-launch');
   });
 
   it('renders English page with <html lang="en">, localized DSD content, and omits Furigana toggle', async () => {
