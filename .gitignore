@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+**/dist/
+*.tsbuildinfo
+
+# Test & coverage artifacts
+coverage/
+playwright-report/
+test-results/
+
+# Local environment & secrets
+.env
+.env.*
+!.env.example
+
+# Netlify local state
+.netlify/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+
+# Keep committed vendor tarballs
+!vendor/
+!vendor/*.tgz

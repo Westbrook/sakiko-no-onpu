@@ -1,0 +1,56 @@
+{
+  "name": "sakiko-no-onpu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Japanese-first interactive music-notation learning, rhythm & sight-reading literacy, and Bb trumpet performance app.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@sakiko/web",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "vendor:pack": "node scripts/pack-vendor.mjs"
+  },
+  "dependencies": {
+    "@en-reve/elements": "file:./vendor/en-reve-elements-0.1.0.tgz",
+    "@en-reve/primitives": "file:./vendor/en-reve-primitives-0.1.0.tgz",
+    "@en-reve/ssr": "file:./vendor/en-reve-ssr-0.1.0.tgz",
+    "@en-reve/styles": "file:./vendor/en-reve-styles-0.1.0.tgz",
+    "@en-reve/tokens": "file:./vendor/en-reve-tokens-0.1.0.tgz",
+    "@lit-labs/ssr": "4.1.0",
+    "@lit-labs/ssr-client": "1.1.8",
+    "lit": "^3.3.3",
+    "music-notes": "file:./vendor/music-notes-0.0.0.tgz",
+    "signal-polyfill": "^0.2.3",
+    "signal-utils": "^0.21.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.19.1",
+    "playwright": "^1.66.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@en-reve/tokens": "$@en-reve/tokens",
+    "@en-reve/styles": "$@en-reve/styles",
+    "@en-reve/primitives": "$@en-reve/primitives",
+    "@en-reve/elements": "$@en-reve/elements",
+    "@en-reve/ssr": "$@en-reve/ssr",
+    "@lit-labs/ssr@4.1.0": {
+      "parse5": "8.0.1",
+      "@parse5/tools": "0.7.0"
+    }
+  }
+}
