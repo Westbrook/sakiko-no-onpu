@@ -509,7 +509,7 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     expect(mascotText.includes('ピポン')).toBe(true);
     expect(mascotText.includes('プリズムコーチ')).toBe(true);
 
-    // Verify <onpu-quest-map> rendered episode card (WCAG 2.5.3 clean) + 5 stage buttons + PLAY sticker
+    // Verify <onpu-quest-map> rendered episode card (WCAG 2.5.3 clean) + 5 stage buttons + PLAY sticker + stage locks
     const mapHosts = findElements(doc, 'onpu-quest-map');
     const mapButtons = findElements(mapHosts[0], 'button');
     expect(mapButtons.length).toBe(6); // 1 world card + 5 stage stepping-stones
@@ -518,8 +518,20 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     expect(worldCards).toHaveLength(1);
     expect(getAttr(worldCards[0], 'aria-label')).toBeUndefined();
     expect(stageNodes).toHaveLength(5);
-    for (const btn of stageNodes) {
+    for (let i = 0; i < stageNodes.length; i += 1) {
+      const btn = stageNodes[i];
       expect(Boolean(getAttr(btn, 'aria-label'))).toBe(true);
+      const isLockedStage = i + 1 > 2;
+      if (isLockedStage) {
+        expect(getAttr(btn, 'disabled')).toBeDefined();
+        expect(getAttr(btn, 'aria-disabled')).toBe('true');
+        expect(getAttr(btn, 'data-locked')).toBe('true');
+        expect(getAttr(btn, 'title')).toBe('前のステージをクリアしよう');
+      } else {
+        expect(getAttr(btn, 'disabled')).toBeUndefined();
+        expect(getAttr(btn, 'aria-disabled')).toBeUndefined();
+        expect(getAttr(btn, 'data-locked')).toBe('false');
+      }
     }
     const mapText = collectText(mapHosts[0]);
     expect(mapText.includes('5 / 30')).toBe(true);
@@ -544,5 +556,313 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
       'victory-replay-button',
       'pin-keepsake-button',
     ]);
+  });
+
+  it('enforces stage locking, tip dismissal, and playhead/metronome settings in store', async () => {
+    const { createPracticeStore } = await import('../src/store.ts');
+    const pack = createFixturePack();
+
+    const store = createPracticeStore(pack, {
+      initialShowPlayhead: true,
+      initialMetronomeEnabled: true,
+      initialDismissedTipIds: ['welcome-tip'],
+    });
+
+    // Settings signals default/initial behavior
+    expect(store.showPlayhead.get()).toBe(true);
+    expect(store.metronomeEnabled.get()).toBe(true);
+    store.showPlayhead.set(false);
+    store.metronomeEnabled.set(false);
+    expect(store.showPlayhead.get()).toBe(false);
+    expect(store.metronomeEnabled.get()).toBe(false);
+
+    // Dismissed tips lifecycle
+    expect(store.isTipDismissed('welcome-tip')).toBe(true);
+    expect(store.isTipDismissed('stage-1-tip')).toBe(false);
+    store.dismissTip('stage-1-tip');
+    store.dismissTip('stage-1-tip'); // idempotent
+    expect(store.isTipDismissed('stage-1-tip')).toBe(true);
+    expect(store.dismissedTipIds.length).toBe(2);
+    store.restoreAllTips();
+    expect(store.dismissedTipIds.length).toBe(0);
+    expect(store.isTipDismissed('welcome-tip')).toBe(false);
+
+    // Stage lock enforcement
+    expect(store.isStageUnlocked('prism-march', 1)).toBe(true);
+    expect(store.isStageUnlocked('prism-march', 2)).toBe(false);
+    expect(store.selectedStage.get()).toBe(1);
+
+    // Attempting to select a locked stage is ignored
+    store.selectStage(3);
+    expect(store.selectedStage.get()).toBe(1);
+
+    // selectSong clamps requested locked stage to unlockedStage
+    store.selectSong('prism-march', 4);
+    expect(store.selectedStage.get()).toBe(1);
+
+    // Completing stage 1 unlocks stage 2, allowing selection
+    store.markStageCompleted('prism-march', 1, 'rhythm-reading');
+    expect(store.isStageUnlocked('prism-march', 2)).toBe(true);
+    expect(store.isStageUnlocked('prism-march', 3)).toBe(false);
+    store.selectStage(2);
+    expect(store.selectedStage.get()).toBe(2);
+    store.selectStage(3);
+    expect(store.selectedStage.get()).toBe(2);
+  });
+
+  it('renders dismiss button on <onpu-mascot-coach dismissable> in ja/en and omits it by default', async () => {
+    const { html } = await import('lit');
+    const { renderToString } = await import('@en-reve/ssr');
+    await import('../src/define.ts');
+
+    const rendered = await renderToString(html`
+      <div>
+        <onpu-mascot-coach
+          id="coach-default"
+          locale="ja"
+          message="ふつうのヒント"
+        ></onpu-mascot-coach>
+        <onpu-mascot-coach
+          id="coach-dismiss-ja"
+          locale="ja"
+          ?dismissable=${true}
+          tip-id="tip-ja-1"
+          message="とじられるヒント"
+        ></onpu-mascot-coach>
+        <onpu-mascot-coach
+          id="coach-dismiss-en"
+          locale="en"
+          ?dismissable=${true}
+          tip-id="tip-en-1"
+          message="Dismissable tip"
+        ></onpu-mascot-coach>
+      </div>
+    `);
+
+    const doc = parseFragment(rendered) as unknown as AstNode;
+    const coaches = findElements(doc, 'onpu-mascot-coach');
+    expect(coaches).toHaveLength(3);
+
+    expect(findElements(coaches[0], 'button')).toHaveLength(0);
+
+    const jaButtons = findElements(coaches[1], 'button');
+    expect(jaButtons).toHaveLength(1);
+    expect(getAttr(jaButtons[0], 'class')).toBe('dismiss-btn');
+    expect(getAttr(jaButtons[0], 'aria-label')).toBe('ヒントをとじる');
+
+    const enButtons = findElements(coaches[2], 'button');
+    expect(enButtons).toHaveLength(1);
+    expect(getAttr(enButtons[0], 'aria-label')).toBe('Dismiss tip');
+  });
+
+  it('computes exact piecewise-linear playhead across uneven spacing, multiple systems, and repeat jumps', async () => {
+    const { computePlayheadPosition } = await import('../src/components/onpu-score-stage.ts');
+    type ProjectedSystemOverlay =
+      import('../src/components/onpu-score-stage.ts').ProjectedSystemOverlay;
+    type ScoreTimelineEvent = import('@sakiko/pedagogy').ScoreTimelineEvent;
+
+    const systems: readonly ProjectedSystemOverlay[] = [
+      {
+        systemIndex: 0,
+        top: 0,
+        left: 0,
+        width: 400,
+        height: 100,
+        viewBoxX: 0,
+        viewBoxY: 0,
+        viewBoxWidth: 400,
+        viewBoxHeight: 100,
+        staffTop: 20,
+        staffBottom: 60,
+        measures: [
+          {
+            sourceId: 'm0',
+            system: 0,
+            staffId: 's0',
+            measureIndex: 0,
+            topLine: 20,
+            bottomLine: 60,
+            noteStartX: 60,
+            noteEndX: 260,
+            x: 40,
+            y: 20,
+            width: 220,
+            height: 40,
+          },
+          {
+            sourceId: 'm1',
+            system: 0,
+            staffId: 's0',
+            measureIndex: 1,
+            topLine: 20,
+            bottomLine: 60,
+            noteStartX: 280,
+            noteEndX: 380,
+            x: 260,
+            y: 20,
+            width: 120,
+            height: 40,
+          },
+        ],
+        pins: [
+          // Measure 0: uneven spacing (half note at 60, quarter at 160, quarter at 210, bar end 260)
+          {
+            index: 0,
+            sourceId: 'e0',
+            measureIndex: 0,
+            eventIndexInMeasure: 0,
+            x: 60,
+            y: 40,
+            staffTop: 20,
+            staffBottom: 60,
+          },
+          {
+            index: 1,
+            sourceId: 'e1',
+            measureIndex: 0,
+            eventIndexInMeasure: 1,
+            x: 160,
+            y: 40,
+            staffTop: 20,
+            staffBottom: 60,
+          },
+          {
+            index: 2,
+            sourceId: 'e2',
+            measureIndex: 0,
+            eventIndexInMeasure: 2,
+            x: 210,
+            y: 40,
+            staffTop: 20,
+            staffBottom: 60,
+          },
+          // Measure 1: whole note at 280, bar end 380
+          {
+            index: 3,
+            sourceId: 'e3',
+            measureIndex: 1,
+            eventIndexInMeasure: 0,
+            x: 280,
+            y: 40,
+            staffTop: 20,
+            staffBottom: 60,
+          },
+        ],
+      },
+      {
+        systemIndex: 1,
+        top: 120,
+        left: 0,
+        width: 400,
+        height: 100,
+        viewBoxX: 0,
+        viewBoxY: 0,
+        viewBoxWidth: 400,
+        viewBoxHeight: 100,
+        staffTop: 20,
+        staffBottom: 60,
+        measures: [
+          {
+            sourceId: 'm2',
+            system: 1,
+            staffId: 's0',
+            measureIndex: 2,
+            topLine: 20,
+            bottomLine: 60,
+            noteStartX: 50,
+            noteEndX: 350,
+            x: 40,
+            y: 20,
+            width: 310,
+            height: 40,
+          },
+        ],
+        pins: [
+          {
+            index: 4,
+            sourceId: 'e4',
+            measureIndex: 2,
+            eventIndexInMeasure: 0,
+            x: 50,
+            y: 40,
+            staffTop: 20,
+            staffBottom: 60,
+          },
+        ],
+      },
+    ];
+
+    const makeEv = (
+      id: string,
+      measureIndex: number,
+      expandedMeasureIndex: number,
+      eventIndexInMeasure: number,
+      printedEventIndex: number,
+      beatInMeasure: number,
+      onsetBeats: number,
+      durationBeats: number,
+    ): ScoreTimelineEvent => ({
+      id,
+      measureIndex,
+      expandedMeasureIndex,
+      eventIndexInMeasure,
+      printedEventIndex,
+      beatInMeasure,
+      onsetBeats,
+      durationBeats,
+      onsetMs: onsetBeats * 500,
+      durationMs: durationBeats * 500,
+      kind: 'note',
+      tie: 'none',
+      isTiedContinuation: false,
+      dotted: false,
+      isSilentMetronomeBar: false,
+    });
+
+    // Expanded timeline: m0 (beats 0..4), m1 (beats 4..8), m2 on system 1 (beats 8..12),
+    // then D.C. repeat jump back to m0 on system 0 (beats 12..16)
+    const timeline: readonly ScoreTimelineEvent[] = [
+      makeEv('t0', 0, 0, 0, 0, 0, 0, 2),
+      makeEv('t1', 0, 0, 1, 1, 2, 2, 1),
+      makeEv('t2', 0, 0, 2, 2, 3, 3, 1),
+      makeEv('t3', 1, 1, 0, 3, 0, 4, 4),
+      makeEv('t4', 2, 2, 0, 4, 0, 8, 4),
+      makeEv('t5', 0, 3, 0, 0, 0, 12, 2),
+      makeEv('t6', 0, 3, 1, 1, 2, 14, 1),
+      makeEv('t7', 0, 3, 2, 2, 3, 15, 1),
+    ];
+
+    // Hidden when showPlayhead is false or playheadBeat < 0
+    expect(computePlayheadPosition(systems, timeline, 1, 16, false)).toBeNull();
+    expect(computePlayheadPosition(systems, timeline, -1, 16, true)).toBeNull();
+
+    // Midpoint of half note (beat 1 of 0..2): halfway between x=60 and x=160 -> 110 on system 0
+    expect(computePlayheadPosition(systems, timeline, 1, 16, true)).toEqual({
+      systemIndex: 0,
+      x: 110,
+    });
+
+    // Midpoint of last quarter note in m0 (beat 3.5 of 3..4): halfway between x=210 and noteEndX=260 -> 235
+    expect(computePlayheadPosition(systems, timeline, 3.5, 16, true)).toEqual({
+      systemIndex: 0,
+      x: 235,
+    });
+
+    // Multi-system: beat 10 (midpoint of m2 on system 1): halfway between x=50 and noteEndX=350 -> 200 on system 1
+    expect(computePlayheadPosition(systems, timeline, 10, 16, true)).toEqual({
+      systemIndex: 1,
+      x: 200,
+    });
+
+    // Repeat / D.C. jump back to printed measure 0 on system 0 at beat 14.5 (second note of m0)
+    expect(computePlayheadPosition(systems, timeline, 14.5, 16, true)).toEqual({
+      systemIndex: 0,
+      x: 185,
+    });
+
+    // Fallback when timeline is empty still resolves cleanly across systems
+    const fallbackPos = computePlayheadPosition(systems, [], 8, 12, true);
+    expect(fallbackPos).not.toBeNull();
+    expect(fallbackPos?.systemIndex).toBe(1);
   });
 });

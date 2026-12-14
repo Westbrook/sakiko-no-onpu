@@ -1,6 +1,7 @@
 export {
   defineOnpuMascotCoach,
   type MascotMood,
+  type OnpuCoachDismissDetail,
   OnpuMascotCoach,
 } from './components/onpu-mascot-coach.ts';
 export {
@@ -32,10 +33,14 @@ export {
   OnpuRubyText,
 } from './components/onpu-ruby-text.ts';
 export {
+  computePlayheadPosition,
   defineOnpuScoreStage,
   type OnpuEventSelectDetail,
   type OnpuScoreReadyDetail,
   OnpuScoreStage,
+  type OverlayEventPin,
+  type PlayheadPosition,
+  type ProjectedSystemOverlay,
   type ScoreSlurSpan,
 } from './components/onpu-score-stage.ts';
 export {

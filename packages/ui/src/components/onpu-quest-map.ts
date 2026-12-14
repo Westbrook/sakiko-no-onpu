@@ -1,5 +1,5 @@
 import type { Locale, PracticeModality, ThroughLineSong, ThroughLineStage } from '@sakiko/pedagogy';
-import { css, html, LitElement, svg } from 'lit';
+import { css, html, LitElement, nothing, svg } from 'lit';
 import type { ScopeFilter, SongStarsSummary, StarCount } from '../store.ts';
 import { defineOnpuPrismEmblem } from './onpu-prism-emblem.ts';
 import { defineOnpuRubyText } from './onpu-ruby-text.ts';
@@ -504,10 +504,13 @@ export class OnpuQuestMap extends LitElement {
         0 10px 18px rgba(10, 122, 158, 0.24);
     }
 
-    .node-btn[data-state='locked'] {
+    .node-btn[data-state='locked'],
+    .node-btn:disabled {
       background-color: #dfd2ea;
       background-image: linear-gradient(180deg, #ebe2f3 0%, #d4c4e2 100%);
       color: #3d2638;
+      cursor: not-allowed;
+      opacity: 0.88;
       box-shadow:
         0 0 0 2px #e8d8f0,
         0 6px 0 #a18db1,
@@ -525,12 +528,12 @@ export class OnpuQuestMap extends LitElement {
     }
 
     @media (hover: hover) and (pointer: fine) {
-      .node-btn:hover {
+      .node-btn:not(:disabled):hover {
         transform: translateY(-2px) scale(1.03);
       }
     }
 
-    .node-btn:active {
+    .node-btn:not(:disabled):active {
       transform: translateY(3px) scale(0.97);
     }
 
@@ -712,12 +715,28 @@ export class OnpuQuestMap extends LitElement {
     );
   }
 
+  private handleStageClick(
+    songId: string,
+    stage: ThroughLineStage,
+    rhythmStars: StarCount,
+    trumpetStars: StarCount,
+  ): void {
+    if (stage > this.getUnlockedStage(songId)) {
+      return;
+    }
+    this.launchStage(songId, stage, rhythmStars, trumpetStars);
+  }
+
   private launchStage(
     songId: string,
     stage: ThroughLineStage,
     rhythmStars: StarCount,
     trumpetStars: StarCount,
   ): void {
+    if (stage > this.getUnlockedStage(songId)) {
+      return;
+    }
+
     let recommendedModality: PracticeModality = 'clap-read';
     if (this.activeRoute === 'rhythm-only') {
       recommendedModality = 'clap-read';
@@ -962,22 +981,25 @@ export class OnpuQuestMap extends LitElement {
               ${activeSong.stages.map((stageSpec) => {
                 const st = stageSpec.stage;
                 const breakdown = activeStars.byStage[st] ?? { rhythm: 0, trumpet: 0, best: 0 };
-                const isSelected = st === this.selectedStage;
-                const isCleared = breakdown.best > 0;
-                const isLocked = st > unlockedStage && !isCleared;
+                const isLocked = st > unlockedStage;
+                const isSelected = !isLocked && st === this.selectedStage;
+                const isCleared = !isLocked && breakdown.best > 0;
                 const isBoss = st === 5;
-                const nodeState = isSelected
-                  ? 'active'
-                  : isCleared
-                    ? 'cleared'
-                    : isLocked
-                      ? 'locked'
+                const nodeState = isLocked
+                  ? 'locked'
+                  : isSelected
+                    ? 'active'
+                    : isCleared
+                      ? 'cleared'
                       : 'unlocked';
 
                 const stageTitlePlain = isJa ? stageSpec.name.ja : stageSpec.name.en;
+                const lockReason = isJa
+                  ? '前のステージをクリアしよう'
+                  : 'Clear previous stage to unlock';
                 const ariaLabel = isJa
-                  ? `ステージ ${st} ${stageTitlePlain}${isBoss ? '（フィナーレ）' : ''}（ベストスター ${breakdown.best}/3・手拍子 ${breakdown.rhythm}/3・ラッパ ${breakdown.trumpet}/3${isSelected ? '・選択中' : isLocked ? '・プレビュー可' : ''}）`
-                  : `Stage ${st} ${stageTitlePlain}${isBoss ? ' (Finale)' : ''} (Best ${breakdown.best} of 3 stars, Clap ${breakdown.rhythm}/3, Trumpet ${breakdown.trumpet}/3${isSelected ? ', active' : isLocked ? ', previewable' : ''})`;
+                  ? `ステージ ${st} ${stageTitlePlain}${isBoss ? '（フィナーレ）' : ''}（ベストスター ${breakdown.best}/3・手拍子 ${breakdown.rhythm}/3・ラッパ ${breakdown.trumpet}/3${isSelected ? '・選択中' : isLocked ? `・ロック中：${lockReason}` : ''}）`
+                  : `Stage ${st} ${stageTitlePlain}${isBoss ? ' (Finale)' : ''} (Best ${breakdown.best} of 3 stars, Clap ${breakdown.rhythm}/3, Trumpet ${breakdown.trumpet}/3${isSelected ? ', active' : isLocked ? `, locked: ${lockReason}` : ''})`;
 
                 return html`
                   <div class="stage-station" data-stage=${st} role="listitem">
@@ -1003,10 +1025,18 @@ export class OnpuQuestMap extends LitElement {
                       data-state=${nodeState}
                       data-boss=${isBoss ? 'true' : 'false'}
                       data-locked=${isLocked ? 'true' : 'false'}
+                      ?disabled=${isLocked}
+                      aria-disabled=${isLocked ? 'true' : nothing}
+                      title=${isLocked ? lockReason : nothing}
                       aria-current=${isSelected ? 'step' : 'false'}
                       aria-label=${ariaLabel}
                       @click=${() =>
-                        this.launchStage(activeSong.id, st, breakdown.rhythm, breakdown.trumpet)}
+                        this.handleStageClick(
+                          activeSong.id,
+                          st,
+                          breakdown.rhythm,
+                          breakdown.trumpet,
+                        )}
                     >
                       ${
                         isBoss
@@ -1026,7 +1056,7 @@ export class OnpuQuestMap extends LitElement {
                       }
                       <span class="node-inner">
                         ${
-                          isLocked && !isSelected
+                          isLocked
                             ? svg`
                               <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
                                 <rect x="5" y="11" width="14" height="10" rx="3" fill="currentColor" opacity="0.85" />

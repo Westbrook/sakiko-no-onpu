@@ -15,7 +15,8 @@ interface ParamEvent {
     | 'setValueAtTime'
     | 'linearRampToValueAtTime'
     | 'exponentialRampToValueAtTime'
-    | 'setTargetAtTime';
+    | 'setTargetAtTime'
+    | 'cancelScheduledValues';
   value: number;
   time: number;
 }
@@ -50,14 +51,25 @@ class MockAudioParam {
     this.value = target;
     return this;
   }
+
+  cancelScheduledValues(cancelTime: number): MockAudioParam {
+    this.events.push({ method: 'cancelScheduledValues', value: this.value, time: cancelTime });
+    return this;
+  }
 }
 
 class MockAudioNode {
   readonly connections: unknown[] = [];
+  disconnected = false;
 
   connect(destination: unknown): unknown {
     this.connections.push(destination);
     return destination;
+  }
+
+  disconnect(): void {
+    this.disconnected = true;
+    this.connections.length = 0;
   }
 }
 
@@ -72,6 +84,9 @@ class MockOscillatorNode extends MockAudioNode {
   periodicWave: PeriodicWave | null = null;
   startedAt: number | null = null;
   stoppedAt: number | null = null;
+  stopCalls: number[] = [];
+  throwOnExtraStop = false;
+  onended: ((event: Event) => void) | null = null;
 
   setPeriodicWave(wave: PeriodicWave): void {
     this.periodicWave = wave;
@@ -83,7 +98,11 @@ class MockOscillatorNode extends MockAudioNode {
   }
 
   stop(when = 0): void {
+    if (this.throwOnExtraStop && this.stopCalls.length > 0) {
+      throw new Error('InvalidStateError: already stopped');
+    }
     this.stoppedAt = when;
+    this.stopCalls.push(when);
   }
 }
 
@@ -97,13 +116,20 @@ class MockAudioBufferSourceNode extends MockAudioNode {
   buffer: AudioBuffer | null = null;
   startedAt: number | null = null;
   stoppedAt: number | null = null;
+  stopCalls: number[] = [];
+  throwOnExtraStop = false;
+  onended: ((event: Event) => void) | null = null;
 
   start(when = 0): void {
     this.startedAt = when;
   }
 
   stop(when = 0): void {
+    if (this.throwOnExtraStop && this.stopCalls.length > 0) {
+      throw new Error('InvalidStateError: already stopped');
+    }
     this.stoppedAt = when;
+    this.stopCalls.push(when);
   }
 }
 
@@ -407,5 +433,151 @@ describe('OnpuSynth procedural game-juice SFX', () => {
     expect(mutedHarness.gains[0]?.gain.value).toBeCloseTo(0.5, 4);
     mutedSynth.playButtonPop();
     expect(mutedHarness.oscillators).toHaveLength(1);
+  });
+});
+
+describe('OnpuSynth playback bus & stopAllPlayback', () => {
+  it('stops all tracked musical playback sources across trumpet, rhythm, metronome, and backing while leaving SFX untouched', () => {
+    const harness = createMockAudioContext(1.0);
+    const synth = new OnpuSynth(harness.ctx, { a4Hz: 442 });
+
+    // Gain nodes created in constructor:
+    // [0] masterGain, [1] playbackBus, [2] trumpetBus, [3] backingBus, [4] metronomeBus, [5] sfxBus
+    const masterGain = harness.gains[0];
+    const initialPlaybackBus = harness.gains[1];
+    const sfxBus = harness.gains[5];
+    expect(initialPlaybackBus?.connections).toContain(masterGain);
+    expect(sfxBus?.connections).toContain(masterGain);
+
+    // Schedule musical playback across every musical voice
+    harness.clearRecordedNodes();
+    synth.playTrumpetNote(60, 1.1, 0.6, { articulation: 'normal' }); // main osc + vibrato osc + breath buffer
+    synth.playReferenceClap(1.2); // 3 buffer sources
+    synth.playWoodblock(1.3, true); // 1 osc
+    synth.playLowThudPulse(1.4, false); // 1 osc
+    synth.scheduleMetronomeBar(0, 1.5, 120, '4/4', {
+      audibleBars: 2,
+      silentBars: 2,
+      soundMode: 'woodblock',
+    }); // 4 oscs
+    synth.scheduleBackingBar({ barIndex: 0, startTime: 2.0, bpm: 120, meter: '4/4' });
+
+    const playbackOscs = [...harness.oscillators];
+    const playbackBuffers = [...harness.bufferSources];
+    const totalPlaybackSources = playbackOscs.length + playbackBuffers.length;
+    expect(totalPlaybackSources).toBeGreaterThan(20);
+    expect(synth.activePlaybackSourceCount).toBe(totalPlaybackSources);
+
+    // Trigger SFX voices (must NOT be tracked or stopped by stopAllPlayback)
+    const oscCountBeforeSfx = harness.oscillators.length;
+    synth.playButtonPop(1.05);
+    synth.playComboChime(2, 1.08);
+    const sfxOscs = harness.oscillators.slice(oscCountBeforeSfx);
+    expect(sfxOscs.length).toBeGreaterThanOrEqual(3);
+    expect(synth.activePlaybackSourceCount).toBe(totalPlaybackSources);
+
+    // Stop all musical playback
+    const gainCountBeforeStop = harness.gains.length;
+    harness.setCurrentTime(1.25);
+    synth.stopAllPlayback();
+
+    // Old playbackBus was ramped down and disconnected; sfxBus stays connected
+    expect(initialPlaybackBus?.disconnected).toBe(true);
+    expect(initialPlaybackBus?.gain.value).toBe(0);
+    expect(sfxBus?.disconnected).toBe(false);
+    expect(sfxBus?.connections).toContain(masterGain);
+
+    // Every tracked musical oscillator and buffer source received an immediate stop() call
+    for (const osc of playbackOscs) {
+      expect(osc.stopCalls.length).toBe(2);
+      expect(osc.stoppedAt).toBe(0);
+    }
+    for (const src of playbackBuffers) {
+      expect(src.stopCalls.length).toBe(2);
+      expect(src.stoppedAt).toBe(0);
+    }
+
+    // SFX oscillators were NOT stopped again
+    for (const sfxOsc of sfxOscs) {
+      expect(sfxOsc.stopCalls.length).toBe(1);
+    }
+
+    // Tracked set is cleared and fresh playbackBus is connected to masterGain
+    expect(synth.activePlaybackSourceCount).toBe(0);
+    const freshPlaybackBus = harness.gains[gainCountBeforeStop];
+    expect(freshPlaybackBus).toBeDefined();
+    expect(freshPlaybackBus).not.toBe(initialPlaybackBus);
+    expect(freshPlaybackBus?.disconnected).toBe(false);
+    expect(freshPlaybackBus?.connections).toContain(masterGain);
+  });
+
+  it('auto-removes ended sources via onended and safely ignores throwing stop() calls', () => {
+    const harness = createMockAudioContext(2.0);
+    const synth = new OnpuSynth(harness.ctx);
+    harness.clearRecordedNodes();
+
+    synth.playWoodblock(2.0, true);
+    synth.playLowThudPulse(2.5, false);
+    expect(harness.oscillators).toHaveLength(2);
+    expect(synth.activePlaybackSourceCount).toBe(2);
+
+    const [firstOsc, secondOsc] = harness.oscillators;
+    // Simulate first oscillator finishing naturally
+    firstOsc?.onended?.(new Event('ended'));
+    expect(synth.activePlaybackSourceCount).toBe(1);
+
+    // Simulate second oscillator throwing on stop() (e.g. InvalidStateError)
+    if (secondOsc) {
+      secondOsc.throwOnExtraStop = true;
+    }
+
+    expect(() => synth.stopAllPlayback()).not.toThrow();
+    expect(synth.activePlaybackSourceCount).toBe(0);
+    // First osc was already removed by onended so stop() was not called again
+    expect(firstOsc?.stopCalls.length).toBe(1);
+  });
+
+  it('allows subsequent playback after stopAllPlayback() and preserves setBackingDucking()', () => {
+    const harness = createMockAudioContext(1.0);
+    const synth = new OnpuSynth(harness.ctx);
+
+    // Enable ducking before stopping playback
+    synth.setBackingDucking(true);
+    const expectedDuckedGain = 0.45 * 10 ** (-18 / 20);
+    const initialBackingBus = harness.gains[3];
+    expect(initialBackingBus?.gain.value).toBeCloseTo(expectedDuckedGain, 5);
+
+    synth.playTrumpetNote(62, 1.1, 0.5);
+    synth.scheduleBackingBar({ barIndex: 1, startTime: 1.1, bpm: 100, meter: '3/4' });
+
+    const gainCountBeforeStop = harness.gains.length;
+    synth.stopAllPlayback();
+
+    // Fresh backingBus (gainCountBeforeStop + 2) inherits the ducked gain
+    const freshBackingBus = harness.gains[gainCountBeforeStop + 2];
+    expect(freshBackingBus).toBeDefined();
+    expect(freshBackingBus).not.toBe(initialBackingBus);
+    expect(freshBackingBus?.gain.value).toBeCloseTo(expectedDuckedGain, 5);
+
+    // Runtime setBackingDucking(false) updates the fresh backingBus cleanly
+    synth.setBackingDucking(false);
+    expect(freshBackingBus?.gain.value).toBeCloseTo(0.45, 5);
+
+    // Subsequent playback schedules cleanly on the fresh playbackBus and can be stopped again
+    harness.clearRecordedNodes();
+    synth.playTrumpetNote(67, 2.0, 0.4);
+    synth.playReferenceClap(2.2);
+    expect(harness.oscillators.length).toBeGreaterThan(0);
+    expect(harness.bufferSources.length).toBeGreaterThan(0);
+    expect(synth.activePlaybackSourceCount).toBe(
+      harness.oscillators.length + harness.bufferSources.length,
+    );
+
+    const secondBatchOscs = [...harness.oscillators];
+    synth.stopAllPlayback();
+    expect(synth.activePlaybackSourceCount).toBe(0);
+    for (const osc of secondBatchOscs) {
+      expect(osc.stopCalls.length).toBe(2);
+    }
   });
 });

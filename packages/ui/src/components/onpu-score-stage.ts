@@ -1,4 +1,4 @@
-import type { Locale, NoteEvaluation } from '@sakiko/pedagogy';
+import type { Locale, NoteEvaluation, ScoreTimelineEvent } from '@sakiko/pedagogy';
 import { css, html, LitElement, svg } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import type {
@@ -26,9 +26,11 @@ export interface OnpuEventSelectDetail {
   readonly eventIndex: number;
 }
 
-interface OverlayEventPin {
+export interface OverlayEventPin {
   readonly index: number;
   readonly sourceId: string;
+  readonly measureIndex: number;
+  readonly eventIndexInMeasure: number;
   readonly x: number;
   readonly y: number;
   readonly staffBottom: number;
@@ -38,7 +40,7 @@ interface OverlayEventPin {
   readonly evaluation?: NoteEvaluation;
 }
 
-interface ProjectedSystemOverlay {
+export interface ProjectedSystemOverlay {
   readonly systemIndex: number;
   readonly top: number;
   readonly left: number;
@@ -52,6 +54,192 @@ interface ProjectedSystemOverlay {
   readonly staffBottom: number;
   readonly measures: readonly MeasureGeometry[];
   readonly pins: readonly OverlayEventPin[];
+}
+
+export interface PlayheadPosition {
+  readonly systemIndex: number;
+  readonly x: number;
+}
+
+type TimelineEventWithPrintHints = ScoreTimelineEvent & {
+  readonly printedEventIndex?: number;
+  readonly eventIndexInMeasure?: number;
+};
+
+/**
+ * Pure piecewise-linear playhead locator supporting uneven note spacing,
+ * multi-system scores, and expanded roadmaps (repeats, voltas, D.S., D.C.).
+ */
+export function computePlayheadPosition(
+  systems: readonly ProjectedSystemOverlay[],
+  timeline: readonly ScoreTimelineEvent[],
+  playheadBeat: number,
+  totalBeats: number,
+  showPlayhead: boolean,
+): PlayheadPosition | null {
+  if (!showPlayhead || playheadBeat < 0 || systems.length === 0) {
+    return null;
+  }
+
+  if (timeline.length > 0) {
+    const lastIdx = timeline.length - 1;
+    let activeIdx = -1;
+
+    if (playheadBeat < timeline[0].onsetBeats) {
+      activeIdx = 0;
+    } else {
+      for (let i = 0; i < timeline.length; i += 1) {
+        const candidate = timeline[i];
+        if (
+          playheadBeat >= candidate.onsetBeats &&
+          playheadBeat < candidate.onsetBeats + candidate.durationBeats
+        ) {
+          activeIdx = i;
+          break;
+        }
+        if (playheadBeat >= candidate.onsetBeats) {
+          activeIdx = i;
+        }
+      }
+      if (activeIdx === -1) {
+        activeIdx = lastIdx;
+      }
+    }
+
+    const ev = timeline[activeIdx] as TimelineEventWithPrintHints;
+    const lastEv = timeline[lastIdx];
+    const lastEnd = lastEv.onsetBeats + lastEv.durationBeats;
+    const localProgress =
+      playheadBeat >= lastEnd
+        ? 1
+        : ev.durationBeats > 0
+          ? Math.min(1, Math.max(0, (playheadBeat - ev.onsetBeats) / ev.durationBeats))
+          : 0;
+
+    let targetSys: ProjectedSystemOverlay | undefined;
+    let activePin: OverlayEventPin | undefined;
+    let activePinIdxInSys = -1;
+
+    // 1. Primary lookup: printedEventIndex if provided on the timeline event
+    if (typeof ev.printedEventIndex === 'number') {
+      for (const sys of systems) {
+        const idx = sys.pins.findIndex((p) => p.index === ev.printedEventIndex);
+        if (idx !== -1) {
+          targetSys = sys;
+          activePin = sys.pins[idx];
+          activePinIdxInSys = idx;
+          break;
+        }
+      }
+    }
+
+    // 2. Fallback lookup: (measureIndex, eventIndexInMeasure)
+    if (!activePin || !targetSys) {
+      let eventIdxInMeasure = ev.eventIndexInMeasure;
+      if (typeof eventIdxInMeasure !== 'number') {
+        let count = 0;
+        for (let i = activeIdx - 1; i >= 0; i -= 1) {
+          if (timeline[i].expandedMeasureIndex === ev.expandedMeasureIndex) {
+            count += 1;
+          } else {
+            break;
+          }
+        }
+        eventIdxInMeasure = count;
+      }
+
+      for (const sys of systems) {
+        const idx = sys.pins.findIndex(
+          (p) => p.measureIndex === ev.measureIndex && p.eventIndexInMeasure === eventIdxInMeasure,
+        );
+        if (idx !== -1) {
+          targetSys = sys;
+          activePin = sys.pins[idx];
+          activePinIdxInSys = idx;
+          break;
+        }
+      }
+
+      // Secondary fallback: nth pin belonging to ev.measureIndex
+      if (!activePin || !targetSys) {
+        for (const sys of systems) {
+          const measurePins = sys.pins.filter((p) => p.measureIndex === ev.measureIndex);
+          if (measurePins.length > 0) {
+            const clamped = Math.min(measurePins.length - 1, Math.max(0, eventIdxInMeasure));
+            activePin = measurePins[clamped];
+            targetSys = sys;
+            activePinIdxInSys = sys.pins.indexOf(activePin);
+            break;
+          }
+        }
+      }
+    }
+
+    if (targetSys && activePin) {
+      const x0 = activePin.x;
+      const nextPin = activePinIdxInSys >= 0 ? targetSys.pins[activePinIdxInSys + 1] : undefined;
+      let x1: number;
+      if (nextPin && nextPin.measureIndex === activePin.measureIndex) {
+        x1 = nextPin.x;
+      } else {
+        const measure = targetSys.measures.find((m) => m.measureIndex === activePin.measureIndex);
+        x1 = measure ? measure.noteEndX : Math.max(x0, targetSys.viewBoxWidth - 20);
+      }
+      const playheadX = x0 + (x1 - x0) * localProgress;
+      return {
+        systemIndex: targetSys.systemIndex,
+        x: playheadX,
+      };
+    }
+
+    // Measure-level fallback if the measure had no engraved pins
+    for (const sys of systems) {
+      const measure = sys.measures.find((m) => m.measureIndex === ev.measureIndex);
+      if (measure) {
+        const x = measure.noteStartX + (measure.noteEndX - measure.noteStartX) * localProgress;
+        return {
+          systemIndex: sys.systemIndex,
+          x,
+        };
+      }
+    }
+  }
+
+  // Graceful fallback when timeline is empty: measure-linear interpolation across all systems
+  if (totalBeats <= 0) {
+    return null;
+  }
+
+  const allMeasures: { readonly sys: ProjectedSystemOverlay; readonly measure: MeasureGeometry }[] =
+    [];
+  for (const sys of systems) {
+    for (const measure of sys.measures) {
+      allMeasures.push({ sys, measure });
+    }
+  }
+
+  const progress = Math.min(1, Math.max(0, playheadBeat / totalBeats));
+  if (allMeasures.length > 0) {
+    const scaled = progress * allMeasures.length;
+    const mIdx =
+      progress >= 1 ? allMeasures.length - 1 : Math.min(allMeasures.length - 1, Math.floor(scaled));
+    const mLocal = progress >= 1 ? 1 : Math.min(1, Math.max(0, scaled - mIdx));
+    const entry = allMeasures[mIdx];
+    const x =
+      entry.measure.noteStartX + (entry.measure.noteEndX - entry.measure.noteStartX) * mLocal;
+    return {
+      systemIndex: entry.sys.systemIndex,
+      x,
+    };
+  }
+
+  const firstSys = systems[0];
+  const startX = 40;
+  const endX = Math.max(startX + 40, firstSys.viewBoxWidth - 20);
+  return {
+    systemIndex: firstSys.systemIndex,
+    x: startX + (endX - startX) * progress,
+  };
 }
 
 let musicNotesImportPromise: Promise<unknown> | null = null;
@@ -84,6 +272,8 @@ export class OnpuScoreStage extends LitElement {
     title: { type: String },
     playheadBeat: { type: Number, attribute: 'playhead-beat' },
     totalBeats: { type: Number, attribute: 'total-beats' },
+    showPlayhead: { type: Boolean, attribute: 'show-playhead' },
+    timeline: { attribute: false },
     countInBeat: { type: Number, attribute: 'count-in-beat' },
     isSilentBar: { type: Boolean, attribute: 'is-silent-bar', reflect: true },
     showRhythmSyllables: { type: Boolean, attribute: 'show-rhythm-syllables' },
@@ -104,6 +294,8 @@ export class OnpuScoreStage extends LitElement {
   declare title: string;
   declare playheadBeat: number;
   declare totalBeats: number;
+  declare showPlayhead: boolean;
+  declare timeline: readonly ScoreTimelineEvent[];
   declare countInBeat: number;
   declare isSilentBar: boolean;
   declare showRhythmSyllables: boolean;
@@ -131,6 +323,8 @@ export class OnpuScoreStage extends LitElement {
     this.title = '';
     this.playheadBeat = -1;
     this.totalBeats = 16;
+    this.showPlayhead = true;
+    this.timeline = [];
     this.countInBeat = 0;
     this.isSilentBar = false;
     this.showRhythmSyllables = true;
@@ -149,6 +343,11 @@ export class OnpuScoreStage extends LitElement {
     :host {
       display: block;
       font-family: var(--onpu-font-sans, 'Zen Maru Gothic', system-ui, sans-serif);
+    }
+
+    music-staff::part(transcript),
+    ::part(transcript) {
+      display: none;
     }
 
     .stage-paper {
@@ -461,14 +660,43 @@ export class OnpuScoreStage extends LitElement {
       const staffTop = primaryStaff?.topLine ?? 20;
       const staffBottom = primaryStaff?.bottomLine ?? Math.max(60, sys.height - 24);
 
+      const measureById = new Map<string, MeasureGeometry>();
+      for (const m of sys.measures) {
+        if (m.sourceId) {
+          measureById.set(m.sourceId, m);
+        }
+      }
+      const fallbackCountByMeasure = new Map<number, number>();
+
       const pins: OverlayEventPin[] = sys.events.map((ev: EventGeometry) => {
         const idx = globalEventIdx++;
         const head = ev.noteheads?.[0];
+        const x = head ? head.centerX : ev.anchorX;
+        const y = head ? head.centerY : ev.anchorY;
+
+        let resolvedMeasure = ev.measureId ? measureById.get(ev.measureId) : undefined;
+        if (!resolvedMeasure && sys.measures.length > 0) {
+          resolvedMeasure =
+            sys.measures.find((m) => x >= m.noteStartX - 8 && x <= m.noteEndX + 8) ??
+            sys.measures.reduce((best, candidate) => {
+              const bestMid = (best.noteStartX + best.noteEndX) / 2;
+              const candMid = (candidate.noteStartX + candidate.noteEndX) / 2;
+              return Math.abs(x - candMid) < Math.abs(x - bestMid) ? candidate : best;
+            }, sys.measures[0]);
+        }
+        const measureIndex = resolvedMeasure?.measureIndex ?? 0;
+        const fallbackInMeasure = fallbackCountByMeasure.get(measureIndex) ?? 0;
+        fallbackCountByMeasure.set(measureIndex, fallbackInMeasure + 1);
+        const eventIndexInMeasure =
+          typeof ev.eventIndex === 'number' ? ev.eventIndex : fallbackInMeasure;
+
         return {
           index: idx,
           sourceId: ev.sourceId,
-          x: head ? head.centerX : ev.anchorX,
-          y: head ? head.centerY : ev.anchorY,
+          measureIndex,
+          eventIndexInMeasure,
+          x,
+          y,
           staffTop,
           staffBottom,
           syllable: this.rhythmSyllables[idx],
@@ -557,16 +785,13 @@ export class OnpuScoreStage extends LitElement {
     }
   }
 
-  private renderSystemOverlay(sys: ProjectedSystemOverlay) {
-    const firstMeasure = sys.measures[0];
-    const lastMeasure = sys.measures[sys.measures.length - 1];
-    const startX = firstMeasure?.noteStartX ?? 40;
-    const endX = lastMeasure?.noteEndX ?? Math.max(startX + 40, sys.viewBoxWidth - 20);
-    const showPlayhead = this.playheadBeat >= 0 && this.totalBeats > 0 && sys.systemIndex === 0;
-    const progress = showPlayhead
-      ? Math.min(1, Math.max(0, this.playheadBeat / this.totalBeats))
-      : 0;
-    const playheadX = startX + (endX - startX) * progress;
+  private renderSystemOverlay(
+    sys: ProjectedSystemOverlay,
+    activePlayhead: PlayheadPosition | null,
+  ) {
+    const showPlayheadOnSys =
+      activePlayhead !== null && activePlayhead.systemIndex === sys.systemIndex;
+    const playheadX = showPlayheadOnSys ? activePlayhead.x : 0;
 
     const pinByIndex = new Map<number, OverlayEventPin>();
     for (const pin of sys.pins) {
@@ -581,7 +806,7 @@ export class OnpuScoreStage extends LitElement {
         aria-hidden="true"
       >
         ${
-          showPlayhead
+          showPlayheadOnSys
             ? svg`
               <g transform="translate(${playheadX.toFixed(1)}, 0)">
                 <line
@@ -678,6 +903,15 @@ export class OnpuScoreStage extends LitElement {
     const isJa = this.locale === 'ja';
     const hasProjectedOverlay = this._systems.length > 0;
     const description = this.getAccessibleDescription();
+    const activePlayhead = hasProjectedOverlay
+      ? computePlayheadPosition(
+          this._systems,
+          this.timeline,
+          this.playheadBeat,
+          this.totalBeats,
+          this.showPlayhead,
+        )
+      : null;
 
     return html`
       <section class="stage-paper" role="region" aria-label=${description}>
@@ -736,7 +970,7 @@ export class OnpuScoreStage extends LitElement {
             hasProjectedOverlay
               ? html`
                 <div class="overlay-layer">
-                  ${this._systems.map((sys) => this.renderSystemOverlay(sys))}
+                  ${this._systems.map((sys) => this.renderSystemOverlay(sys, activePlayhead))}
                 </div>
               `
               : null

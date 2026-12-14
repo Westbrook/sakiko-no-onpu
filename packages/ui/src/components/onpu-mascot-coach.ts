@@ -4,6 +4,10 @@ import { defineOnpuRubyText } from './onpu-ruby-text.ts';
 
 export type MascotMood = 'idle' | 'listening' | 'cheering' | 'encouraging' | 'celebrating';
 
+export interface OnpuCoachDismissDetail {
+  readonly tipId: string;
+}
+
 /**
  * `<onpu-mascot-coach>`
  *
@@ -21,6 +25,8 @@ export class OnpuMascotCoach extends LitElement {
     message: { type: String },
     badgeText: { type: String, attribute: 'badge-text' },
     compact: { type: Boolean, reflect: true },
+    dismissable: { type: Boolean, reflect: true },
+    tipId: { type: String, attribute: 'tip-id' },
   };
 
   declare mood: MascotMood;
@@ -29,6 +35,8 @@ export class OnpuMascotCoach extends LitElement {
   declare message: RubyText | string;
   declare badgeText: string;
   declare compact: boolean;
+  declare dismissable: boolean;
+  declare tipId: string;
 
   constructor() {
     super();
@@ -38,6 +46,8 @@ export class OnpuMascotCoach extends LitElement {
     this.message = '';
     this.badgeText = '';
     this.compact = false;
+    this.dismissable = false;
+    this.tipId = '';
   }
 
   static override styles = css`
@@ -220,6 +230,55 @@ export class OnpuMascotCoach extends LitElement {
       font-weight: 800;
     }
 
+    .dismiss-btn {
+      position: relative;
+      display: inline-grid;
+      place-items: center;
+      margin-inline-start: auto;
+      min-width: 32px;
+      min-height: 32px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1.5px solid rgba(212, 149, 20, 0.36);
+      background: #ffffff;
+      color: var(--onpu-ink-muted, #6b5066);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 1.05rem;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      touch-action: manipulation;
+      flex-shrink: 0;
+      transition:
+        transform var(--onpu-duration-instant, 90ms) ease-out,
+        background-color var(--onpu-duration-fast, 160ms) ease-out,
+        border-color var(--onpu-duration-fast, 160ms) ease-out,
+        color var(--onpu-duration-fast, 160ms) ease-out;
+    }
+
+    .dismiss-btn::after {
+      content: '';
+      position: absolute;
+      inset: -6px;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .dismiss-btn:hover {
+        background: var(--onpu-lace-pink, #ffe8f3);
+        border-color: var(--onpu-pink, #f54ea2);
+        color: var(--onpu-pink-strong, #c41d72);
+      }
+    }
+
+    .dismiss-btn:active {
+      transform: scale(0.94);
+    }
+
+    .dismiss-btn:focus-visible {
+      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline-offset: 2px;
+    }
+
     .message-text {
       margin: 0;
       max-width: 100%;
@@ -271,6 +330,9 @@ export class OnpuMascotCoach extends LitElement {
       .pipon-svg,
       .pipon-wings {
         animation: none;
+      }
+      .dismiss-btn {
+        transition: none;
       }
     }
   `;
@@ -470,6 +532,16 @@ export class OnpuMascotCoach extends LitElement {
     `;
   }
 
+  private handleDismiss(): void {
+    this.dispatchEvent(
+      new CustomEvent<OnpuCoachDismissDetail>('onpu-coach-dismiss', {
+        detail: { tipId: this.tipId },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
   override render() {
     const isJa = this.locale === 'ja';
     const coachName = isJa ? 'ピポン' : 'Pipon';
@@ -490,6 +562,20 @@ export class OnpuMascotCoach extends LitElement {
           <div class="bubble-meta">
             <span class="name-tag">${coachName}</span>
             ${this.badgeText ? html`<span class="badge-pill">${this.badgeText}</span>` : null}
+            ${
+              this.dismissable
+                ? html`
+                  <button
+                    type="button"
+                    class="dismiss-btn"
+                    aria-label=${isJa ? 'ヒントをとじる' : 'Dismiss tip'}
+                    @click=${this.handleDismiss}
+                  >
+                    <span aria-hidden="true">×</span>
+                  </button>
+                `
+                : null
+            }
           </div>
 
           <p class="message-text">

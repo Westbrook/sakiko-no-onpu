@@ -209,18 +209,24 @@ export function getStarPopMidi(starIndex: StarPopIndex): number {
  * Concert B♭ backing track, Disappearing Metronome, and game-juice SFX voices.
  */
 export class OnpuSynth {
+  private static readonly TRUMPET_BUS_GAIN = 0.72;
+  private static readonly BACKING_BUS_GAIN = 0.45;
+  private static readonly METRONOME_BUS_GAIN = 0.75;
   private static readonly SFX_BUS_GAIN = 0.65;
 
   private readonly ctx: AudioContext;
   private readonly masterGain: GainNode;
-  private readonly trumpetBus: GainNode;
-  private readonly backingBus: GainNode;
-  private readonly metronomeBus: GainNode;
+  private playbackBus: GainNode;
+  private trumpetBus: GainNode;
+  private backingBus: GainNode;
+  private metronomeBus: GainNode;
   private readonly sfxBus: GainNode;
+  private readonly activePlaybackSources = new Set<AudioScheduledSourceNode>();
   private readonly trumpetWave: PeriodicWave;
   private readonly noiseBuffer: AudioBuffer;
   private a4Hz: TuningReferenceHz;
   private masterVolume = 0.85;
+  private backingDucked = false;
   private sfxEnabledState: boolean;
   private mutedState: boolean;
 
@@ -234,17 +240,11 @@ export class OnpuSynth {
     this.masterGain.gain.value = this.mutedState ? 0 : this.masterVolume;
     this.masterGain.connect(this.ctx.destination);
 
-    this.trumpetBus = this.ctx.createGain();
-    this.trumpetBus.gain.value = 0.72;
-    this.trumpetBus.connect(this.masterGain);
-
-    this.backingBus = this.ctx.createGain();
-    this.backingBus.gain.value = 0.45;
-    this.backingBus.connect(this.masterGain);
-
-    this.metronomeBus = this.ctx.createGain();
-    this.metronomeBus.gain.value = 0.75;
-    this.metronomeBus.connect(this.masterGain);
+    const buses = this.createPlaybackBuses();
+    this.playbackBus = buses.playbackBus;
+    this.trumpetBus = buses.trumpetBus;
+    this.backingBus = buses.backingBus;
+    this.metronomeBus = buses.metronomeBus;
 
     this.sfxBus = this.ctx.createGain();
     this.sfxBus.gain.value = this.sfxEnabledState ? OnpuSynth.SFX_BUS_GAIN : 0;
@@ -264,6 +264,10 @@ export class OnpuSynth {
 
   get muted(): boolean {
     return this.mutedState;
+  }
+
+  get activePlaybackSourceCount(): number {
+    return this.activePlaybackSources.size;
   }
 
   setTuningReference(a4Hz: TuningReferenceHz): void {
@@ -307,8 +311,51 @@ export class OnpuSynth {
    * so acoustic bleed never masks the student's trumpet or claps.
    */
   setBackingDucking(ducked: boolean): void {
-    const target = ducked ? 0.45 * 10 ** (-18 / 20) : 0.45;
+    this.backingDucked = ducked;
+    const target = this.getBackingBusGain();
     this.backingBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.04);
+  }
+
+  /**
+   * Immediately silence and cancel all scheduled musical playback (trumpet,
+   * reference claps/woodblock, metronome, and backing track) while leaving
+   * UI/game-juice SFX on `sfxBus` uninterrupted.
+   */
+  stopAllPlayback(): void {
+    const now = this.ctx.currentTime;
+    const oldPlaybackBus = this.playbackBus;
+
+    try {
+      if (typeof oldPlaybackBus.gain.cancelScheduledValues === 'function') {
+        oldPlaybackBus.gain.cancelScheduledValues(now);
+      }
+      oldPlaybackBus.gain.setValueAtTime(oldPlaybackBus.gain.value, now);
+      oldPlaybackBus.gain.linearRampToValueAtTime(0, now + 0.008);
+    } catch {
+      // Best-effort ramp-down; disconnecting below still guarantees silence.
+    }
+
+    try {
+      oldPlaybackBus.disconnect();
+    } catch {
+      // Ignore if already disconnected.
+    }
+
+    for (const source of this.activePlaybackSources) {
+      source.onended = null;
+      try {
+        source.stop();
+      } catch {
+        // Ignore sources that already ended or failed to start.
+      }
+    }
+    this.activePlaybackSources.clear();
+
+    const buses = this.createPlaybackBuses();
+    this.playbackBus = buses.playbackBus;
+    this.trumpetBus = buses.trumpetBus;
+    this.backingBus = buses.backingBus;
+    this.metronomeBus = buses.metronomeBus;
   }
 
   /**
@@ -337,7 +384,7 @@ export class OnpuSynth {
     const endTime = startTime + effectiveDur;
 
     // Main brass harmonic oscillator
-    const osc = this.ctx.createOscillator();
+    const osc = this.trackPlaybackSource(this.ctx.createOscillator());
     osc.setPeriodicWave(this.trumpetWave);
     osc.frequency.setValueAtTime(freqHz, startTime);
 
@@ -350,7 +397,7 @@ export class OnpuSynth {
     // Gentle delayed vibrato (~5.4 Hz, ±11 cents) on sustained tones > 0.38 s
     let vibOsc: OscillatorNode | null = null;
     if (effectiveDur > 0.38) {
-      vibOsc = this.ctx.createOscillator();
+      vibOsc = this.trackPlaybackSource(this.ctx.createOscillator());
       const vibGain = this.ctx.createGain();
       vibOsc.frequency.setValueAtTime(5.4, startTime);
       vibGain.gain.setValueAtTime(0, startTime);
@@ -396,7 +443,7 @@ export class OnpuSynth {
 
     // Subtle filtered breath/tongue transient on non-slurred attacks
     if (articulation !== 'slurred') {
-      const breath = this.ctx.createBufferSource();
+      const breath = this.trackPlaybackSource(this.ctx.createBufferSource());
       breath.buffer = this.noiseBuffer;
       const bp = this.ctx.createBiquadFilter();
       bp.type = 'bandpass';
@@ -426,7 +473,7 @@ export class OnpuSynth {
     for (let i = 0; i < tapOffsets.length; i++) {
       const t = startTime + (tapOffsets[i] ?? 0);
       const isFinal = i === tapOffsets.length - 1;
-      const src = this.ctx.createBufferSource();
+      const src = this.trackPlaybackSource(this.ctx.createBufferSource());
       src.buffer = this.noiseBuffer;
 
       const bp = this.ctx.createBiquadFilter();
@@ -458,7 +505,7 @@ export class OnpuSynth {
     dynamic: DynamicMarking | number = 'mf',
   ): void {
     const level = resolveDynamicGain(dynamic);
-    const osc = this.ctx.createOscillator();
+    const osc = this.trackPlaybackSource(this.ctx.createOscillator());
     osc.type = 'triangle';
     const baseFreq = isDownbeat ? 920 : 680;
     osc.frequency.setValueAtTime(baseFreq, startTime);
@@ -481,7 +528,7 @@ export class OnpuSynth {
    * allowing open-speaker clapping without metronome self-triggering.
    */
   playLowThudPulse(startTime: number, isDownbeat: boolean): void {
-    const osc = this.ctx.createOscillator();
+    const osc = this.trackPlaybackSource(this.ctx.createOscillator());
     osc.type = 'sine';
     const startFreq = isDownbeat ? 220 : 185;
     const endFreq = isDownbeat ? 135 : 120;
@@ -1085,8 +1132,8 @@ export class OnpuSynth {
     gainLevel: number,
   ): void {
     const carrierFreq = midiToHz(midi, a4Hz);
-    const carrier = this.ctx.createOscillator();
-    const mod = this.ctx.createOscillator();
+    const carrier = this.trackPlaybackSource(this.ctx.createOscillator());
+    const mod = this.trackPlaybackSource(this.ctx.createOscillator());
     const modGain = this.ctx.createGain();
     const env = this.ctx.createGain();
 
@@ -1121,7 +1168,7 @@ export class OnpuSynth {
     a4Hz: number,
     gainLevel: number,
   ): void {
-    const osc = this.ctx.createOscillator();
+    const osc = this.trackPlaybackSource(this.ctx.createOscillator());
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(midiToHz(midi, a4Hz), startTime);
 
@@ -1142,7 +1189,7 @@ export class OnpuSynth {
   }
 
   private playLightSnare(startTime: number, gainLevel: number): void {
-    const src = this.ctx.createBufferSource();
+    const src = this.trackPlaybackSource(this.ctx.createBufferSource());
     src.buffer = this.noiseBuffer;
 
     const hp = this.ctx.createBiquadFilter();
@@ -1162,7 +1209,7 @@ export class OnpuSynth {
   }
 
   private playHiHat(startTime: number, gainLevel: number): void {
-    const src = this.ctx.createBufferSource();
+    const src = this.trackPlaybackSource(this.ctx.createBufferSource());
     src.buffer = this.noiseBuffer;
 
     const hp = this.ctx.createBiquadFilter();
@@ -1179,6 +1226,49 @@ export class OnpuSynth {
     env.connect(this.backingBus);
     src.start(startTime);
     src.stop(startTime + 0.035);
+  }
+
+  private getBackingBusGain(): number {
+    return this.backingDucked
+      ? OnpuSynth.BACKING_BUS_GAIN * 10 ** (-18 / 20)
+      : OnpuSynth.BACKING_BUS_GAIN;
+  }
+
+  private createPlaybackBuses(): {
+    playbackBus: GainNode;
+    trumpetBus: GainNode;
+    backingBus: GainNode;
+    metronomeBus: GainNode;
+  } {
+    const playbackBus = this.ctx.createGain();
+    playbackBus.gain.value = 1;
+    playbackBus.connect(this.masterGain);
+
+    const trumpetBus = this.ctx.createGain();
+    trumpetBus.gain.value = OnpuSynth.TRUMPET_BUS_GAIN;
+    trumpetBus.connect(playbackBus);
+
+    const backingBus = this.ctx.createGain();
+    backingBus.gain.value = this.getBackingBusGain();
+    backingBus.connect(playbackBus);
+
+    const metronomeBus = this.ctx.createGain();
+    metronomeBus.gain.value = OnpuSynth.METRONOME_BUS_GAIN;
+    metronomeBus.connect(playbackBus);
+
+    return { playbackBus, trumpetBus, backingBus, metronomeBus };
+  }
+
+  private trackPlaybackSource<T extends AudioScheduledSourceNode>(source: T): T {
+    this.activePlaybackSources.add(source);
+    const prevOnEnded = source.onended;
+    source.onended = (event: Event) => {
+      this.activePlaybackSources.delete(source);
+      if (typeof prevOnEnded === 'function') {
+        prevOnEnded.call(source, event);
+      }
+    };
+    return source;
   }
 
   private buildTrumpetPeriodicWave(): PeriodicWave {

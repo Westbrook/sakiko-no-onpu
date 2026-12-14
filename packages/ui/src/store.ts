@@ -102,6 +102,9 @@ export interface CreatePracticeStoreOptions {
   readonly initialDailyXpGoal?: number;
   readonly initialStreakDays?: number;
   readonly initialLastPracticeDate?: string | null;
+  readonly initialShowPlayhead?: boolean;
+  readonly initialMetronomeEnabled?: boolean;
+  readonly initialDismissedTipIds?: readonly string[];
   readonly nowIso?: () => string;
 }
 
@@ -116,6 +119,8 @@ export interface PracticeStore {
   readonly showConcertBadge: Signal.State<boolean>;
   readonly showFingerings: Signal.State<boolean>;
   readonly showRhythmSyllables: Signal.State<boolean>;
+  readonly showPlayhead: Signal.State<boolean>;
+  readonly metronomeEnabled: Signal.State<boolean>;
   readonly modality: Signal.State<PracticeModality>;
   readonly scopeFilter: Signal.State<ScopeFilter>;
   readonly selectedSongId: Signal.State<string>;
@@ -139,6 +144,7 @@ export interface PracticeStore {
   readonly completedRhythmStages: SignalMap<string, readonly ThroughLineStage[]>;
   readonly completedTrumpetStages: SignalMap<string, readonly ThroughLineStage[]>;
   readonly keepsakes: SignalArray<KeepsakeRecord>;
+  readonly dismissedTipIds: SignalArray<string>;
 
   // Pure Signal.Computed derivations
   readonly selectedSong: Signal.Computed<ThroughLineSong | null>;
@@ -162,6 +168,10 @@ export interface PracticeStore {
   selectStage(stage: ThroughLineStage): void;
   selectEtude(etudeId: string | null): void;
   setTempoScale(scale: number): void;
+  dismissTip(tipId: string): void;
+  restoreAllTips(): void;
+  isTipDismissed(tipId: string): boolean;
+  isStageUnlocked(songId: string, stage: ThroughLineStage): boolean;
   recordAtomReview(atomId: string, rating: FsrsRating, nowIso?: string): FsrsCardState;
   markStageCompleted(
     songId: string,
@@ -328,6 +338,8 @@ export function createPracticeStore(
   const showConcertBadge = new Signal.State<boolean>(true);
   const showFingerings = new Signal.State<boolean>(true);
   const showRhythmSyllables = new Signal.State<boolean>(true);
+  const showPlayhead = new Signal.State<boolean>(options.initialShowPlayhead ?? true);
+  const metronomeEnabled = new Signal.State<boolean>(options.initialMetronomeEnabled ?? true);
   const modality = new Signal.State<PracticeModality>(options.initialModality ?? 'clap-read');
   const scopeFilter = new Signal.State<ScopeFilter>(options.initialScopeFilter ?? 'through-line');
   const selectedSongId = new Signal.State<string>(defaultSongId);
@@ -359,6 +371,15 @@ export function createPracticeStore(
   const completedRhythmStages = new SignalMap<string, readonly ThroughLineStage[]>();
   const completedTrumpetStages = new SignalMap<string, readonly ThroughLineStage[]>();
   const keepsakes = new SignalArray<KeepsakeRecord>([...(options.initialKeepsakes ?? [])]);
+  const dismissedTipIds = new SignalArray<string>([
+    ...new Set((options.initialDismissedTipIds ?? []).filter((id) => id.trim().length > 0)),
+  ]);
+
+  function getUnlockedStageForSong(songId: string): ThroughLineStage {
+    const completed = completedStages.get(songId) ?? [];
+    const highest = completed.length > 0 ? Math.max(...completed) : 0;
+    return Math.min(5, highest + 1) as ThroughLineStage;
+  }
 
   const selectedSong = new Signal.Computed<ThroughLineSong | null>(() => {
     const id = selectedSongId.get();
@@ -412,8 +433,7 @@ export function createPracticeStore(
     const completed = completedStages.get(songId) ?? [];
     const rhythmList = completedRhythmStages.get(songId) ?? [];
     const trumpetList = completedTrumpetStages.get(songId) ?? [];
-    const highest = completed.length > 0 ? Math.max(...completed) : 0;
-    const unlockedStage = Math.min(5, highest + 1) as ThroughLineStage;
+    const unlockedStage = getUnlockedStageForSong(songId);
 
     return {
       songId,
@@ -475,6 +495,8 @@ export function createPracticeStore(
     showConcertBadge,
     showFingerings,
     showRhythmSyllables,
+    showPlayhead,
+    metronomeEnabled,
     modality,
     scopeFilter,
     selectedSongId,
@@ -494,6 +516,7 @@ export function createPracticeStore(
     completedRhythmStages,
     completedTrumpetStages,
     keepsakes,
+    dismissedTipIds,
     selectedSong,
     selectedStageSpec,
     dueQueue,
@@ -528,12 +551,19 @@ export function createPracticeStore(
     selectSong(songId: string, stage?: ThroughLineStage): void {
       selectedEtudeId.set(null);
       selectedSongId.set(songId);
+      const unlocked = getUnlockedStageForSong(songId);
       if (stage !== undefined) {
-        selectedStage.set(stage);
+        selectedStage.set(Math.min(stage, unlocked) as ThroughLineStage);
+      } else if (selectedStage.get() > unlocked) {
+        selectedStage.set(unlocked);
       }
     },
 
     selectStage(stage: ThroughLineStage): void {
+      const unlocked = getUnlockedStageForSong(selectedSongId.get());
+      if (stage > unlocked) {
+        return;
+      }
       selectedEtudeId.set(null);
       selectedStage.set(stage);
     },
@@ -545,6 +575,28 @@ export function createPracticeStore(
     setTempoScale(scale: number): void {
       const clamped = Math.min(1.15, Math.max(0.55, Math.round(scale * 100) / 100));
       tempoScale.set(clamped);
+    },
+
+    dismissTip(tipId: string): void {
+      const trimmed = tipId.trim();
+      if (!trimmed) return;
+      if (!dismissedTipIds.includes(trimmed)) {
+        dismissedTipIds.push(trimmed);
+      }
+    },
+
+    restoreAllTips(): void {
+      if (dismissedTipIds.length > 0) {
+        dismissedTipIds.splice(0, dismissedTipIds.length);
+      }
+    },
+
+    isTipDismissed(tipId: string): boolean {
+      return dismissedTipIds.includes(tipId);
+    },
+
+    isStageUnlocked(songId: string, stage: ThroughLineStage): boolean {
+      return stage === 1 || stage <= getUnlockedStageForSong(songId);
     },
 
     recordAtomReview(atomId: string, rating: FsrsRating, nowIso?: string): FsrsCardState {
