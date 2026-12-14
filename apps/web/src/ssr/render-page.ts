@@ -85,18 +85,25 @@ export function resolveLocaleFromRequest(request: Request): Locale {
 
 const BASE_DOCUMENT_CSS = `
 html {
-  scroll-padding-top: 96px;
+  scroll-padding-top: 108px;
 }
 html, body {
   margin: 0;
   padding: 0;
   min-height: 100dvh;
-  background-color: var(--onpu-paper, #FFFDF8);
-  color: var(--onpu-ink, #1F1B2E);
+  background-color: var(--onpu-paper, #FFFBF4);
+  color: var(--onpu-ink, #3D2638);
+  font-family: var(--onpu-font-sans, 'Zen Maru Gothic', 'Hiragino Kaku Gothic ProN', 'BIZ UDPGothic', 'Noto Sans JP', system-ui, sans-serif);
   -webkit-font-smoothing: antialiased;
   text-size-adjust: 100%;
 }
 `;
+
+const ZEN_MARU_FONT_HEAD_HTML = [
+  '  <link rel="preconnect" href="https://fonts.googleapis.com" />',
+  '  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />',
+  '  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" />',
+].join('\n');
 
 /**
  * Render the complete SSR HTML document with Declarative Shadow DOM for `<onpu-app-shell>`.
@@ -112,8 +119,8 @@ export async function renderPage(options: RenderPageOptions = {}): Promise<strin
 
   const pageTitle =
     locale === 'ja'
-      ? '咲子の音符 — 手拍子・読譜＆B♭トランペット練習'
-      : "Sakiko's Notes — Rhythm, Reading & B♭ Trumpet Practice";
+      ? '咲子の音符 — ぼうけんマップ＆B♭トランペット音楽クエスト'
+      : "Sakiko's Notes — Rhythm Quest & B♭ Trumpet Adventure";
 
   return [
     '<!doctype html>',
@@ -121,7 +128,8 @@ export async function renderPage(options: RenderPageOptions = {}): Promise<strin
     '<head>',
     '  <meta charset="utf-8" />',
     '  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />',
-    '  <meta name="theme-color" content="#FFFDF8" />',
+    '  <meta name="theme-color" content="#F7F1FF" />',
+    ZEN_MARU_FONT_HEAD_HTML,
     '  <link rel="manifest" href="/manifest.json" />',
     `  <title>${pageTitle}</title>`,
     `  <style id="en-reve-tokens">${runtime.defaultTokensCss}</style>`,

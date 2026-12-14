@@ -9,6 +9,8 @@ import {
   type MicStreamHandle,
   OnpuSynth,
   requestRawMicStream,
+  type StarPopIndex,
+  type StarRating,
   TakeRecorder,
   TakeStorage,
 } from '@sakiko/audio';
@@ -49,12 +51,16 @@ export interface LivePracticeTelemetry {
   readonly targetWrittenMidi: number | null;
   readonly micErrorCode: MicErrorCode | null;
   readonly micActive: boolean;
+  readonly comboCount: number;
+  readonly maxCombo: number;
+  readonly feverActive: boolean;
 }
 
 export interface CompletedTakeResult {
   readonly diagnostics: SessionDiagnostics;
   readonly coaching: CoachingMessage;
   readonly recordingId?: string;
+  readonly maxCombo: number;
 }
 
 export interface StartTakeOptions {
@@ -182,6 +188,9 @@ export class PracticeSessionEngine {
   private currentValveLabel: ValveLabel = '0';
   private steadyFrames = 0;
   private calibrationTimerIds: number[] = [];
+  private sfxEnabled = true;
+  private comboCount = 0;
+  private maxCombo = 0;
 
   private telemetry: LivePracticeTelemetry = {
     phase: 'idle',
@@ -199,6 +208,9 @@ export class PracticeSessionEngine {
     targetWrittenMidi: null,
     micErrorCode: null,
     micActive: false,
+    comboCount: 0,
+    maxCombo: 0,
+    feverActive: false,
   };
 
   private readonly onTelemetry: (t: LivePracticeTelemetry) => void;
@@ -214,6 +226,15 @@ export class PracticeSessionEngine {
 
   getTelemetry(): LivePracticeTelemetry {
     return this.telemetry;
+  }
+
+  setSfxEnabled(enabled: boolean): void {
+    this.sfxEnabled = enabled;
+    this.synth?.setSfxEnabled(enabled);
+  }
+
+  isSfxEnabled(): boolean {
+    return this.sfxEnabled;
   }
 
   private emit(patch: Partial<LivePracticeTelemetry>): void {
@@ -236,13 +257,41 @@ export class PracticeSessionEngine {
     if (typeof globalThis.AudioContext === 'undefined') return null;
     if (!this.audioCtx) {
       this.audioCtx = new AudioContext();
-      this.synth = new OnpuSynth(this.audioCtx, { a4Hz: concertPitchHz });
+      this.synth = new OnpuSynth(this.audioCtx, {
+        a4Hz: concertPitchHz,
+        sfxEnabled: this.sfxEnabled,
+      });
     }
     if (this.audioCtx.state === 'suspended') {
       await this.audioCtx.resume();
     }
     this.synth?.setTuningReference(concertPitchHz);
+    this.synth?.setSfxEnabled(this.sfxEnabled);
     return this.synth ? { ctx: this.audioCtx, synth: this.synth } : null;
+  }
+
+  /**
+   * Play a subtle tactile candy pop when navigating map nodes or pressing action buttons.
+   */
+  async playButtonPop(concertPitchHz: 442 | 440 = 442): Promise<void> {
+    if (!this.sfxEnabled) return;
+    const audio = await this.ensureAudio(concertPitchHz);
+    if (!audio) return;
+    audio.synth.playButtonPop();
+  }
+
+  /**
+   * Play Angry Birds-style sequential star pop-in chimes followed by a Concert B♭ victory fanfare.
+   */
+  async playStarCelebration(stars: StarRating, concertPitchHz: 442 | 440 = 442): Promise<void> {
+    if (!this.sfxEnabled) return;
+    const audio = await this.ensureAudio(concertPitchHz);
+    if (!audio) return;
+    const base = audio.ctx.currentTime + 0.04;
+    for (let i = 1; i <= stars; i += 1) {
+      audio.synth.playStarPop(i as StarPopIndex, base + (i - 1) * 0.14);
+    }
+    audio.synth.playVictoryFanfare(stars, base + stars * 0.14 + 0.06);
   }
 
   /**
@@ -500,6 +549,9 @@ export class PracticeSessionEngine {
       centsOffset: null,
       clarity: 0,
       stabilityProgress: 0,
+      comboCount: 0,
+      maxCombo: 0,
+      feverActive: false,
     });
 
     this.startPlayheadLoop('recording', true);
@@ -514,12 +566,16 @@ export class PracticeSessionEngine {
     this.pendingPadDownMs = relativeMs;
 
     if (this.telemetry.phase !== 'recording' && this.telemetry.phase !== 'counting-in') {
+      if (this.sfxEnabled) {
+        this.synth?.playButtonPop();
+      }
       this.emit({ lastPadFeedback: 'hit', lastDynamic: 'mf' });
       return;
     }
 
     const feedback = this.classifyInstantFeedback(relativeMs);
-    this.emit({ lastPadFeedback: feedback, lastDynamic: 'mf' });
+    const combo = this.applyComboAndSfx(feedback);
+    this.emit({ lastPadFeedback: feedback, lastDynamic: 'mf', ...combo });
   }
 
   /**
@@ -579,6 +635,8 @@ export class PracticeSessionEngine {
       this.recordPadUp();
     }
 
+    const finalMaxCombo = this.maxCombo;
+
     let recordingId: string | undefined;
     if (this.takeRecorder?.isRecording) {
       try {
@@ -617,7 +675,7 @@ export class PracticeSessionEngine {
     );
 
     const coaching = await generateCoachingMessage(diagnostics, options.locale, this.aiAdapter);
-    return { diagnostics, coaching, recordingId };
+    return { diagnostics, coaching, recordingId, maxCombo: finalMaxCombo };
   }
 
   /**
@@ -683,6 +741,8 @@ export class PracticeSessionEngine {
     this.calibrationTimerIds = [];
     this.teardownMic();
     this.activeOptions = null;
+    this.comboCount = 0;
+    this.maxCombo = 0;
 
     this.emit({
       phase: 'idle',
@@ -691,7 +751,37 @@ export class PracticeSessionEngine {
       isSilentBar: false,
       micActive: false,
       micLevel: 0,
+      comboCount: 0,
+      maxCombo: 0,
+      feverActive: false,
     });
+  }
+
+  private applyComboAndSfx(feedback: 'hit' | 'early' | 'late' | 'rest-error'): {
+    comboCount: number;
+    maxCombo: number;
+    feverActive: boolean;
+  } {
+    if (feedback === 'rest-error') {
+      this.comboCount = 0;
+      if (this.sfxEnabled) {
+        this.synth?.playRestBoop();
+      }
+    } else if (feedback === 'hit') {
+      this.comboCount += 1;
+      this.maxCombo = Math.max(this.maxCombo, this.comboCount);
+      if (this.sfxEnabled) {
+        this.synth?.playComboChime(this.comboCount);
+      }
+    } else {
+      this.comboCount = 0;
+    }
+
+    return {
+      comboCount: this.comboCount,
+      maxCombo: this.maxCombo,
+      feverActive: this.comboCount >= 4,
+    };
   }
 
   private teardownMic(): void {
@@ -725,6 +815,7 @@ export class PracticeSessionEngine {
     if (msg.type === 'clap') {
       const dynLabel = normalizeDynamicToLabel(msg.event.dynamicLevel);
       const feedback = this.classifyInstantFeedback(relativeMs);
+      const combo = this.applyComboAndSfx(feedback);
       const normalizedVelocity = Math.max(
         0.2,
         Math.min(1.8, 10 ** (msg.event.relativeVelocityDb / 20)),
@@ -740,6 +831,7 @@ export class PracticeSessionEngine {
         lastDynamic: dynLabel,
         lastPadFeedback: feedback,
         micLevel: Math.min(1, Math.max(0.45, normalizedVelocity * 0.7)),
+        ...combo,
       });
       return;
     }
@@ -776,6 +868,19 @@ export class PracticeSessionEngine {
         }
       }
 
+      let comboPatch: Partial<LivePracticeTelemetry> = {};
+      if (isOnset) {
+        const rawFeedback = this.classifyInstantFeedback(relativeMs);
+        const pitchGood = centsOffset === null || Math.abs(centsOffset) <= 35;
+        const effectiveFeedback =
+          rawFeedback === 'rest-error'
+            ? 'rest-error'
+            : rawFeedback === 'hit' && pitchGood
+              ? 'hit'
+              : rawFeedback;
+        comboPatch = this.applyComboAndSfx(effectiveFeedback);
+      }
+
       this.emit({
         detectedHz: frame.f0Hz,
         clarity: frame.clarity,
@@ -783,6 +888,7 @@ export class PracticeSessionEngine {
         targetWrittenMidi,
         stabilityProgress: this.steadyFrames / 20,
         micLevel: Math.max(0, Math.min(1, (frame.rmsDb + 60) / 55)),
+        ...comboPatch,
       });
     }
   }
@@ -810,7 +916,7 @@ export class PracticeSessionEngine {
         bestDelta = delta;
       }
     }
-    if (Math.abs(bestDelta) <= 75) return 'hit';
+    if (Math.abs(bestDelta) <= 110) return 'hit';
     return bestDelta < 0 ? 'early' : 'late';
   }
 

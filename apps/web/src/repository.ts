@@ -5,7 +5,7 @@ import type {
   PracticeScopeMode,
   ThroughLineStage,
 } from '@sakiko/pedagogy';
-import type { KeepsakeRecord } from '@sakiko/ui';
+import type { KeepsakeRecord, StarCount } from '@sakiko/ui';
 
 export interface UserPreferences {
   readonly locale: Locale;
@@ -18,6 +18,7 @@ export interface UserPreferences {
   readonly selectedStage: ThroughLineStage;
   readonly scopeMode: PracticeScopeMode;
   readonly calibratedLatencyMs: number;
+  readonly sfxEnabled: boolean;
 }
 
 export interface PersistedStageProgress {
@@ -27,8 +28,17 @@ export interface PersistedStageProgress {
   readonly trumpet: readonly ThroughLineStage[];
 }
 
+export interface PersistedProgression {
+  readonly stageStars: Readonly<Record<string, StarCount>>;
+  readonly etudeStars: Readonly<Record<string, StarCount>>;
+  readonly prismXp: number;
+  readonly dailyXp: number;
+  readonly streakDays: number;
+  readonly lastPracticeDate: string | null;
+}
+
 export interface PracticeSnapshot {
-  readonly schemaVersion: 1;
+  readonly schemaVersion: 1 | 2;
   readonly exportedAt: string;
   readonly learnerId: string;
   readonly deviceId: string;
@@ -37,6 +47,12 @@ export interface PracticeSnapshot {
   readonly stageProgress: readonly PersistedStageProgress[];
   readonly keepsakes: readonly KeepsakeRecord[];
   readonly events: readonly PracticeEvent[];
+  readonly stageStars: Readonly<Record<string, StarCount>>;
+  readonly etudeStars: Readonly<Record<string, StarCount>>;
+  readonly prismXp: number;
+  readonly dailyXp: number;
+  readonly streakDays: number;
+  readonly lastPracticeDate: string | null;
 }
 
 export interface PracticeRepository {
@@ -48,6 +64,7 @@ export interface PracticeRepository {
   saveStageProgress(progress: PersistedStageProgress): Promise<void>;
   saveKeepsakes(keepsakes: readonly KeepsakeRecord[]): Promise<void>;
   savePreferences(prefs: Partial<UserPreferences>): Promise<void>;
+  saveProgression(progression: PersistedProgression): Promise<void>;
   exportKeepsakeJson(): Promise<string>;
   importKeepsakeJson(jsonText: string): Promise<PracticeSnapshot>;
 }
@@ -58,6 +75,15 @@ const STORE_EVENTS = 'events';
 const STORE_FSRS = 'fsrs';
 const STORE_STAGES = 'stages';
 const STORE_META = 'meta';
+
+const EMPTY_PROGRESSION: PersistedProgression = {
+  stageStars: {},
+  etudeStars: {},
+  prismXp: 0,
+  dailyXp: 0,
+  streakDays: 0,
+  lastPracticeDate: null,
+};
 
 /**
  * Generate a time-ordered UUIDv7 string (RFC 9562) for idempotent event logs.
@@ -110,10 +136,90 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function sanitizeStarCount(value: unknown): StarCount {
+  const num = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : 0;
+  if (num >= 3) return 3;
+  if (num >= 2) return 2;
+  if (num >= 1) return 1;
+  return 0;
+}
+
+function sanitizeStarRecord(raw: unknown): Record<string, StarCount> {
+  if (!isRecord(raw)) return {};
+  const result: Record<string, StarCount> = {};
+  for (const [key, val] of Object.entries(raw)) {
+    result[key] = sanitizeStarCount(val);
+  }
+  return result;
+}
+
+function sanitizeNonNegInt(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.floor(value));
+}
+
+function sanitizeDateString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
+}
+
+function sanitizeProgression(raw: unknown): PersistedProgression {
+  if (!isRecord(raw)) return { ...EMPTY_PROGRESSION };
+  return {
+    stageStars: sanitizeStarRecord(raw.stageStars),
+    etudeStars: sanitizeStarRecord(raw.etudeStars),
+    prismXp: sanitizeNonNegInt(raw.prismXp),
+    dailyXp: sanitizeNonNegInt(raw.dailyXp),
+    streakDays: sanitizeNonNegInt(raw.streakDays),
+    lastPracticeDate: sanitizeDateString(raw.lastPracticeDate),
+  };
+}
+
+function mergeStarRecords(
+  current: Readonly<Record<string, StarCount>>,
+  incoming: Readonly<Record<string, StarCount>>,
+): Record<string, StarCount> {
+  const merged: Record<string, StarCount> = { ...current };
+  for (const [key, stars] of Object.entries(incoming)) {
+    const prev = merged[key] ?? 0;
+    merged[key] = Math.max(stars, prev) as StarCount;
+  }
+  return merged;
+}
+
+function mergeProgression(
+  current: PersistedProgression,
+  incoming: PersistedProgression,
+): PersistedProgression {
+  let lastPracticeDate = current.lastPracticeDate;
+  let dailyXp = current.dailyXp;
+
+  if (incoming.lastPracticeDate !== null) {
+    if (lastPracticeDate === null || incoming.lastPracticeDate > lastPracticeDate) {
+      lastPracticeDate = incoming.lastPracticeDate;
+      dailyXp = incoming.dailyXp;
+    } else if (incoming.lastPracticeDate === lastPracticeDate) {
+      dailyXp = Math.max(current.dailyXp, incoming.dailyXp);
+    }
+  } else if (lastPracticeDate === null) {
+    dailyXp = Math.max(current.dailyXp, incoming.dailyXp);
+  }
+
+  return {
+    stageStars: mergeStarRecords(current.stageStars, incoming.stageStars),
+    etudeStars: mergeStarRecords(current.etudeStars, incoming.etudeStars),
+    prismXp: Math.max(current.prismXp, incoming.prismXp),
+    dailyXp,
+    streakDays: Math.max(current.streakDays, incoming.streakDays),
+    lastPracticeDate,
+  };
+}
+
 function parseSnapshotJson(jsonText: string): PracticeSnapshot {
   const parsed: unknown = JSON.parse(jsonText);
-  if (!isRecord(parsed) || parsed.schemaVersion !== 1) {
-    throw new Error('Invalid .onpu.json file: expected schemaVersion 1');
+  if (!isRecord(parsed) || (parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2)) {
+    throw new Error('Invalid .onpu.json file: expected schemaVersion 1 or 2');
   }
   const fsrsCards = Array.isArray(parsed.fsrsCards) ? (parsed.fsrsCards as FsrsCardState[]) : [];
   const stageProgress = Array.isArray(parsed.stageProgress)
@@ -124,9 +230,10 @@ function parseSnapshotJson(jsonText: string): PracticeSnapshot {
   const preferences = isRecord(parsed.preferences)
     ? (parsed.preferences as Partial<UserPreferences>)
     : {};
+  const progression = sanitizeProgression(parsed);
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt:
       typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
     learnerId:
@@ -137,6 +244,12 @@ function parseSnapshotJson(jsonText: string): PracticeSnapshot {
     stageProgress,
     keepsakes,
     events,
+    stageStars: progression.stageStars,
+    etudeStars: progression.etudeStars,
+    prismXp: progression.prismXp,
+    dailyXp: progression.dailyXp,
+    streakDays: progression.streakDays,
+    lastPracticeDate: progression.lastPracticeDate,
   };
 }
 
@@ -148,6 +261,7 @@ class MemoryPracticeRepository implements PracticeRepository {
   private readonly stages = new Map<string, PersistedStageProgress>();
   private keepsakes: KeepsakeRecord[] = [];
   private readonly events = new Map<string, PracticeEvent>();
+  private progression: PersistedProgression = { ...EMPTY_PROGRESSION };
 
   constructor(learnerId?: string, deviceId?: string) {
     this.learnerId = learnerId ?? `learner-${generateUuidV7()}`;
@@ -156,7 +270,7 @@ class MemoryPracticeRepository implements PracticeRepository {
 
   async loadSnapshot(): Promise<PracticeSnapshot> {
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       exportedAt: new Date().toISOString(),
       learnerId: this.learnerId,
       deviceId: this.deviceId,
@@ -165,6 +279,12 @@ class MemoryPracticeRepository implements PracticeRepository {
       stageProgress: Array.from(this.stages.values()),
       keepsakes: [...this.keepsakes],
       events: Array.from(this.events.values()),
+      stageStars: { ...this.progression.stageStars },
+      etudeStars: { ...this.progression.etudeStars },
+      prismXp: this.progression.prismXp,
+      dailyXp: this.progression.dailyXp,
+      streakDays: this.progression.streakDays,
+      lastPracticeDate: this.progression.lastPracticeDate,
     };
   }
 
@@ -186,6 +306,10 @@ class MemoryPracticeRepository implements PracticeRepository {
 
   async savePreferences(prefs: Partial<UserPreferences>): Promise<void> {
     this.preferences = { ...this.preferences, ...prefs };
+  }
+
+  async saveProgression(progression: PersistedProgression): Promise<void> {
+    this.progression = sanitizeProgression(progression);
   }
 
   async exportKeepsakeJson(): Promise<string> {
@@ -212,6 +336,14 @@ class MemoryPracticeRepository implements PracticeRepository {
     for (const ev of imported.events) {
       this.events.set(ev.id, ev);
     }
+    this.progression = mergeProgression(this.progression, {
+      stageStars: imported.stageStars,
+      etudeStars: imported.etudeStars,
+      prismXp: imported.prismXp,
+      dailyXp: imported.dailyXp,
+      streakDays: imported.streakDays,
+      lastPracticeDate: imported.lastPracticeDate,
+    });
     return this.loadSnapshot();
   }
 }
@@ -287,15 +419,18 @@ class IndexedDbPracticeRepository implements PracticeRepository {
 
   async loadSnapshot(): Promise<PracticeSnapshot> {
     try {
-      const [events, fsrsCards, stageProgress, preferences, keepsakes] = await Promise.all([
-        this.getAll<PracticeEvent>(STORE_EVENTS),
-        this.getAll<FsrsCardState>(STORE_FSRS),
-        this.getAll<PersistedStageProgress>(STORE_STAGES),
-        this.getMeta<Partial<UserPreferences>>('preferences'),
-        this.getMeta<KeepsakeRecord[]>('keepsakes'),
-      ]);
+      const [events, fsrsCards, stageProgress, preferences, keepsakes, rawProgression] =
+        await Promise.all([
+          this.getAll<PracticeEvent>(STORE_EVENTS),
+          this.getAll<FsrsCardState>(STORE_FSRS),
+          this.getAll<PersistedStageProgress>(STORE_STAGES),
+          this.getMeta<Partial<UserPreferences>>('preferences'),
+          this.getMeta<KeepsakeRecord[]>('keepsakes'),
+          this.getMeta<PersistedProgression>('progression'),
+        ]);
+      const progression = sanitizeProgression(rawProgression);
       return {
-        schemaVersion: 1,
+        schemaVersion: 2,
         exportedAt: new Date().toISOString(),
         learnerId: this.learnerId,
         deviceId: this.deviceId,
@@ -304,6 +439,12 @@ class IndexedDbPracticeRepository implements PracticeRepository {
         stageProgress,
         keepsakes: keepsakes ?? [],
         events,
+        stageStars: progression.stageStars,
+        etudeStars: progression.etudeStars,
+        prismXp: progression.prismXp,
+        dailyXp: progression.dailyXp,
+        streakDays: progression.streakDays,
+        lastPracticeDate: progression.lastPracticeDate,
       };
     } catch {
       return this.fallback.loadSnapshot();
@@ -351,6 +492,15 @@ class IndexedDbPracticeRepository implements PracticeRepository {
     }
   }
 
+  async saveProgression(progression: PersistedProgression): Promise<void> {
+    const clean = sanitizeProgression(progression);
+    try {
+      await this.putItem(STORE_META, { key: 'progression', value: clean });
+    } catch {
+      await this.fallback.saveProgression(clean);
+    }
+  }
+
   async exportKeepsakeJson(): Promise<string> {
     const snapshot = await this.loadSnapshot();
     return JSON.stringify(snapshot, null, 2);
@@ -378,6 +528,25 @@ class IndexedDbPracticeRepository implements PracticeRepository {
     for (const ev of imported.events) {
       await this.appendEvent(ev);
     }
+    const mergedProgression = mergeProgression(
+      {
+        stageStars: current.stageStars,
+        etudeStars: current.etudeStars,
+        prismXp: current.prismXp,
+        dailyXp: current.dailyXp,
+        streakDays: current.streakDays,
+        lastPracticeDate: current.lastPracticeDate,
+      },
+      {
+        stageStars: imported.stageStars,
+        etudeStars: imported.etudeStars,
+        prismXp: imported.prismXp,
+        dailyXp: imported.dailyXp,
+        streakDays: imported.streakDays,
+        lastPracticeDate: imported.lastPracticeDate,
+      },
+    );
+    await this.saveProgression(mergedProgression);
     return this.loadSnapshot();
   }
 }

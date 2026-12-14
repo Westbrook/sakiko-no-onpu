@@ -7,16 +7,24 @@ import {
   type Locale,
   type PracticeModality,
   type RubyText,
+  type ScoreTimelineEvent,
   type ThroughLineStage,
   type ValveNumber,
 } from '@sakiko/pedagogy';
 import {
   createPracticeStore,
   type KeepsakeRecord,
+  type LearnerRankInfo,
+  type MascotMood,
+  type OnpuMapLaunchStageDetail,
+  type OnpuMapSelectSongDetail,
   type OnpuValvesChangeDetail,
   type PracticeStore,
   type ScopeFilter,
   SignalWatcherController,
+  type SongStarsSummary,
+  type StarCount,
+  type TakeRewardResult,
 } from '@sakiko/ui';
 import { css, html, LitElement, nothing } from 'lit';
 import {
@@ -26,11 +34,82 @@ import {
 } from './practice-engine.ts';
 import { createPracticeRepository, generateUuidV7, type PracticeRepository } from './repository.ts';
 
-type ActiveTab = 'practice' | 'rhythm-studio' | 'album';
+type ActiveTab = 'quest-map' | 'practice' | 'rhythm-studio' | 'album';
 type GordonStep = 1 | 2 | 3 | 4;
 
 interface CustomChangeEvent<T = unknown> extends Event {
   detail?: { value?: T; checked?: boolean; pressed?: boolean };
+}
+
+interface SongEmblemSummary {
+  readonly completedCount: number;
+  readonly rhythmSeeds: number;
+  readonly trumpetSeeds: number;
+  readonly stage: ThroughLineStage;
+}
+
+function deriveSyllableForEvent(ev: ScoreTimelineEvent, locale: Locale): string {
+  if (ev.kind === 'rest') {
+    if (locale === 'ja') {
+      return ev.durationBeats >= 2 ? 'ウンウン' : 'ウン';
+    }
+    return 'shh';
+  }
+
+  if (ev.isTiedContinuation) {
+    return locale === 'ja' ? 'ー' : '-';
+  }
+
+  if (locale === 'ja') {
+    if (ev.tuplet) return 'タ';
+    if (ev.durationBeats >= 3.5) return 'ターーーー';
+    if (ev.durationBeats >= 2.75) return 'ターーー';
+    if (ev.durationBeats >= 1.75) return 'ターー';
+    if (ev.durationBeats >= 1.25) return 'ター';
+    if (ev.durationBeats >= 0.75) return 'タン';
+    if (ev.durationBeats >= 0.35) return 'タ';
+    return 'チ';
+  }
+
+  const beatNum = Math.floor(ev.beatInMeasure) + 1;
+  const frac = ev.beatInMeasure - Math.floor(ev.beatInMeasure);
+  if (ev.tuplet) {
+    if (frac < 0.08) return String(beatNum);
+    return frac < 0.5 ? 'trip' : 'let';
+  }
+  if (frac >= 0.4 && frac <= 0.6) return '&';
+  if (frac >= 0.18 && frac < 0.4) return 'e';
+  if (frac > 0.6) return 'a';
+  return String(beatNum);
+}
+
+/**
+ * Derive a rhythm syllable (`ja`) or beat count (`en`) for every notated event
+ * across the entire score timeline so bars 3–4 always render complete syllables
+ * alongside bars 1–2. Preserves authored arrays when they already cover all events.
+ */
+export function deriveRhythmSyllablesForExercise(exercise: ExerciseSpec, locale: Locale): string[] {
+  const timeline = buildScoreTimeline(exercise.scoreHtml, {
+    tempoBpm: exercise.tempoBpm,
+    transposeSemitones: exercise.transposeSemitones,
+  });
+
+  // Deduplicate repeated passes so indices align 1-to-1 with engraved <music-staff> events
+  const notatedEvents: ScoreTimelineEvent[] = [];
+  const seen = new Set<string>();
+  for (const ev of timeline) {
+    const key = `${ev.measureIndex}:${ev.beatInMeasure.toFixed(4)}:${ev.kind}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    notatedEvents.push(ev);
+  }
+
+  const authored = locale === 'ja' ? exercise.rhythmSyllablesJa : exercise.rhythmCountsEn;
+  if (authored && authored.length >= notatedEvents.length && notatedEvents.length > 0) {
+    return authored.slice(0, notatedEvents.length);
+  }
+
+  return notatedEvents.map((ev) => deriveSyllableForEvent(ev, locale));
 }
 
 function readEventString(e: Event): string | null {
@@ -85,19 +164,18 @@ const APP_TITLE_RUBY: RubyText = {
   en: "Sakiko's Notes",
 };
 
-const STUDIO_HEADING_RUBY: RubyText = {
-  ja: '手拍子・読譜スタジオ',
+const DOJO_HEADING_RUBY: RubyText = {
+  ja: '手拍子道場ノート',
   jaRuby: [
     { text: '手拍子', rt: 'てびょうし' },
-    { text: '・' },
-    { text: '読譜', rt: 'どくふ' },
-    { text: 'スタジオ' },
+    { text: '道場', rt: 'どうじょう' },
+    { text: 'ノート' },
   ],
-  en: 'Rhythm & Reading Studio',
+  en: 'Clap Dojo Practice Notebooks',
 };
 
-const STUDIO_SUBTITLE_RUBY: RubyText = {
-  ja: 'トランペットを持たずに、手拍子・ホールド・楽譜の地図だけでリズム力と読譜力をきたえよう！',
+const DOJO_SUBTITLE_RUBY: RubyText = {
+  ja: 'トランペットを持たずに、手拍子・ホールド・楽譜の地図だけで★3マスターをめざそう！',
   jaRuby: [
     { text: 'トランペットを' },
     { text: '持', rt: 'も' },
@@ -107,25 +185,96 @@ const STUDIO_SUBTITLE_RUBY: RubyText = {
     { text: '楽譜', rt: 'がくふ' },
     { text: 'の' },
     { text: '地図', rt: 'ちず' },
-    { text: 'だけでリズム' },
-    { text: '力', rt: 'りょく' },
-    { text: 'と' },
-    { text: '読譜力', rt: 'どくふりょく' },
-    { text: 'をきたえよう！' },
+    { text: 'だけで★3マスターをめざそう！' },
   ],
-  en: 'Train pure rhythm, ties, rests, and score roadmaps horn-free with clapping and sustain-pad drills.',
+  en: 'Train rhythm, ties, rests, and score roadmaps horn-free and collect 3 stars on every notebook!',
+};
+
+const DOJO_PIP_MSG_RUBY: RubyText = {
+  ja: '音を出せない夜でも大丈夫！手拍子ノートで★3を集めると、トランペットもぐんぐん上手になるよ！',
+  jaRuby: [
+    { text: '音', rt: 'おと' },
+    { text: 'を' },
+    { text: '出', rt: 'だ' },
+    { text: 'せない' },
+    { text: '夜', rt: 'よる' },
+    { text: 'でも' },
+    { text: '大丈夫', rt: 'だいじょうぶ' },
+    { text: '！' },
+    { text: '手拍子', rt: 'てびょうし' },
+    { text: 'ノートで★3を' },
+    { text: '集', rt: 'あつ' },
+    { text: 'めると、トランペットもぐんぐん' },
+    { text: '上手', rt: 'じょうず' },
+    { text: 'になるよ！' },
+  ],
+  en: 'Even on quiet evenings, collecting 3 stars in these clap notebooks boosts your trumpet sight-reading!',
 };
 
 const ALBUM_HEADING_RUBY: RubyText = {
-  ja: 'きろく＆キープセイク・アルバム',
-  jaRuby: [{ text: 'きろく＆キープセイク・アルバム' }],
-  en: 'Progress & Keepsake Album',
+  ja: 'プリズム・アルバム',
+  jaRuby: [{ text: 'プリズム・アルバム' }],
+  en: 'Prism Scrapbook Album',
+};
+
+const LISTEN_PIP_MSG_RUBY: RubyText = {
+  ja: 'お手本のリズムとメロディをよくきいて、頭の中でいっしょに歌ってみよう！',
+  jaRuby: [
+    { text: 'お手本', rt: 'おてほん' },
+    { text: 'のリズムとメロディをよくきいて、' },
+    { text: '頭', rt: 'あたま' },
+    { text: 'の' },
+    { text: '中', rt: 'なか' },
+    { text: 'でいっしょに' },
+    { text: '歌', rt: 'うた' },
+    { text: 'ってみよう！' },
+  ],
+  en: 'Listen closely to the groove and sing the rhythm inside your head!',
+};
+
+const FEVER_PIP_MSG_RUBY: RubyText = {
+  ja: 'プリズム・フィーバー！そのままキラキラの拍にのっていこう！',
+  jaRuby: [
+    { text: 'プリズム・フィーバー！そのままキラキラの' },
+    { text: '拍', rt: 'はく' },
+    { text: 'にのっていこう！' },
+  ],
+  en: 'PRISM FEVER! Keep sparkling right on the beat!',
+};
+
+const REST_PIP_MSG_RUBY: RubyText = {
+  ja: 'おやすみ（休符）は「ウン」と心で数えてガマンだよ！つぎの拍で復活しよう！',
+  jaRuby: [
+    { text: 'おやすみ（' },
+    { text: '休符', rt: 'きゅうふ' },
+    { text: '）は「ウン」と' },
+    { text: '心', rt: 'こころ' },
+    { text: 'で' },
+    { text: '数', rt: 'かぞ' },
+    { text: 'えてガマンだよ！つぎの' },
+    { text: '拍', rt: 'はく' },
+    { text: 'で' },
+    { text: '復活', rt: 'ふっかつ' },
+    { text: 'しよう！' },
+  ],
+  en: 'Freeze silently on rests — count "shh" in your head and jump right back in!',
+};
+
+const PLAYING_PIP_MSG_RUBY: RubyText = {
+  ja: 'いいちょうし！拍のまんなかをねらってコンボをつなげよう！',
+  jaRuby: [
+    { text: 'いいちょうし！' },
+    { text: '拍', rt: 'はく' },
+    { text: 'のまんなかをねらってコンボをつなげよう！' },
+  ],
+  en: 'Awesome groove! Aim right for the center of each beat to chain your combo!',
 };
 
 /**
  * Root application shell `<onpu-app-shell>` for `sakiko-no-onpu`.
- * SSR-compatible LitElement powered by `@sakiko/ui` Signals, `@en-reve/elements`,
- * `@sakiko/pedagogy`, `@sakiko/audio`, and `@sakiko/content-prism-fanfare`.
+ * Precure × Angry Birds × Duolingo musical adventure built with Lit SSR + DSD,
+ * `@sakiko/ui` Signals & components, `@en-reve/elements`, `@sakiko/pedagogy`,
+ * `@sakiko/audio`, and `@sakiko/content-prism-fanfare`.
  */
 export class OnpuAppShell extends LitElement {
   static override properties = {
@@ -135,10 +284,12 @@ export class OnpuAppShell extends LitElement {
     metronomeEnabled: { state: true },
     useMicInClapMode: { state: true },
     silentPreviewSound: { state: true },
+    sfxEnabled: { state: true },
     settingsOpen: { state: true },
     pressedValves: { state: true },
     telemetry: { state: true },
     lastTake: { state: true },
+    lastTakeReward: { state: true },
     retryCount: { state: true },
     calibratedLatencyMs: { state: true },
     calibrationStatus: { state: true },
@@ -151,9 +302,11 @@ export class OnpuAppShell extends LitElement {
   declare metronomeEnabled: boolean;
   declare useMicInClapMode: boolean;
   declare silentPreviewSound: boolean;
+  declare sfxEnabled: boolean;
   declare settingsOpen: boolean;
   declare pressedValves: readonly ValveNumber[];
   declare lastTake: CompletedTakeResult | null;
+  declare lastTakeReward: TakeRewardResult | null;
   declare retryCount: number;
   declare calibratedLatencyMs: number;
   declare calibrationStatus: string;
@@ -181,7 +334,19 @@ export class OnpuAppShell extends LitElement {
     dueQueue: ReturnType<PracticeStore['dueQueue']['get']>;
     readingFluencyScore: number;
     trumpetFluencyScore: number;
-    keepsakesCount: number;
+    totalStars: number;
+    maxStars: number;
+    prismXp: number;
+    dailyXp: number;
+    dailyXpGoal: number;
+    dailyGoalPercent: number;
+    streakDays: number;
+    learnerRank: LearnerRankInfo;
+    songStarsMap: Record<string, SongStarsSummary>;
+    unlockedStagesMap: Record<string, ThroughLineStage>;
+    etudeStarsMap: Record<string, StarCount>;
+    songEmblemsMap: Record<string, SongEmblemSummary>;
+    keepsakes: readonly KeepsakeRecord[];
   }>;
   private readonly repo: PracticeRepository;
   private readonly engine: PracticeSessionEngine;
@@ -190,14 +355,16 @@ export class OnpuAppShell extends LitElement {
   constructor() {
     super();
     this.initialLocale = 'ja';
-    this.activeTab = 'practice';
+    this.activeTab = 'quest-map';
     this.gordonStep = 1;
     this.metronomeEnabled = true;
     this.useMicInClapMode = false;
     this.silentPreviewSound = true;
+    this.sfxEnabled = true;
     this.settingsOpen = false;
     this.pressedValves = [];
     this.lastTake = null;
+    this.lastTakeReward = null;
     this.retryCount = 0;
     this.calibratedLatencyMs = 0;
     this.calibrationStatus = '';
@@ -218,32 +385,82 @@ export class OnpuAppShell extends LitElement {
       targetWrittenMidi: null,
       micErrorCode: null,
       micActive: false,
+      comboCount: 0,
+      maxCombo: 0,
+      feverActive: false,
     };
     this.store = createPracticeStore(PRISM_FANFARE_PACK, {
       initialLocale: this.initialLocale,
     });
-    this.storeView = new SignalWatcherController(this, () => ({
-      locale: this.store.locale.get(),
-      furiganaEnabled: this.store.furiganaEnabled.get(),
-      concertPitchHz: this.store.concertPitchHz.get(),
-      showConcertBadge: this.store.showConcertBadge.get(),
-      showFingerings: this.store.showFingerings.get(),
-      showRhythmSyllables: this.store.showRhythmSyllables.get(),
-      modality: this.store.modality.get(),
-      scopeFilter: this.store.scopeFilter.get(),
-      selectedSong: this.store.selectedSong.get(),
-      selectedStage: this.store.selectedStage.get(),
-      selectedStageSpec: this.store.selectedStageSpec.get(),
-      selectedEtudeId: this.store.selectedEtudeId.get(),
-      activeExercise: this.store.activeExercise.get(),
-      tempoScale: this.store.tempoScale.get(),
-      disappearingMetronome: this.store.disappearingMetronome.get(),
-      throughLineProgress: this.store.throughLineProgress.get(),
-      dueQueue: this.store.dueQueue.get(),
-      readingFluencyScore: this.store.readingFluencyScore.get(),
-      trumpetFluencyScore: this.store.trumpetFluencyScore.get(),
-      keepsakesCount: this.store.keepsakes.length,
-    }));
+    this.storeView = new SignalWatcherController(this, () => {
+      const songStarsMap: Record<string, SongStarsSummary> = {};
+      const unlockedStagesMap: Record<string, ThroughLineStage> = {};
+      const songEmblemsMap: Record<string, SongEmblemSummary> = {};
+
+      for (const song of this.store.pack.throughLines) {
+        const stars = this.store.getSongStars(song.id);
+        songStarsMap[song.id] = stars;
+        const completed = this.store.completedStages.get(song.id) ?? [];
+        const rhythmList = this.store.completedRhythmStages.get(song.id) ?? [];
+        const trumpetList = this.store.completedTrumpetStages.get(song.id) ?? [];
+        const highestStarStage = ([1, 2, 3, 4, 5] as const).reduce<number>(
+          (acc, st) => (stars.byStage[st].best > 0 ? Math.max(acc, st) : acc),
+          0,
+        );
+        const highestCompleted = completed.length > 0 ? Math.max(...completed) : 0;
+        const unlocked = Math.min(
+          5,
+          Math.max(highestCompleted, highestStarStage) + 1,
+        ) as ThroughLineStage;
+        unlockedStagesMap[song.id] = unlocked;
+        songEmblemsMap[song.id] = {
+          completedCount: completed.length,
+          rhythmSeeds: Math.min(5, rhythmList.length),
+          trumpetSeeds: Math.min(5, trumpetList.length),
+          stage: unlocked,
+        };
+      }
+
+      const etudeStarsMap: Record<string, StarCount> = {};
+      for (const etude of PRISM_RHYTHM_ETUDES) {
+        etudeStarsMap[etude.id] = this.store.etudeStars.get(etude.id) ?? 0;
+      }
+
+      return {
+        locale: this.store.locale.get(),
+        furiganaEnabled: this.store.furiganaEnabled.get(),
+        concertPitchHz: this.store.concertPitchHz.get(),
+        showConcertBadge: this.store.showConcertBadge.get(),
+        showFingerings: this.store.showFingerings.get(),
+        showRhythmSyllables: this.store.showRhythmSyllables.get(),
+        modality: this.store.modality.get(),
+        scopeFilter: this.store.scopeFilter.get(),
+        selectedSong: this.store.selectedSong.get(),
+        selectedStage: this.store.selectedStage.get(),
+        selectedStageSpec: this.store.selectedStageSpec.get(),
+        selectedEtudeId: this.store.selectedEtudeId.get(),
+        activeExercise: this.store.activeExercise.get(),
+        tempoScale: this.store.tempoScale.get(),
+        disappearingMetronome: this.store.disappearingMetronome.get(),
+        throughLineProgress: this.store.throughLineProgress.get(),
+        dueQueue: this.store.dueQueue.get(),
+        readingFluencyScore: this.store.readingFluencyScore.get(),
+        trumpetFluencyScore: this.store.trumpetFluencyScore.get(),
+        totalStars: this.store.totalStars.get(),
+        maxStars: this.store.maxStars.get(),
+        prismXp: this.store.prismXp.get(),
+        dailyXp: this.store.dailyXp.get(),
+        dailyXpGoal: this.store.dailyXpGoal.get(),
+        dailyGoalPercent: this.store.dailyGoalPercent.get(),
+        streakDays: this.store.streakDays.get(),
+        learnerRank: this.store.learnerRank.get(),
+        songStarsMap,
+        unlockedStagesMap,
+        etudeStarsMap,
+        songEmblemsMap,
+        keepsakes: [...this.store.keepsakes],
+      };
+    });
     this.repo = createPracticeRepository();
     this.engine = new PracticeSessionEngine(
       (next) => {
@@ -255,16 +472,17 @@ export class OnpuAppShell extends LitElement {
     );
   }
 
-  static styles = css`
+  static override styles = css`
     :host {
       display: block;
       min-height: 100dvh;
-      color: var(--onpu-ink, #1f1b2e);
+      color: var(--onpu-ink, #3d2638);
       background:
-        radial-gradient(circle at 12% 0%, rgba(232, 67, 124, 0.08), transparent 42%),
-        radial-gradient(circle at 88% 4%, rgba(18, 168, 216, 0.09), transparent 44%),
-        var(--onpu-paper, #fffdf8);
-      font-family: var(--onpu-font-sans, system-ui, sans-serif);
+        radial-gradient(circle at 8% 4%, rgba(245, 78, 162, 0.1) 0%, transparent 38%),
+        radial-gradient(circle at 92% 6%, rgba(22, 184, 229, 0.1) 0%, transparent 40%),
+        radial-gradient(circle at 50% 96%, rgba(142, 86, 242, 0.08) 0%, transparent 45%),
+        var(--onpu-paper, #fffbf4);
+      font-family: var(--onpu-font-sans, 'Zen Maru Gothic', system-ui, sans-serif);
       line-break: strict;
       box-sizing: border-box;
     }
@@ -288,43 +506,96 @@ export class OnpuAppShell extends LitElement {
       overscroll-behavior: none;
     }
 
-    /* Top Header */
+    /* ============================================================
+     * Precure Lavender-Brick Header + Perforated Scalloped Ribbon
+     * ============================================================ */
     .top-header {
       position: sticky;
       top: 0;
-      z-index: 20;
-      background: rgba(255, 253, 248, 0.92);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--onpu-border, #eadee6);
+      z-index: 25;
+      background-color: var(--onpu-brick-lavender, #f7f1ff);
+      background-image:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(247, 241, 255, 0.92) 55%, rgba(255, 236, 246, 0.94) 100%),
+        repeating-linear-gradient(
+          0deg,
+          transparent 0px,
+          transparent 19px,
+          rgba(142, 86, 242, 0.11) 19px,
+          rgba(142, 86, 242, 0.11) 20px
+        ),
+        repeating-linear-gradient(
+          90deg,
+          transparent 0px,
+          transparent 43px,
+          rgba(142, 86, 242, 0.09) 43px,
+          rgba(142, 86, 242, 0.09) 44px
+        );
+      backdrop-filter: blur(10px);
+      border-bottom: 2px solid var(--onpu-border, #f2d8e6);
+      box-shadow: 0 4px 16px rgba(105, 48, 195, 0.08);
     }
 
-    @media (max-width: 680px) {
+    /* Perforated scalloped pastel-pink lace trim (Precure signature!) */
+    .scallop-ribbon {
+      position: relative;
+      height: 14px;
+      width: 100%;
+      background-color: #f54ea2;
+      background-image:
+        linear-gradient(90deg, #ff72b6 0%, #f54ea2 32%, #a26ef8 68%, #47c9f0 100%);
+      overflow: hidden;
+    }
+
+    .scallop-ribbon::before {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      top: 3px;
+      height: 4px;
+      background-image: radial-gradient(circle, rgba(255, 255, 255, 0.92) 1.6px, transparent 2px);
+      background-size: 16px 4px;
+      background-repeat: repeat-x;
+    }
+
+    .scallop-ribbon::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      bottom: -5px;
+      height: 10px;
+      background-image: radial-gradient(circle at 8px 10px, #f7f1ff 6px, transparent 6.6px);
+      background-size: 16px 10px;
+      background-repeat: repeat-x;
+    }
+
+    @media (max-width: 780px) {
       .top-header {
         position: static;
       }
     }
 
     .control-bar,
-    .song-hero,
-    .gordon-bar,
-    .transport-card,
+    .arena-strip,
+    .candy-play-deck,
+    .assist-drawer,
+    .spotlight-card,
     en-segmented-control,
-    en-progress-steps,
     en-button,
-    en-toggle-button {
-      scroll-margin-top: 96px;
+    en-toggle-button,
+    button {
+      scroll-margin-top: 118px;
     }
 
     .header-inner {
-      max-width: 1160px;
+      max-width: 1200px;
       margin-inline: auto;
-      padding-block: 10px;
+      padding-block: 10px 12px;
       padding-inline: 16px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px 14px;
     }
 
     .brand {
@@ -334,221 +605,726 @@ export class OnpuAppShell extends LitElement {
       min-width: 0;
     }
 
-    .brand-spark {
-      width: 34px;
-      height: 34px;
+    .brand-emblem {
+      width: 42px;
+      height: 42px;
       flex-shrink: 0;
       display: grid;
       place-items: center;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #e8437c 0%, #12a8d8 60%, #e5a91a 100%);
-      color: #ffffff;
-      box-shadow: var(--onpu-shadow-sm);
+      border-radius: 15px;
+      border: 2px solid #ffffff;
+      background: linear-gradient(135deg, #f54ea2 0%, #8e56f2 55%, #16b8e5 100%);
+      color: #fff6b8;
+      box-shadow:
+        0 3px 0 rgba(196, 29, 114, 0.45),
+        0 6px 14px rgba(142, 86, 242, 0.24);
+    }
+
+    .brand-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
     }
 
     .brand-title {
       margin: 0;
-      font-family: var(--onpu-font-display, system-ui, sans-serif);
-      font-size: 1.25rem;
-      font-weight: 800;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 1.32rem;
+      font-weight: 900;
       letter-spacing: -0.01em;
-      color: var(--onpu-ink, #1f1b2e);
+      color: var(--onpu-ink, #3d2638);
       line-height: 1.25;
+      text-shadow: var(--onpu-sticker-shadow);
     }
 
-    .brand-sub {
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: var(--onpu-coral-strong, #c7245e);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+    .brand-sub-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      align-self: flex-start;
+      padding: 1px 8px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: var(--onpu-rainbow-pill);
+      color: var(--onpu-ink, #3d2638);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.68rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+    }
+
+    /* Compact Adventure HUD Bar */
+    .adventure-hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 34px;
+      padding: 4px 10px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: #ffffff;
+      border: 1.5px solid var(--onpu-border, #f2d8e6);
+      box-shadow: 0 2px 0 rgba(105, 48, 195, 0.12);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.78rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--onpu-ink, #3d2638);
+      white-space: nowrap;
+    }
+
+    .hud-pill[data-kind='streak'] {
+      background: #fff6f2;
+      border-color: #f6b69d;
+      color: #a62c1c;
+    }
+
+    .hud-pill[data-kind='stars'] {
+      background: var(--onpu-brick-buttercream, #fff8e6);
+      border-color: #e6ba53;
+      color: #7c5200;
+    }
+
+    .hud-pill[data-kind='xp'] {
+      background: #eefbff;
+      border-color: #93daf0;
+      color: #08617e;
+      gap: 6px;
+    }
+
+    .hud-pill[data-kind='rank'] {
+      background: var(--onpu-lace-pink, #ffe8f3);
+      border-color: #f3a4cd;
+      color: #9f155b;
+    }
+
+    .hud-xp-mini {
+      display: inline-block;
+      width: 34px;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(10, 122, 158, 0.18);
+      overflow: hidden;
+    }
+
+    .hud-xp-fill {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #16b8e5 0%, #8e56f2 100%);
+      transition: width var(--onpu-duration-fast, 160ms) var(--onpu-ease-out);
     }
 
     .header-controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
     }
 
     .lang-toggle {
-      min-width: 132px;
+      min-width: 124px;
     }
 
-    /* Main Content Container */
+    .settings-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* ============================================================
+     * Main Shell & 4 Joyful Precure Tabs
+     * ============================================================ */
     .main-shell {
       flex: 1;
       width: 100%;
-      max-width: 1160px;
+      max-width: 1200px;
       margin-inline: auto;
-      padding-block: 16px 32px;
+      padding-block: 16px 40px;
       padding-inline: 16px;
     }
 
     .nav-tabs {
       width: 100%;
+      max-width: 100%;
+      display: block;
+      --en-tab-selected-background: #c41d72;
+      --en-tab-selected-color: #ffffff;
+      --en-tab-indicator-color: #f2b729;
+      --en-tab-hover-background: #ffe8f3;
+      --en-tab-hover-color: #c41d72;
+      --en-tab-pressed-scale: 0.96;
+      --en-color-line: #f2d8e6;
+    }
+
+    .nav-tabs en-tab {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-weight: 800;
+      border-radius: 9999px;
+    }
+
+    .tab-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
     }
 
     .tab-content {
-      padding-top: 16px;
+      padding-top: 18px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 18px;
+      min-width: 0;
     }
 
-    /* Control Strip & Through-Line Header */
-    .control-bar {
+    @media (max-width: 640px) {
+      .main-shell {
+        padding-inline: 12px;
+      }
+
+      .tab-label {
+        font-size: 0.82rem;
+        gap: 4px;
+      }
+
+      .tab-icon {
+        width: 14px;
+        height: 14px;
+      }
+    }
+
+    /* ============================================================
+     * Shared 3D Glossy Candy CTA Buttons (WCAG AA >= 4.9:1)
+     * ============================================================ */
+    .candy-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 10px 20px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      border: 2px solid rgba(255, 255, 255, 0.72);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.96rem;
+      font-weight: 900;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      text-decoration: none;
+      overflow: hidden;
+      transition:
+        transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
+        box-shadow var(--onpu-duration-instant, 90ms) ease-out,
+        filter var(--onpu-duration-instant, 90ms) ease-out;
+    }
+
+    .candy-btn::before {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 14px;
+      right: 14px;
+      height: 36%;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 100%);
+      pointer-events: none;
+    }
+
+    .candy-btn:active:not(:disabled) {
+      transform: translateY(3px) scale(0.96);
+    }
+
+    .candy-btn:focus-visible {
+      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline-offset: 3px;
+    }
+
+    .candy-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .candy-btn-primary {
+      background-color: #c41d72;
+      background-image: linear-gradient(180deg, #d8247e 0%, #c41d72 52%, #7d36d6 100%);
+      color: #ffffff;
+      box-shadow:
+        0 5px 0 #7b1450,
+        0 10px 22px rgba(196, 29, 114, 0.28);
+    }
+
+    .candy-btn-primary:active:not(:disabled) {
+      box-shadow: 0 2px 0 #7b1450;
+    }
+
+    .candy-btn-cyan {
+      background-color: #0a7a9e;
+      background-image: linear-gradient(180deg, #0d8db8 0%, #0a7a9e 100%);
+      color: #ffffff;
+      box-shadow:
+        0 5px 0 #065069,
+        0 8px 18px rgba(10, 122, 158, 0.24);
+    }
+
+    .candy-btn-cyan:active:not(:disabled) {
+      box-shadow: 0 2px 0 #065069;
+    }
+
+    .candy-btn-mint {
+      background-color: #0e7d52;
+      background-image: linear-gradient(180deg, #118e5e 0%, #0e7d52 100%);
+      color: #ffffff;
+      box-shadow:
+        0 5px 0 #095236,
+        0 8px 18px rgba(14, 125, 82, 0.26);
+    }
+
+    .candy-btn-mint:active:not(:disabled) {
+      box-shadow: 0 2px 0 #095236;
+    }
+
+    .candy-btn-ghost {
+      background-color: #ffffff;
+      background-image: linear-gradient(180deg, #ffffff 0%, #fdf6fc 100%);
+      color: var(--onpu-ink, #3d2638);
+      border-color: var(--onpu-border, #f2d8e6);
+      box-shadow: 0 4px 0 #e2c7da;
+    }
+
+    .candy-btn-ghost:active:not(:disabled) {
+      box-shadow: 0 1px 0 #e2c7da;
+    }
+
+    .candy-btn-hero {
+      width: 100%;
+      min-height: 56px;
+      font-size: 1.08rem;
+      padding: 12px 24px;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .candy-btn:hover:not(:disabled) {
+        filter: brightness(1.04);
+        transform: translateY(-1px);
+      }
+    }
+
+    /* ============================================================
+     * Tab 1: Quest Map (ぼうけんマップ)
+     * ============================================================ */
+    .route-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       padding: 12px 16px;
-      border-radius: var(--onpu-radius-md, 16px);
-      background: var(--onpu-surface, #ffffff);
-      border: 1px solid var(--onpu-border, #eadee6);
+      border-radius: var(--onpu-radius-md, 18px);
+      background: linear-gradient(180deg, #ffffff 0%, #fcf7ff 100%);
+      border: 2px solid var(--onpu-border, #f2d8e6);
       box-shadow: var(--onpu-shadow-sm);
     }
 
-    .song-hero {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      align-items: center;
-      gap: 16px;
-      padding: 16px 20px;
-      border-radius: var(--onpu-radius-lg, 24px);
-      background: var(--onpu-surface, #ffffff);
-      border: 1px solid var(--onpu-border, #eadee6);
-      box-shadow: var(--onpu-shadow-sm);
-    }
-
-    @media (max-width: 680px) {
-      .song-hero {
-        grid-template-columns: 1fr;
-        justify-items: center;
-        text-align: center;
-      }
-    }
-
-    .song-hero-body {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      min-width: 0;
-      width: 100%;
-    }
-
-    .song-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .song-pill {
+    .route-kicker {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      min-height: 44px;
-      padding: 6px 14px;
-      border-radius: var(--onpu-radius-pill, 9999px);
-      border: 1.5px solid var(--onpu-border, #eadee6);
-      background: var(--onpu-paper, #fffdf8);
-      color: var(--onpu-ink, #1f1b2e);
-      font-family: inherit;
-      font-size: 0.9rem;
-      font-weight: 700;
-      cursor: pointer;
-      touch-action: manipulation;
-      user-select: none;
-      transition:
-        transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
-        border-color var(--onpu-duration-instant, 90ms) ease,
-        background-color var(--onpu-duration-instant, 90ms) ease;
-    }
-
-    .song-pill:active {
-      transform: scale(0.96);
-    }
-
-    .song-pill[aria-pressed='true'] {
-      border-color: var(--onpu-coral-strong, #c7245e);
-      background: var(--onpu-coral-soft, rgba(232, 67, 124, 0.12));
-      color: var(--onpu-coral-strong, #c7245e);
-    }
-
-    .song-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      flex-shrink: 0;
-    }
-
-    .story-beat {
-      margin: 0;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.92rem;
-      color: var(--onpu-ink-muted, #5c5470);
-      line-height: 1.5;
+      font-weight: 800;
+      color: var(--onpu-orchid-strong, #6930c3);
     }
 
-    /* Gordon 4-Step Bar */
-    .gordon-bar {
+    .quest-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 18px;
+      align-items: start;
     }
 
-    @media (max-width: 680px) {
-      .gordon-bar {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    @media (max-width: 960px) {
+      .quest-grid {
+        grid-template-columns: 1fr;
       }
     }
 
-    .gordon-step {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      min-height: 44px;
-      padding: 8px 10px;
-      border-radius: var(--onpu-radius-sm, 10px);
-      border: 1px solid var(--onpu-border, #eadee6);
-      background: var(--onpu-surface, #ffffff);
-      color: var(--onpu-ink-muted, #5c5470);
-      font-family: inherit;
-      font-size: 0.85rem;
-      font-weight: 700;
-      cursor: pointer;
-      touch-action: manipulation;
-      user-select: none;
-      transition:
-        transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
-        border-color var(--onpu-duration-instant, 90ms) ease,
-        background-color var(--onpu-duration-instant, 90ms) ease;
-    }
-
-    .gordon-step:active {
-      transform: scale(0.96);
-    }
-
-    .gordon-step[data-active='true'] {
-      border-color: var(--onpu-sky-strong, #0b7fa8);
-      background: var(--onpu-sky-soft, rgba(18, 168, 216, 0.14));
-      color: var(--onpu-sky-strong, #0b7fa8);
-    }
-
-    /* Transport & Practice Controls */
-    .transport-card {
-      padding: 16px;
-      border-radius: var(--onpu-radius-md, 16px);
-      background: var(--onpu-surface, #ffffff);
-      border: 1px solid var(--onpu-border, #eadee6);
-      box-shadow: var(--onpu-shadow-sm);
+    /* Right Spotlight Card: Gold-double-framed Precure parchment */
+    .spotlight-card {
+      position: relative;
       display: flex;
       flex-direction: column;
       gap: 14px;
+      padding: 20px;
+      border-radius: 26px;
+      border: 2.5px solid var(--onpu-gold-rim, #d49514);
+      background:
+        radial-gradient(circle at 92% 8%, rgba(245, 78, 162, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 10% 92%, rgba(22, 184, 229, 0.12) 0%, transparent 42%),
+        var(--onpu-paper, #fffbf4);
+      box-shadow:
+        inset 0 0 0 3px #ffffff,
+        inset 0 0 0 4.5px rgba(212, 149, 20, 0.35),
+        var(--onpu-shadow-md);
+      overflow: hidden;
+      min-width: 0;
     }
 
-    .transport-row {
+    .spotlight-card::before {
+      content: '';
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline: 0;
+      height: 6px;
+      background: var(--onpu-rainbow-pill);
+    }
+
+    .spotlight-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .spotlight-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 12px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: var(--onpu-rainbow-pill);
+      color: var(--onpu-ink, #3d2638);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.76rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+
+    .spotlight-stars {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.78rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #7c5200;
+      padding: 3px 10px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: var(--onpu-brick-buttercream, #fff8e6);
+      border: 1.5px solid rgba(212, 149, 20, 0.4);
+    }
+
+    .spotlight-title {
+      margin: 0;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 1.24rem;
+      font-weight: 900;
+      color: var(--onpu-ink, #3d2638);
+      line-height: 1.3;
+      text-wrap: balance;
+    }
+
+    .spotlight-sub {
+      margin: 2px 0 0;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--onpu-ink-muted, #6b5066);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-preview-box {
+      min-width: 0;
+      border-radius: 18px;
+    }
+
+    /* ============================================================
+     * Tab 2: Live Play Stage Arena (ステージ演奏)
+     * ============================================================ */
+    .arena-strip {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 24px;
+      border: 2px solid var(--onpu-gold-rim, #d49514);
+      background: linear-gradient(180deg, #ffffff 0%, #fcf6ff 100%);
+      box-shadow:
+        inset 0 0 0 2px #ffffff,
+        var(--onpu-shadow-sm);
+    }
+
+    .arena-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .arena-left-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .back-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 6px 14px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      border: 1.5px solid var(--onpu-border, #f2d8e6);
+      background: #ffffff;
+      color: var(--onpu-ink, #3d2638);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 3px 0 #e6cde0;
+      transition: transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out);
+    }
+
+    .back-pill:active {
+      transform: translateY(2px) scale(0.96);
+    }
+
+    .back-pill:focus-visible {
+      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline-offset: 2px;
+    }
+
+    .stage-rainbow-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background-color: #fff4b8;
+      background-image: var(--onpu-rainbow-pill);
+      color: var(--onpu-ink, #3d2638);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.94rem;
+      font-weight: 900;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 6px rgba(61, 38, 56, 0.08);
+    }
+
+    .arena-right-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Compact Stage 1-5 Gem Quick Switcher */
+    .stage-gems {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 6px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: var(--onpu-brick-lavender, #f7f1ff);
+      border: 1.5px solid #e4d4f8;
+    }
+
+    .stage-gem-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 40px;
+      min-height: 40px;
+      padding: 0 8px;
+      border-radius: 9999px;
+      border: 2px solid transparent;
+      background: #ffffff;
+      color: var(--onpu-ink, #3d2638);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.84rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 2px 0 rgba(105, 48, 195, 0.16);
+      transition:
+        transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
+        background-color var(--onpu-duration-instant, 90ms) ease-out,
+        border-color var(--onpu-duration-instant, 90ms) ease-out;
+    }
+
+    .stage-gem-btn:active {
+      transform: scale(0.96);
+    }
+
+    .stage-gem-btn:focus-visible {
+      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline-offset: 2px;
+    }
+
+    .stage-gem-btn[data-cleared='true'] {
+      background: var(--onpu-brick-buttercream, #fff8e6);
+      border-color: #e6ba53;
+      color: #7c5200;
+    }
+
+    .stage-gem-btn[aria-current='step'] {
+      background: linear-gradient(180deg, #d8247e 0%, #c41d72 100%);
+      border-color: #f2b729;
+      color: #ffffff;
+      box-shadow: 0 3px 0 #7b1450;
+    }
+
+    /* Live Combo / Fever Pop Badge */
+    .combo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 38px;
+      padding: 5px 14px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: #f7f1ff;
+      border: 2px solid #d9c4f7;
+      color: var(--onpu-orchid-strong, #6930c3);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.86rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      transition:
+        transform var(--onpu-duration-fast, 160ms) var(--onpu-ease-out),
+        background-color var(--onpu-duration-fast, 160ms) ease-out;
+    }
+
+    .combo-badge[data-active='true'] {
+      background: #c41d72;
+      border-color: #ffe44d;
+      color: #ffffff;
+      box-shadow: 0 3px 12px rgba(196, 29, 114, 0.34);
+      transform: scale(1.04);
+    }
+
+    .combo-badge[data-fever='true'] {
+      background-color: #fff4b8;
+      background-image: var(--onpu-rainbow-pill);
+      border-color: #d49514;
+      color: #3d2638;
+      box-shadow: 0 4px 16px rgba(242, 183, 41, 0.42);
+      transform: scale(1.07);
+    }
+
+    /* Duolingo-style Live Beat Energy Progress Bar */
+    .energy-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .energy-label {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--onpu-ink-muted, #6b5066);
+      white-space: nowrap;
+    }
+
+    .energy-track {
+      position: relative;
+      height: 14px;
+      border-radius: 9999px;
+      background: #efe6f8;
+      border: 1.5px solid #e1cef5;
+      overflow: hidden;
+    }
+
+    .energy-fill {
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #19b87a 0%, #16b8e5 48%, #f54ea2 100%);
+      transition: width 90ms linear;
+      position: relative;
+    }
+
+    .energy-fill::after {
+      content: '';
+      position: absolute;
+      inset: 2px 4px auto 4px;
+      height: 4px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.5);
+    }
+
+    .energy-fill[data-fever='true'] {
+      background: var(--onpu-rainbow-pill);
+    }
+
+    .energy-readout {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.8rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: var(--onpu-ink, #3d2638);
+      min-width: 72px;
+      text-align: end;
+    }
+
+    /* Pipon Mini-Prompt + 3-Way Modality Switch Row */
+    .coach-modality-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) auto;
+      align-items: center;
+      gap: 14px;
+    }
+
+    @media (max-width: 860px) {
+      .coach-modality-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .modality-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    @media (max-width: 860px) {
+      .modality-wrap {
+        align-items: stretch;
+      }
+    }
+
+    /* Candy Play Deck */
+    .candy-play-deck {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px 18px;
+      border-radius: 24px;
+      background: linear-gradient(180deg, #ffffff 0%, #fff8fc 100%);
+      border: 2px solid var(--onpu-border, #f2d8e6);
+      box-shadow: var(--onpu-shadow-sm);
+    }
+
+    .play-deck-main {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -556,30 +1332,136 @@ export class OnpuAppShell extends LitElement {
       gap: 12px;
     }
 
-    .transport-actions {
+    .play-deck-actions {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .gordon-pills {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .gordon-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 36px;
+      padding: 4px 11px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      border: 1.5px solid var(--onpu-border, #f2d8e6);
+      background: #ffffff;
+      color: var(--onpu-ink-muted, #6b5066);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out);
+    }
+
+    .gordon-chip:active {
+      transform: scale(0.96);
+    }
+
+    .gordon-chip[data-active='true'] {
+      border-color: var(--onpu-cyan-strong, #0a7a9e);
+      background: #e6f8fe;
+      color: #08617e;
+    }
+
+    /* Collapsible Assist Tools Drawer (<details>) */
+    .assist-drawer {
+      border-radius: 18px;
+      border: 1.5px dashed rgba(142, 86, 242, 0.35);
+      background: var(--onpu-brick-lavender, #f7f1ff);
+      overflow: hidden;
+    }
+
+    .assist-summary {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 46px;
+      padding: 10px 16px;
+      cursor: pointer;
+      user-select: none;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--onpu-orchid-strong, #6930c3);
+    }
+
+    .assist-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .assist-summary:focus-visible {
+      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline-offset: -3px;
+    }
+
+    .assist-summary-left {
+      display: inline-flex;
       align-items: center;
       gap: 8px;
     }
 
+    .assist-summary-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.82rem;
+      color: var(--onpu-ink, #3d2638);
+    }
+
+    .assist-chevron {
+      transition: transform var(--onpu-duration-fast, 160ms) var(--onpu-ease-out);
+    }
+
+    .assist-drawer[open] .assist-chevron {
+      transform: rotate(180deg);
+    }
+
+    .assist-body {
+      padding: 12px 16px 16px;
+      border-top: 1px solid rgba(142, 86, 242, 0.18);
+      background: rgba(255, 255, 255, 0.78);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
     .tempo-group {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 12px;
-      min-width: 240px;
-      flex: 1 1 240px;
-      max-width: 360px;
+    }
+
+    .tempo-slider-wrap {
+      flex: 1 1 220px;
+      max-width: 380px;
     }
 
     .bpm-readout {
       font-variant-numeric: tabular-nums;
-      font-weight: 800;
+      font-weight: 900;
       font-size: 0.92rem;
-      color: var(--onpu-ink, #1f1b2e);
+      color: var(--onpu-ink, #3d2638);
+      padding: 4px 12px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: var(--onpu-brick-buttercream, #fff8e6);
+      border: 1.5px solid rgba(212, 149, 20, 0.35);
       white-space: nowrap;
-      min-width: 96px;
-      text-align: end;
     }
 
     .toggles-row {
@@ -607,146 +1489,283 @@ export class OnpuAppShell extends LitElement {
     }
 
     .mic-notice {
-      padding: 10px 14px;
-      border-radius: var(--onpu-radius-sm, 10px);
-      background: var(--onpu-gold-soft, rgba(229, 169, 26, 0.16));
-      border: 1px solid rgba(184, 128, 11, 0.35);
-      color: var(--onpu-ink, #1f1b2e);
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: var(--onpu-brick-buttercream, #fff8e6);
+      border: 1.5px solid #d49514;
+      color: var(--onpu-ink, #3d2638);
       font-size: 0.88rem;
-      line-height: 1.45;
+      font-weight: 700;
+      line-height: 1.5;
     }
 
-    /* Post-Take Feedback Card */
-    .feedback-card {
-      padding: 18px 20px;
-      border-radius: var(--onpu-radius-lg, 24px);
-      background: var(--onpu-surface, #ffffff);
-      border: 1.5px solid var(--onpu-coral-soft, rgba(232, 67, 124, 0.28));
-      box-shadow: var(--onpu-shadow-md);
+    /* ============================================================
+     * Tab 3: Clap Dojo (手拍子道場 — Spiral-Bound Precure Notebooks!)
+     * ============================================================ */
+    .section-banner {
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      animation: feedback-in var(--onpu-duration-celebrate, 380ms) var(--onpu-ease-out);
-    }
-
-    @keyframes feedback-in {
-      from {
-        opacity: 0;
-        transform: translateY(6px) scale(0.98);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-
-    .feedback-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
       gap: 10px;
     }
 
-    .feedback-metrics {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .accuracy-pill {
-      font-size: 1.35rem;
-      font-weight: 900;
-      color: var(--onpu-coral-strong, #c7245e);
-    }
-
-    .feedback-headline {
-      margin: 0;
-      font-size: 1.08rem;
-      font-weight: 800;
-      color: var(--onpu-ink, #1f1b2e);
-    }
-
-    .feedback-advice {
-      margin: 0;
-      font-size: 0.95rem;
-      color: var(--onpu-ink, #1f1b2e);
-      line-height: 1.6;
-    }
-
-    .feedback-next {
-      margin: 0;
-      font-size: 0.88rem;
-      color: var(--onpu-sky-strong, #0b7fa8);
-      font-weight: 700;
-    }
-
-    .feedback-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      padding-top: 4px;
-    }
-
-    /* Studio & Album Grids */
     .section-heading {
       margin: 0;
-      font-family: var(--onpu-font-display, system-ui, sans-serif);
-      font-size: 1.3rem;
-      font-weight: 800;
-      color: var(--onpu-ink, #1f1b2e);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 1.38rem;
+      font-weight: 900;
+      color: var(--onpu-ink, #3d2638);
+      text-shadow: var(--onpu-sticker-shadow);
+      text-wrap: balance;
     }
 
     .section-sub {
-      margin: 4px 0 0;
+      margin: 0;
       font-size: 0.92rem;
-      color: var(--onpu-ink-muted, #5c5470);
+      font-weight: 600;
+      color: var(--onpu-ink-muted, #6b5066);
+      text-wrap: pretty;
     }
 
     .cards-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+      gap: 24px 18px;
+      padding-top: 10px;
     }
 
-    .etude-card {
-      padding: 16px;
-      border-radius: var(--onpu-radius-md, 16px);
-      background: var(--onpu-surface, #ffffff);
-      border: 1px solid var(--onpu-border, #eadee6);
-      box-shadow: var(--onpu-shadow-sm);
+    /* Authentic Precure Spiral-Bound Practice Notebook Card */
+    .notebook-card {
+      position: relative;
       display: flex;
       flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 28px 18px 18px;
+      border-radius: 18px 18px 22px 22px;
+      border: 2px solid #e6a9c8;
+      background-color: #fffdf8;
+      background-image: repeating-linear-gradient(
+        180deg,
+        transparent 0px,
+        transparent 27px,
+        rgba(245, 78, 162, 0.08) 27px,
+        rgba(245, 78, 162, 0.08) 28px
+      );
+      box-shadow:
+        6px 6px 0 #f7b7d8,
+        0 10px 22px rgba(196, 29, 114, 0.12);
+      transition: transform var(--onpu-duration-fast, 160ms) var(--onpu-ease-out);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .notebook-card:hover {
+        transform: translateY(-2px);
+      }
+    }
+
+    /* Metallic Gold Spiral Rings across top edge */
+    .notebook-card::before {
+      content: '';
+      position: absolute;
+      top: -11px;
+      left: 18px;
+      right: 18px;
+      height: 22px;
+      background-image:
+        linear-gradient(180deg, #fff3b0 0%, #f2b729 48%, #b87b00 100%);
+      background-size: 7px 18px;
+      mask-image: repeating-linear-gradient(90deg, #000 0px, #000 7px, transparent 7px, transparent 22px);
+      -webkit-mask-image: repeating-linear-gradient(90deg, #000 0px, #000 7px, transparent 7px, transparent 22px);
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
+    /* Punched spiral holes */
+    .notebook-card::after {
+      content: '';
+      position: absolute;
+      top: 10px;
+      left: 16px;
+      right: 16px;
+      height: 8px;
+      background-image: radial-gradient(circle, #8a5678 3px, transparent 3.4px);
+      background-size: 22px 8px;
+      background-repeat: repeat-x;
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .notebook-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .notebook-rainbow-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background-color: #fff4b8;
+      background-image: var(--onpu-rainbow-pill);
+      color: var(--onpu-ink, #3d2638);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.76rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .star-trio {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px 8px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: var(--onpu-brick-buttercream, #fff8e6);
+      border: 1.5px solid rgba(212, 149, 20, 0.45);
+    }
+
+    .etude-title {
+      margin: 10px 0 0;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 1.04rem;
+      font-weight: 900;
+      color: var(--onpu-ink, #3d2638);
+    }
+
+    .etude-tip {
+      margin: 6px 0 0;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--onpu-ink-muted, #6b5066);
+      line-height: 1.55;
+    }
+
+    .notebook-cta {
+      width: 100%;
+    }
+
+    /* ============================================================
+     * Tab 4: Prism Album (プリズムアルバム — Magical Scrapbook)
+     * ============================================================ */
+    .album-top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
       justify-content: space-between;
       gap: 12px;
     }
 
-    .etude-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
+    .trophy-hero {
+      position: relative;
+      padding: 22px 24px;
+      border-radius: 26px;
+      border: 2.5px solid var(--onpu-gold-rim, #d49514);
+      background: var(--onpu-cosmos-bg);
+      color: #ffffff;
+      box-shadow:
+        inset 0 0 0 2px rgba(255, 255, 255, 0.16),
+        var(--onpu-shadow-lg);
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 18px;
       align-items: center;
+      overflow: hidden;
     }
 
-    .etude-title {
-      margin: 0;
-      font-size: 1.02rem;
-      font-weight: 800;
+    @media (max-width: 780px) {
+      .trophy-hero {
+        grid-template-columns: 1fr;
+      }
     }
 
-    .etude-tip {
-      margin: 0;
+    .rank-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 12px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: var(--onpu-gold-gradient);
+      color: #3d2638;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.78rem;
+      font-weight: 900;
+    }
+
+    .rank-title {
+      margin: 8px 0 4px;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 1.5rem;
+      font-weight: 900;
+      color: #ffffff;
+    }
+
+    .rank-sub {
+      margin: 0 0 12px;
       font-size: 0.86rem;
-      color: var(--onpu-ink-muted, #5c5470);
-      line-height: 1.5;
+      color: #f3e6ff;
+      font-variant-numeric: tabular-nums;
     }
 
+    .rank-progress-track {
+      height: 12px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.2);
+      overflow: hidden;
+    }
+
+    .rank-progress-fill {
+      height: 100%;
+      border-radius: inherit;
+      background: var(--onpu-rainbow-pill);
+    }
+
+    .trophy-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 480px) {
+      .trophy-stats-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .trophy-stat-box {
+      padding: 12px 10px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1.5px solid rgba(255, 232, 166, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .trophy-stat-val {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 1.18rem;
+      font-weight: 900;
+      color: #fff6c2;
+    }
+
+    .trophy-stat-lbl {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #f3e6ff;
+    }
+
+    /* Dual-Pillar Jewel Fluency Cards */
     .fluency-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
+      gap: 16px;
     }
 
     @media (max-width: 680px) {
@@ -756,38 +1775,54 @@ export class OnpuAppShell extends LitElement {
     }
 
     .fluency-card {
-      padding: 18px;
-      border-radius: var(--onpu-radius-md, 16px);
-      background: var(--onpu-surface, #ffffff);
-      border: 1px solid var(--onpu-border, #eadee6);
+      padding: 18px 20px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #ffffff 0%, #fffaf6 100%);
+      border: 2px solid var(--onpu-border, #f2d8e6);
       box-shadow: var(--onpu-shadow-sm);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
+    }
+
+    .fluency-card[data-pillar='trumpet'] {
+      border-color: #bfe8f7;
+      background: linear-gradient(180deg, #ffffff 0%, #f4fcff 100%);
     }
 
     .fluency-header {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
       gap: 8px;
     }
 
+    .fluency-title-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-weight: 900;
+      font-size: 0.98rem;
+    }
+
     .fluency-score {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-variant-numeric: tabular-nums;
       font-size: 1.5rem;
       font-weight: 900;
-      color: var(--onpu-coral-strong, #c7245e);
+      color: var(--onpu-pink-strong, #c41d72);
     }
 
     .fluency-score[data-pillar='trumpet'] {
-      color: var(--onpu-sky-strong, #0b7fa8);
+      color: var(--onpu-cyan-strong, #0a7a9e);
     }
 
+    /* Brooch Gallery */
     .emblem-gallery {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
+      gap: 16px;
     }
 
     @media (max-width: 780px) {
@@ -797,10 +1832,13 @@ export class OnpuAppShell extends LitElement {
     }
 
     .emblem-tile {
-      padding: 16px;
-      border-radius: var(--onpu-radius-md, 16px);
-      background: var(--onpu-surface, #ffffff);
-      border: 1px solid var(--onpu-border, #eadee6);
+      padding: 18px 16px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #ffffff 0%, #fffbf4 100%);
+      border: 2px solid var(--onpu-gold-rim, #d49514);
+      box-shadow:
+        inset 0 0 0 2.5px #ffffff,
+        var(--onpu-shadow-sm);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -808,11 +1846,38 @@ export class OnpuAppShell extends LitElement {
       gap: 8px;
     }
 
+    .chapter-star-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 11px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: var(--onpu-brick-buttercream, #fff8e6);
+      border: 1.5px solid rgba(212, 149, 20, 0.45);
+      color: #7c5200;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.82rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Sparkle Reviews & Keepsake Lists */
+    .sub-section-title {
+      margin: 0 0 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 1.12rem;
+      font-weight: 900;
+      color: var(--onpu-ink, #3d2638);
+    }
+
     .queue-list,
     .keepsake-list {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
 
     .list-row {
@@ -821,10 +1886,29 @@ export class OnpuAppShell extends LitElement {
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 12px 14px;
-      border-radius: var(--onpu-radius-sm, 10px);
-      background: var(--onpu-surface, #ffffff);
-      border: 1px solid var(--onpu-border, #eadee6);
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: #ffffff;
+      border: 1.5px solid var(--onpu-border, #f2d8e6);
+      box-shadow: var(--onpu-shadow-sm);
+    }
+
+    .keepsake-empty {
+      padding: 18px;
+      border-radius: 18px;
+      border: 1.5px dashed #e3b7d2;
+      background: #fff8fc;
+      color: var(--onpu-ink-muted, #6b5066);
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .transport-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
     }
 
     /* Settings Dialog Content */
@@ -843,7 +1927,7 @@ export class OnpuAppShell extends LitElement {
       justify-content: space-between;
       gap: 12px;
       padding-bottom: 12px;
-      border-bottom: 1px solid var(--onpu-border, #eadee6);
+      border-bottom: 1px solid var(--onpu-border, #f2d8e6);
     }
 
     .setting-row:last-child {
@@ -852,13 +1936,15 @@ export class OnpuAppShell extends LitElement {
     }
 
     .setting-label {
-      font-weight: 700;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-weight: 800;
       font-size: 0.95rem;
+      color: var(--onpu-ink, #3d2638);
     }
 
     .setting-desc {
       font-size: 0.82rem;
-      color: var(--onpu-ink-muted, #5c5470);
+      color: var(--onpu-ink-muted, #6b5066);
       margin-top: 2px;
     }
 
@@ -867,29 +1953,33 @@ export class OnpuAppShell extends LitElement {
       bottom: calc(16px + env(safe-area-inset-bottom, 0px));
       inset-inline-end: 16px;
       z-index: 40;
-      padding: 10px 16px;
+      padding: 11px 18px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: var(--onpu-ink, #1f1b2e);
+      background: var(--onpu-ink, #3d2638);
+      border: 2px solid var(--onpu-gold, #f2b729);
       color: #ffffff;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.88rem;
-      font-weight: 700;
-      box-shadow: var(--onpu-shadow-md);
-    }
-
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
+      font-weight: 800;
+      box-shadow: var(--onpu-shadow-lg);
     }
 
     .hidden-input {
       display: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .candy-btn,
+      .stage-gem-btn,
+      .back-pill,
+      .gordon-chip,
+      .combo-badge,
+      .notebook-card,
+      .energy-fill,
+      .hud-xp-fill,
+      .assist-chevron {
+        transition: none;
+      }
     }
   `;
 
@@ -941,6 +2031,10 @@ export class OnpuAppShell extends LitElement {
     if (typeof prefs.calibratedLatencyMs === 'number') {
       this.calibratedLatencyMs = prefs.calibratedLatencyMs;
     }
+    if (typeof prefs.sfxEnabled === 'boolean') {
+      this.sfxEnabled = prefs.sfxEnabled;
+      this.engine.setSfxEnabled(prefs.sfxEnabled);
+    }
 
     for (const card of snapshot.fsrsCards) {
       this.store.fsrsCards.set(card.atomId, card);
@@ -950,11 +2044,41 @@ export class OnpuAppShell extends LitElement {
       this.store.completedRhythmStages.set(prog.songId, prog.rhythm);
       this.store.completedTrumpetStages.set(prog.songId, prog.trumpet);
     }
+    for (const [key, stars] of Object.entries(snapshot.stageStars)) {
+      this.store.stageStars.set(key, stars);
+    }
+    for (const [key, stars] of Object.entries(snapshot.etudeStars)) {
+      this.store.etudeStars.set(key, stars);
+    }
+    this.store.prismXp.set(snapshot.prismXp);
+    this.store.dailyXp.set(snapshot.dailyXp);
+    this.store.streakDays.set(snapshot.streakDays);
+    this.store.lastPracticeDate.set(snapshot.lastPracticeDate);
+
     if (snapshot.keepsakes.length > 0 && this.store.keepsakes.length === 0) {
       for (const k of snapshot.keepsakes) {
         this.store.keepsakes.push(k);
       }
     }
+  }
+
+  private async persistProgression(): Promise<void> {
+    const stageStars: Record<string, StarCount> = {};
+    for (const [k, v] of this.store.stageStars.entries()) {
+      stageStars[k] = v;
+    }
+    const etudeStars: Record<string, StarCount> = {};
+    for (const [k, v] of this.store.etudeStars.entries()) {
+      etudeStars[k] = v;
+    }
+    await this.repo.saveProgression({
+      stageStars,
+      etudeStars,
+      prismXp: this.store.prismXp.get(),
+      dailyXp: this.store.dailyXp.get(),
+      streakDays: this.store.streakDays.get(),
+      lastPracticeDate: this.store.lastPracticeDate.get(),
+    });
   }
 
   private showToast(msg: string): void {
@@ -963,6 +2087,11 @@ export class OnpuAppShell extends LitElement {
     this.toastTimer = setTimeout(() => {
       this.toastMessage = '';
     }, 3200);
+  }
+
+  private playUiPop(): void {
+    if (!this.sfxEnabled) return;
+    void this.engine.playButtonPop(this.store.concertPitchHz.get());
   }
 
   private handleLocaleChange(e: Event): void {
@@ -1007,8 +2136,17 @@ export class OnpuAppShell extends LitElement {
   private handleTabChange(e: Event): void {
     if (e.target !== e.currentTarget) return;
     const next = readEventString(e);
-    if (next === 'practice' || next === 'rhythm-studio' || next === 'album') {
+    if (
+      next === 'quest-map' ||
+      next === 'practice' ||
+      next === 'rhythm-studio' ||
+      next === 'album'
+    ) {
+      if (this.activeTab === 'practice' && next !== 'practice') {
+        this.engine.stop();
+      }
       this.activeTab = next;
+      this.playUiPop();
     }
   }
 
@@ -1017,7 +2155,9 @@ export class OnpuAppShell extends LitElement {
     if (next === 'through-line' || next === 'rhythm-only' || next === 'all') {
       this.store.setScopeFilter(next as ScopeFilter);
       this.lastTake = null;
+      this.lastTakeReward = null;
       this.engine.stop();
+      this.playUiPop();
     }
   }
 
@@ -1026,31 +2166,74 @@ export class OnpuAppShell extends LitElement {
     if (next === 'clap-read' || next === 'trumpet-mic' || next === 'silent-valve') {
       this.store.setModality(next as PracticeModality);
       this.lastTake = null;
+      this.lastTakeReward = null;
       this.engine.stop();
+      this.playUiPop();
     }
   }
 
-  private handleSongSelect(songId: string): void {
+  private handleMapSelectSong(e: CustomEvent<OnpuMapSelectSongDetail>): void {
+    const { songId } = e.detail;
     this.store.selectSong(songId);
     this.lastTake = null;
+    this.lastTakeReward = null;
     this.engine.stop();
+    this.playUiPop();
     void this.repo.savePreferences({ selectedSongId: songId });
   }
 
-  private handleStageChange(e: Event): void {
-    const raw = readEventString(e);
-    const num = Number(raw);
-    if (num >= 1 && num <= 5) {
-      const stage = num as ThroughLineStage;
-      this.store.selectStage(stage);
-      this.lastTake = null;
-      this.engine.stop();
-      void this.repo.savePreferences({ selectedStage: stage });
+  private scrollToTop(): void {
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0 });
     }
+  }
+
+  private handleMapLaunchStage(e: CustomEvent<OnpuMapLaunchStageDetail>): void {
+    const { songId, stage, recommendedModality } = e.detail;
+    this.store.selectSong(songId, stage);
+    if (this.store.scopeFilter.get() === 'rhythm-only') {
+      this.store.setModality('clap-read');
+    } else {
+      this.store.setModality(recommendedModality);
+    }
+    this.lastTake = null;
+    this.lastTakeReward = null;
+    this.engine.stop();
+    this.playUiPop();
+    this.activeTab = 'practice';
+    this.scrollToTop();
+    void this.repo.savePreferences({ selectedSongId: songId, selectedStage: stage });
+  }
+
+  private handleSpotlightLaunch(): void {
+    this.store.selectEtude(null);
+    this.lastTake = null;
+    this.lastTakeReward = null;
+    this.engine.stop();
+    this.playUiPop();
+    this.activeTab = 'practice';
+    this.scrollToTop();
+  }
+
+  private handleStageSelect(stage: ThroughLineStage): void {
+    this.store.selectStage(stage);
+    this.lastTake = null;
+    this.lastTakeReward = null;
+    this.engine.stop();
+    this.playUiPop();
+    void this.repo.savePreferences({ selectedStage: stage });
+  }
+
+  private handleBackToMap(): void {
+    this.engine.stop();
+    this.playUiPop();
+    this.activeTab = 'quest-map';
+    this.scrollToTop();
   }
 
   private handleGordonStepClick(step: GordonStep): void {
     this.gordonStep = step;
+    this.playUiPop();
     if (step === 1) {
       void this.handleListen();
     } else if (step === 2) {
@@ -1085,6 +2268,7 @@ export class OnpuAppShell extends LitElement {
     const exercise = this.store.activeExercise.get();
     if (!exercise) return;
     this.lastTake = null;
+    this.lastTakeReward = null;
     const modality = this.store.modality.get();
     this.gordonStep = modality === 'clap-read' ? 2 : modality === 'silent-valve' ? 3 : 4;
 
@@ -1121,6 +2305,25 @@ export class OnpuAppShell extends LitElement {
 
     const nowIso = new Date().toISOString();
     const rating = result.diagnostics.suggestedRating;
+    const selectedEtudeId = this.store.selectedEtudeId.get();
+
+    const isEtude = Boolean(selectedEtudeId) || !exercise.throughLineId;
+    const rewardKey = isEtude
+      ? (selectedEtudeId ?? exercise.id)
+      : `${exercise.throughLineId}:${exercise.stage}:${exercise.pillar === 'rhythm-reading' ? 'rhythm' : 'trumpet'}`;
+    const restOrTieErrors = result.diagnostics.restViolations + result.diagnostics.tieViolations;
+
+    const reward = this.store.recordTakeReward({
+      key: rewardKey,
+      kind: isEtude ? 'etude' : 'song-stage',
+      accuracyScore: result.diagnostics.accuracyScore,
+      restOrTieErrors,
+      maxCombo: result.maxCombo,
+      nowIso,
+    });
+    this.lastTakeReward = reward;
+
+    void this.engine.playStarCelebration(reward.stars, this.store.concertPitchHz.get());
 
     for (const atomId of exercise.skillAtomIds) {
       const nextState = this.store.recordAtomReview(atomId, rating, nowIso);
@@ -1156,7 +2359,7 @@ export class OnpuAppShell extends LitElement {
       recordingId: result.recordingId,
     });
 
-    if (rating >= 3 && exercise.throughLineId) {
+    if ((rating >= 3 || reward.stars >= 1) && exercise.throughLineId) {
       const pillar = exercise.pillar === 'rhythm-reading' ? 'rhythm-reading' : 'trumpet-pitch';
       this.store.markStageCompleted(exercise.throughLineId, exercise.stage, pillar);
       await this.repo.saveStageProgress({
@@ -1167,7 +2370,42 @@ export class OnpuAppShell extends LitElement {
       });
     }
 
+    await this.persistProgression();
     this.retryCount = rating === 1 ? this.retryCount + 1 : 0;
+  }
+
+  private handleVictoryNext(): void {
+    this.playUiPop();
+    const etudeId = this.store.selectedEtudeId.get();
+    if (etudeId) {
+      const idx = PRISM_RHYTHM_ETUDES.findIndex((item) => item.id === etudeId);
+      const nextEtude = idx >= 0 ? PRISM_RHYTHM_ETUDES[idx + 1] : undefined;
+      if (nextEtude) {
+        this.store.selectEtude(nextEtude.id);
+        this.lastTake = null;
+        this.lastTakeReward = null;
+        this.engine.stop();
+        return;
+      }
+      this.store.selectEtude(null);
+      this.activeTab = 'rhythm-studio';
+      return;
+    }
+
+    const currentStage = this.store.selectedStage.get();
+    if (currentStage < 5) {
+      const nextStage = (currentStage + 1) as ThroughLineStage;
+      this.store.selectStage(nextStage);
+      this.lastTake = null;
+      this.lastTakeReward = null;
+      this.engine.stop();
+      void this.repo.savePreferences({ selectedStage: nextStage });
+    }
+  }
+
+  private handleVictoryReplay(): void {
+    this.playUiPop();
+    void this.handleStartTake();
   }
 
   private handleMicroRepair(): void {
@@ -1175,10 +2413,11 @@ export class OnpuAppShell extends LitElement {
     this.store.showRhythmSyllables.set(true);
     this.store.setModality('clap-read');
     this.lastTake = null;
+    this.lastTakeReward = null;
     this.showToast(
       this.store.locale.get() === 'ja'
-        ? '75%テンポでリズム修復ループを開始するよ！'
-        : 'Starting 75% tempo Micro-Repair rhythm loop!',
+        ? 'スロー魔法リプレイ（75%テンポ）でリズムを整えよう！'
+        : 'Starting Slow-Mo Magic Replay at 75% tempo!',
     );
     void this.handleStartTake();
   }
@@ -1202,10 +2441,11 @@ export class OnpuAppShell extends LitElement {
     };
     this.store.addKeepsake(record);
     void this.repo.saveKeepsakes([...this.store.keepsakes]);
+    this.playUiPop();
     this.showToast(
       this.store.locale.get() === 'ja'
-        ? 'アルバムにピン留めしたよ！'
-        : 'Pinned to your Keepsake Album!',
+        ? 'プリズムアルバムにピン留めしたよ！'
+        : 'Pinned to your Prism Album!',
     );
   }
 
@@ -1214,7 +2454,10 @@ export class OnpuAppShell extends LitElement {
     this.store.setModality('clap-read');
     this.activeTab = 'practice';
     this.lastTake = null;
+    this.lastTakeReward = null;
     this.engine.stop();
+    this.playUiPop();
+    this.scrollToTop();
   }
 
   private handleValvesChange(e: CustomEvent<OnpuValvesChangeDetail>): void {
@@ -1244,6 +2487,7 @@ export class OnpuAppShell extends LitElement {
   }
 
   private async handleExportJson(): Promise<void> {
+    await this.persistProgression();
     const json = await this.repo.exportKeepsakeJson();
     if (typeof document === 'undefined' || typeof URL === 'undefined') return;
     const blob = new Blob([json], { type: 'application/json' });
@@ -1301,29 +2545,220 @@ export class OnpuAppShell extends LitElement {
     });
   }
 
+  /* ============================================================
+   * Crisp Inline SVG Icons (Zero raw emoji standing in for icons)
+   * ============================================================ */
+  private renderStarSvg(filled = true, size = 15) {
+    return html`
+      <svg width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M12 2.2 L15 8.4 L21.8 9.4 L16.9 14.2 L18.1 21 L12 17.8 L5.9 21 L7.1 14.2 L2.2 9.4 L9 8.4 Z"
+          fill=${filled ? '#F2B729' : '#ECE3F4'}
+          stroke=${filled ? '#966400' : '#BFAFD0'}
+          stroke-width="1.6"
+          stroke-linejoin="round"
+        />
+      </svg>
+    `;
+  }
+
+  private renderFlameSvg(size = 15) {
+    return html`
+      <svg width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M12.6 2.4 C15.2 5.4, 18.8 8.3, 18.8 13.3 A6.8 6.8 0 1 1 5.2 13.3 C5.2 10.2, 7.1 7.8, 9.2 6.2 C9.2 8.4, 10.6 9.6, 11.4 9.6 C11.1 7.1, 11.6 4.4, 12.6 2.4 Z"
+          fill="#F95D3A"
+          stroke="#A62C1C"
+          stroke-width="1.4"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M12 11.5 C13.6 13.2, 14.8 14.6, 14.8 16.4 A2.8 2.8 0 1 1 9.2 16.4 C9.2 14.8, 10.4 13.2, 12 11.5 Z"
+          fill="#FFE44D"
+        />
+      </svg>
+    `;
+  }
+
+  private renderSparkleSvg(size = 15, color = 'currentColor') {
+    return html`
+      <svg width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M12 2 L14.6 9.4 L22 12 L14.6 14.6 L12 22 L9.4 14.6 L2 12 L9.4 9.4 Z"
+          fill=${color}
+        />
+      </svg>
+    `;
+  }
+
+  private renderCrownSvg(size = 15) {
+    return html`
+      <svg width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M3 18 L5 7 L10 12 L12 5 L14 12 L19 7 L21 18 Z"
+          fill="#F2B729"
+          stroke="#966400"
+          stroke-width="1.5"
+          stroke-linejoin="round"
+        />
+        <circle cx="12" cy="14" r="1.7" fill="#C41D72" />
+      </svg>
+    `;
+  }
+
+  private renderGearSvg(size = 16) {
+    return html`
+      <svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2" />
+        <path
+          d="M12 3.2 V5.6 M12 18.4 V20.8 M3.2 12 H5.6 M18.4 12 H20.8 M5.8 5.8 L7.5 7.5 M16.5 16.5 L18.2 18.2 M18.2 5.8 L16.5 7.5 M7.5 16.5 L5.8 18.2"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+      </svg>
+    `;
+  }
+
+  private renderTabIcon(tab: ActiveTab) {
+    switch (tab) {
+      case 'quest-map':
+        return html`
+          <svg class="tab-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M4 6 L9.5 4 L14.5 6.5 L20 4.5 V18 L14.5 20 L9.5 17.5 L4 19.5 Z"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linejoin="round"
+            />
+            <path d="M9.5 4 V17.5 M14.5 6.5 V20" stroke="currentColor" stroke-width="1.8" />
+          </svg>
+        `;
+      case 'practice':
+        return html`
+          <svg class="tab-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M9 18 V6 L20 4 V16"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle cx="6.5" cy="18" r="2.5" fill="currentColor" />
+            <circle cx="17.5" cy="16" r="2.5" fill="currentColor" />
+          </svg>
+        `;
+      case 'rhythm-studio':
+        return html`
+          <svg class="tab-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="5" y="4" width="14" height="17" rx="3" stroke="currentColor" stroke-width="2" />
+            <path d="M9 2.5 V5.5 M12 2.5 V5.5 M15 2.5 V5.5 M8.5 10.5 H15.5 M8.5 14.5 H13.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        `;
+      case 'album':
+        return html`
+          <svg class="tab-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M12 3 L19 9 L12 21 L5 9 Z"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linejoin="round"
+            />
+            <path d="M5 9 H19 M12 3 L9.5 9 L12 21 L14.5 9 Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+          </svg>
+        `;
+    }
+  }
+
+  private renderPlayTriangleSvg(size = 16) {
+    return html`
+      <svg width=${size} height=${size} viewBox="0 0 20 20" aria-hidden="true" style="margin-inline-start:2px">
+        <path d="M5 3.5 L16.5 10 L5 16.5 Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+      </svg>
+    `;
+  }
+
   private renderHeader(locale: Locale, furigana: boolean) {
+    const {
+      streakDays,
+      totalStars,
+      maxStars,
+      dailyXp,
+      dailyXpGoal,
+      dailyGoalPercent,
+      learnerRank,
+    } = this.storeView.value;
+
+    const rankTitle = locale === 'ja' ? learnerRank.titleJa : learnerRank.titleEn;
+
     return html`
       <header class="top-header">
+        <div class="scallop-ribbon" aria-hidden="true"></div>
         <div class="header-inner">
           <div class="brand">
-            <span class="brand-spark" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"
-                  fill="currentColor"
-                />
-              </svg>
+            <span class="brand-emblem" aria-hidden="true">
+              ${this.renderStarSvg(true, 22)}
             </span>
-            <div>
-              <h1 class="brand-title">
+            <div class="brand-copy">
+              <h1 class="brand-title onpu-sticker-heading">
                 <onpu-ruby-text
                   .text=${APP_TITLE_RUBY}
                   .locale=${locale}
                   .furigana=${furigana}
                 ></onpu-ruby-text>
               </h1>
-              <div class="brand-sub">Prism Fanfare · B♭</div>
+              <span class="brand-sub-pill">PRISM FANFARE · B♭</span>
             </div>
+          </div>
+
+          <div
+            class="adventure-hud"
+            data-testid="adventure-hud"
+            role="status"
+            aria-label=${locale === 'ja' ? 'ぼうけんステータス' : 'Adventure Progress HUD'}
+          >
+            <span
+              class="hud-pill"
+              data-kind="streak"
+              data-testid="hud-streak"
+              aria-label=${locale === 'ja' ? `れんぞく練習 ${streakDays}日` : `${streakDays}-day streak`}
+            >
+              ${this.renderFlameSvg(14)}
+              <span>${locale === 'ja' ? `${streakDays}日` : `${streakDays}d`}</span>
+            </span>
+
+            <span
+              class="hud-pill"
+              data-kind="stars"
+              data-testid="hud-stars"
+              aria-label=${locale === 'ja' ? `集めたスター ${totalStars}/${maxStars}` : `Total stars ${totalStars} of ${maxStars}`}
+            >
+              ${this.renderStarSvg(true, 14)}
+              <span>${totalStars} / ${maxStars}</span>
+            </span>
+
+            <span
+              class="hud-pill"
+              data-kind="xp"
+              data-testid="hud-daily-xp"
+              aria-label=${locale === 'ja' ? `きょうの目標 ${dailyXp}/${dailyXpGoal} XP` : `Daily XP goal ${dailyXp} of ${dailyXpGoal}`}
+            >
+              ${this.renderSparkleSvg(13, '#0A7A9E')}
+              <span>${dailyXp} / ${dailyXpGoal} XP</span>
+              <span class="hud-xp-mini" aria-hidden="true">
+                <span class="hud-xp-fill" style="width:${dailyGoalPercent}%"></span>
+              </span>
+            </span>
+
+            <span
+              class="hud-pill"
+              data-kind="rank"
+              data-testid="hud-rank"
+              aria-label=${locale === 'ja' ? `ランク Lv.${learnerRank.level} ${rankTitle}` : `Rank Lv.${learnerRank.level} ${rankTitle}`}
+            >
+              ${this.renderCrownSvg(14)}
+              <span>${rankTitle}</span>
+            </span>
           </div>
 
           <div class="header-controls">
@@ -1352,9 +2787,13 @@ export class OnpuAppShell extends LitElement {
               variant="ghost"
               @click=${() => {
                 this.settingsOpen = true;
+                this.playUiPop();
               }}
             >
-              ${locale === 'ja' ? 'せってい' : 'Settings'}
+              <span class="settings-trigger">
+                ${this.renderGearSvg(15)}
+                <span>${locale === 'ja' ? 'せってい' : 'Settings'}</span>
+              </span>
             </en-button>
           </div>
         </div>
@@ -1362,9 +2801,217 @@ export class OnpuAppShell extends LitElement {
     `;
   }
 
-  private renderPracticeTab(locale: Locale, furigana: boolean) {
+  private renderQuestMapTab(locale: Locale, furigana: boolean) {
     const {
       scopeFilter: scope,
+      selectedSong: song,
+      selectedStage: stageNum,
+      selectedStageSpec: stageSpec,
+      selectedEtudeId,
+      activeExercise: exercise,
+      songStarsMap,
+      unlockedStagesMap,
+      showRhythmSyllables,
+      showFingerings,
+    } = this.storeView.value;
+
+    const currentSongStars = song ? songStarsMap[song.id] : undefined;
+    const currentStageStars = currentSongStars?.byStage[stageNum] ?? {
+      rhythm: 0,
+      trumpet: 0,
+      best: 0,
+    };
+
+    const spotlightExercise =
+      selectedEtudeId === null
+        ? (exercise ?? stageSpec?.rhythmExercise ?? null)
+        : (stageSpec?.rhythmExercise ?? exercise);
+
+    const syllables = spotlightExercise
+      ? deriveRhythmSyllablesForExercise(spotlightExercise, locale)
+      : [];
+    const fingerings = spotlightExercise
+      ? this.computeFingeringsForExercise(spotlightExercise)
+      : [];
+
+    return html`
+      <div class="tab-content" data-testid="quest-map-view">
+        <div class="route-bar">
+          <div class="route-kicker">
+            ${this.renderSparkleSvg(16, '#8E56F2')}
+            <span>${locale === 'ja' ? 'ぼうけんルートをえらぼう！' : 'Choose Your Adventure Route!'}</span>
+          </div>
+
+          <en-segmented-control
+            data-testid="scope-filter"
+            label=${locale === 'ja' ? 'ぼうけんルート' : 'Quest Route'}
+            .value=${scope}
+            @en-change=${this.handleScopeChange}
+          >
+            <en-segmented-item value="through-line">
+              ${locale === 'ja' ? 'この1曲の道' : 'Song Path'}
+            </en-segmented-item>
+            <en-segmented-item value="rhythm-only">
+              ${locale === 'ja' ? '手拍子ルート' : 'Clap Route'}
+            </en-segmented-item>
+            <en-segmented-item value="all">
+              ${locale === 'ja' ? 'おすすめ復習' : 'Daily Mix'}
+            </en-segmented-item>
+          </en-segmented-control>
+        </div>
+
+        <div class="quest-grid">
+          <onpu-quest-map
+            data-testid="quest-map"
+            .songs=${this.store.pack.throughLines}
+            .selectedSongId=${song?.id ?? ''}
+            .selectedStage=${stageNum}
+            .locale=${locale}
+            .furigana=${furigana}
+            .songStarsMap=${songStarsMap}
+            .unlockedStages=${unlockedStagesMap}
+            .activeRoute=${scope}
+            @onpu-map-select-song=${this.handleMapSelectSong}
+            @onpu-map-launch-stage=${this.handleMapLaunchStage}
+          ></onpu-quest-map>
+
+          <aside
+            class="spotlight-card"
+            data-testid="stage-spotlight"
+            aria-label=${locale === 'ja' ? 'つぎのステージ紹介' : 'Next Up Stage Spotlight'}
+          >
+            <div class="spotlight-head">
+              <span class="spotlight-tag">
+                ${this.renderSparkleSvg(13, '#C41D72')}
+                <span>${locale === 'ja' ? `つぎのステージ · STAGE ${stageNum}` : `NEXT UP · STAGE ${stageNum}`}</span>
+              </span>
+              <span class="spotlight-stars">
+                ${this.renderStarSvg(currentStageStars.best > 0, 14)}
+                <span>
+                  ${
+                    locale === 'ja'
+                      ? `手拍子 ${currentStageStars.rhythm}/3 · ラッパ ${currentStageStars.trumpet}/3`
+                      : `Clap ${currentStageStars.rhythm}/3 · Horn ${currentStageStars.trumpet}/3`
+                  }
+                </span>
+              </span>
+            </div>
+
+            ${
+              song && stageSpec
+                ? html`
+                  <div>
+                    <h2 class="spotlight-title">
+                      <onpu-ruby-text
+                        .text=${stageSpec.name}
+                        .locale=${locale}
+                        .furigana=${furigana}
+                      ></onpu-ruby-text>
+                    </h2>
+                    <p class="spotlight-sub">
+                      ${locale === 'ja' ? song.title.ja : song.title.en} · ♩=${song.tempoBpm} · ${song.meter.beats}/${song.meter.beatType}
+                    </p>
+                  </div>
+                `
+                : nothing
+            }
+
+            <onpu-mascot-coach
+              mood=${currentStageStars.best >= 3 ? 'celebrating' : 'cheering'}
+              .locale=${locale}
+              .furigana=${furigana}
+              .message=${stageSpec?.storyBeat ?? (locale === 'ja' ? 'ステージをタップして音楽の旅に出発しよう！' : 'Tap a stage stone to jump into the music!')}
+              badge-text=${locale === 'ja' ? `ステージ ${stageNum}` : `Stage ${stageNum}`}
+            ></onpu-mascot-coach>
+
+            ${
+              spotlightExercise
+                ? html`
+                  <div class="score-preview-box">
+                    <onpu-score-stage
+                      data-testid="map-score-preview"
+                      .scoreHtml=${spotlightExercise.scoreHtml}
+                      .locale=${locale}
+                      .notation=${spotlightExercise.staffNotation}
+                      .title=${locale === 'ja' ? spotlightExercise.title.ja : spotlightExercise.title.en}
+                      .showRhythmSyllables=${showRhythmSyllables}
+                      .showFingerings=${showFingerings && spotlightExercise.staffNotation === 'treble'}
+                      .rhythmSyllables=${syllables}
+                      .fingerings=${fingerings}
+                      .accessibleSummary=${
+                        locale === 'ja'
+                          ? `${spotlightExercise.title.ja}の楽譜プレビュー`
+                          : `Score preview for ${spotlightExercise.title.en}`
+                      }
+                    ></onpu-score-stage>
+                  </div>
+                `
+                : nothing
+            }
+
+            <button
+              type="button"
+              class="candy-btn candy-btn-primary candy-btn-hero"
+              data-testid="map-play-cta"
+              @click=${this.handleSpotlightLaunch}
+            >
+              ${this.renderPlayTriangleSvg(18)}
+              <span>${locale === 'ja' ? 'このステージにちょうせん！' : 'PLAY THIS STAGE!'}</span>
+            </button>
+          </aside>
+        </div>
+      </div>
+    `;
+  }
+
+  private resolveLiveMascotState(exercise: ExerciseSpec | null): {
+    mood: MascotMood;
+    message: RubyText | string;
+    badgeJa: string;
+    badgeEn: string;
+  } {
+    if (this.telemetry.phase === 'listening') {
+      return {
+        mood: 'listening',
+        message: LISTEN_PIP_MSG_RUBY,
+        badgeJa: 'お手本再生中',
+        badgeEn: 'Listening',
+      };
+    }
+    if (this.telemetry.phase === 'recording' || this.telemetry.phase === 'counting-in') {
+      if (this.telemetry.feverActive) {
+        return {
+          mood: 'celebrating',
+          message: FEVER_PIP_MSG_RUBY,
+          badgeJa: 'FEVER!',
+          badgeEn: 'FEVER!',
+        };
+      }
+      if (this.telemetry.lastPadFeedback === 'rest-error') {
+        return {
+          mood: 'encouraging',
+          message: REST_PIP_MSG_RUBY,
+          badgeJa: '休符チェック',
+          badgeEn: 'Rest Check',
+        };
+      }
+      return {
+        mood: 'cheering',
+        message: PLAYING_PIP_MSG_RUBY,
+        badgeJa: 'ライブ演奏中',
+        badgeEn: 'Live Take',
+      };
+    }
+    return {
+      mood: 'idle',
+      message: exercise?.coachTip ?? PLAYING_PIP_MSG_RUBY,
+      badgeJa: 'ピポンのヒント',
+      badgeEn: 'Pipon Tip',
+    };
+  }
+
+  private renderPracticeTab(locale: Locale, furigana: boolean) {
+    const {
       modality,
       selectedSong: song,
       selectedStage: stageNum,
@@ -1378,6 +3025,7 @@ export class OnpuAppShell extends LitElement {
       concertPitchHz,
       showConcertBadge,
       selectedEtudeId,
+      songStarsMap,
     } = this.storeView.value;
 
     const effectiveBpm = exercise ? Math.max(48, Math.round(exercise.tempoBpm * tempoScale)) : 100;
@@ -1385,11 +3033,7 @@ export class OnpuAppShell extends LitElement {
     const isRecording =
       this.telemetry.phase === 'recording' || this.telemetry.phase === 'counting-in';
 
-    const syllables = exercise
-      ? locale === 'ja'
-        ? (exercise.rhythmSyllablesJa ?? [])
-        : (exercise.rhythmCountsEn ?? [])
-      : [];
+    const syllables = exercise ? deriveRhythmSyllablesForExercise(exercise, locale) : [];
     const fingerings = exercise ? this.computeFingeringsForExercise(exercise) : [];
 
     const padMode =
@@ -1399,169 +3043,199 @@ export class OnpuAppShell extends LitElement {
           ? 'roadmap'
           : 'clap';
 
+    const beatPercent =
+      this.telemetry.playheadBeat >= 0 && this.telemetry.totalBeats > 0
+        ? Math.max(
+            0,
+            Math.min(
+              100,
+              Math.round((this.telemetry.playheadBeat / this.telemetry.totalBeats) * 100),
+            ),
+          )
+        : 0;
+
+    const beatReadout =
+      this.telemetry.countInBeat > 0
+        ? locale === 'ja'
+          ? `カウント ${this.telemetry.countInBeat}`
+          : `Count ${this.telemetry.countInBeat}`
+        : this.telemetry.playheadBeat >= 0
+          ? `${Math.min(this.telemetry.totalBeats, Math.ceil(this.telemetry.playheadBeat))} / ${this.telemetry.totalBeats}`
+          : locale === 'ja'
+            ? 'じゅんびOK'
+            : 'Ready';
+
+    const mascot = this.resolveLiveMascotState(exercise);
+    const activeSongStars = song ? songStarsMap[song.id] : undefined;
+    const activeEtude = selectedEtudeId
+      ? (PRISM_RHYTHM_ETUDES.find((et) => et.id === selectedEtudeId) ?? null)
+      : null;
+
+    const canAdvance = Boolean(
+      this.lastTakeReward &&
+        this.lastTakeReward.stars >= 1 &&
+        (activeEtude
+          ? PRISM_RHYTHM_ETUDES.findIndex((e) => e.id === activeEtude.id) <
+            PRISM_RHYTHM_ETUDES.length - 1
+          : stageNum < 5),
+    );
+
+    const comboLabel = this.telemetry.feverActive
+      ? `FEVER! ×${this.telemetry.comboCount}`
+      : `×${this.telemetry.comboCount} COMBO`;
+
     return html`
       <div class="tab-content" data-testid="practice-view">
-        <!-- Scope & Modality Control Bar -->
-        <div class="control-bar">
-          <en-segmented-control
-            data-testid="scope-filter"
-            label=${locale === 'ja' ? '練習スコープ' : 'Practice Scope'}
-            .value=${scope}
-            @en-change=${this.handleScopeChange}
-          >
-            <en-segmented-item value="through-line">
-              ${locale === 'ja' ? '1曲集中' : 'Through-Line'}
-            </en-segmented-item>
-            <en-segmented-item value="rhythm-only">
-              ${locale === 'ja' ? '手拍子・読譜だけ' : 'Rhythm Only'}
-            </en-segmented-item>
-            <en-segmented-item value="all">
-              ${locale === 'ja' ? 'ぜんぶ' : 'All'}
-            </en-segmented-item>
-          </en-segmented-control>
-
-          <en-segmented-control
-            data-testid="modality-switch"
-            label=${locale === 'ja' ? '練習モード' : 'Practice Mode'}
-            .value=${modality}
-            @en-change=${this.handleModalityChange}
-          >
-            <en-segmented-item value="clap-read">
-              ${locale === 'ja' ? '手拍子・読譜' : 'Clap & Read'}
-            </en-segmented-item>
-            <en-segmented-item value="trumpet-mic">
-              ${locale === 'ja' ? 'トランペット' : 'Trumpet Mic'}
-            </en-segmented-item>
-            <en-segmented-item value="silent-valve">
-              ${locale === 'ja' ? 'サイレント' : 'Silent Valve'}
-            </en-segmented-item>
-          </en-segmented-control>
-        </div>
-
-        <!-- Song Through-Line Hero + Stage 1-5 Stepper + Prism Emblem -->
-        ${
-          song
-            ? html`
-              <section class="song-hero" aria-label=${locale === 'ja' ? '選択中の曲' : 'Active Song'}>
-                <onpu-prism-emblem
-                  .stage=${stageNum}
-                  .rhythmSeeds=${progress.rhythmSeeds}
-                  .trumpetSeeds=${progress.trumpetSeeds}
-                  .songTitle=${locale === 'ja' ? song.title.ja : song.title.en}
-                  .locale=${locale}
-                  size="md"
-                  .accentColor=${song.motifColor}
-                ></onpu-prism-emblem>
-
-                <div class="song-hero-body">
-                  <div class="song-pills" role="group" aria-label=${locale === 'ja' ? '曲を選ぶ' : 'Select Song'}>
-                    ${this.store.pack.throughLines.map(
-                      (s) => html`
-                        <button
-                          type="button"
-                          class="song-pill"
-                          aria-pressed=${s.id === song.id ? 'true' : 'false'}
-                          @click=${() => this.handleSongSelect(s.id)}
-                        >
-                          <span class="song-dot" style="background:${s.motifColor}"></span>
-                          <onpu-ruby-text
-                            .text=${s.title}
-                            .locale=${locale}
-                            .furigana=${furigana}
-                          ></onpu-ruby-text>
-                        </button>
-                      `,
-                    )}
-                  </div>
-
-                  <en-progress-steps
-                    data-testid="stage-stepper"
-                    label=${locale === 'ja' ? 'ステージ進行' : 'Stage Progress'}
-                    .value=${String(stageNum)}
-                    @en-change=${this.handleStageChange}
-                  >
-                    ${song.stages.map(
-                      (st) => html`
-                        <en-progress-step
-                          value=${String(st.stage)}
-                          label=${
-                            locale === 'ja'
-                              ? `Stage ${st.stage} ${st.name.ja}`
-                              : `Stage ${st.stage} ${st.name.en}`
-                          }
-                          status=${
-                            progress.completedStages.includes(st.stage) ? 'complete' : 'pending'
-                          }
-                        >
-                          ${st.stage}. ${locale === 'ja' ? st.name.ja : st.name.en}
-                        </en-progress-step>
-                      `,
-                    )}
-                  </en-progress-steps>
-
-                  ${
-                    selectedEtudeId
-                      ? html`
-                        <div class="etude-meta">
-                          <en-badge variant="accent">
-                            ${locale === 'ja' ? '手拍子エチュード中' : 'Standalone Rhythm Etude'}
-                          </en-badge>
-                          <en-button
-                            variant="ghost"
-                            @click=${() => {
-                              this.store.selectEtude(null);
-                            }}
-                          >
-                            ${locale === 'ja' ? '曲のステージに戻る' : 'Back to Song Stage'}
-                          </en-button>
-                        </div>
-                      `
-                      : stageSpec
-                        ? html`
-                          <p class="story-beat">
-                            <onpu-ruby-text
-                              .text=${stageSpec.storyBeat}
-                              .locale=${locale}
-                              .furigana=${furigana}
-                            ></onpu-ruby-text>
-                          </p>
-                        `
-                        : nothing
-                  }
-                </div>
-              </section>
-            `
-            : nothing
-        }
-
-        <!-- Gordon 4-Step Loop -->
-        <div
-          class="gordon-bar"
-          role="group"
-          aria-label=${locale === 'ja' ? 'ゴードン4ステップ練習' : 'Gordon 4-Step Loop'}
-        >
-          ${(
-            [
-              { step: 1, ja: '① きく', en: '1. Listen' },
-              { step: 2, ja: '② 手拍子', en: '2. Clap' },
-              { step: 3, ja: '③ 指・イメージ', en: '3. Shadow' },
-              { step: 4, ja: '④ 本番', en: '4. Score' },
-            ] as const
-          ).map(
-            (item) => html`
+        <!-- Top Arena Strip -->
+        <section class="arena-strip" aria-label=${locale === 'ja' ? 'ステージ情報とエネルギーバー' : 'Stage Arena Header'}>
+          <div class="arena-top-row">
+            <div class="arena-left-group">
               <button
                 type="button"
-                class="gordon-step"
-                data-active=${this.gordonStep === item.step ? 'true' : 'false'}
-                @click=${() => this.handleGordonStepClick(item.step)}
+                class="back-pill"
+                data-testid="back-to-map-button"
+                @click=${this.handleBackToMap}
               >
-                ${locale === 'ja' ? item.ja : item.en}
+                <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M12.5 4.5 L7 10 L12.5 15.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span>${locale === 'ja' ? 'マップへもどる' : 'Back to Map'}</span>
               </button>
-            `,
-          )}
+
+              <span class="stage-rainbow-banner">
+                ${this.renderStarSvg(true, 15)}
+                ${
+                  activeEtude
+                    ? html`
+                      <span>Etude ${activeEtude.order} · ${locale === 'ja' ? activeEtude.title.ja : activeEtude.title.en}</span>
+                    `
+                    : stageSpec
+                      ? html`
+                        <span>Stage ${stageNum} · ${locale === 'ja' ? stageSpec.name.ja : stageSpec.name.en}</span>
+                      `
+                      : nothing
+                }
+              </span>
+            </div>
+
+            <div class="arena-right-group">
+              ${
+                song
+                  ? html`
+                    <onpu-prism-emblem
+                      .stage=${stageNum}
+                      .rhythmSeeds=${progress.rhythmSeeds}
+                      .trumpetSeeds=${progress.trumpetSeeds}
+                      .starsEarned=${activeSongStars?.earned ?? 0}
+                      .songTitle=${locale === 'ja' ? song.title.ja : song.title.en}
+                      .locale=${locale}
+                      size="sm"
+                      .accentColor=${song.motifColor}
+                    ></onpu-prism-emblem>
+
+                    <div
+                      class="stage-gems"
+                      data-testid="stage-stepper"
+                      role="group"
+                      aria-label=${locale === 'ja' ? 'ステージ1から5をえらぶ' : 'Quick Stage Switcher 1 to 5'}
+                    >
+                      ${song.stages.map((st) => {
+                        const isCurrent = !activeEtude && st.stage === stageNum;
+                        const stStars = activeSongStars?.byStage[st.stage]?.best ?? 0;
+                        const isCleared =
+                          stStars > 0 || progress.completedStages.includes(st.stage);
+                        return html`
+                          <button
+                            type="button"
+                            class="stage-gem-btn"
+                            data-stage=${st.stage}
+                            data-cleared=${isCleared ? 'true' : 'false'}
+                            aria-current=${isCurrent ? 'step' : 'false'}
+                            aria-label=${
+                              locale === 'ja'
+                                ? `ステージ ${st.stage} ${st.name.ja}`
+                                : `Stage ${st.stage} ${st.name.en}`
+                            }
+                            @click=${() => this.handleStageSelect(st.stage)}
+                          >
+                            <span>${st.stage}</span>
+                            ${isCleared ? this.renderStarSvg(true, 11) : nothing}
+                          </button>
+                        `;
+                      })}
+                    </div>
+                  `
+                  : nothing
+              }
+
+              <span
+                class="combo-badge"
+                data-testid="combo-badge"
+                data-active=${this.telemetry.comboCount > 0 ? 'true' : 'false'}
+                data-fever=${this.telemetry.feverActive ? 'true' : 'false'}
+                aria-live="polite"
+              >
+                ${this.renderSparkleSvg(14, this.telemetry.feverActive ? '#C41D72' : 'currentColor')}
+                <span>${comboLabel}</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Duolingo-style Live Beat Energy Progress Bar -->
+          <div class="energy-row" data-testid="beat-energy-bar">
+            <span class="energy-label">
+              ${locale === 'ja' ? 'ビートエネルギー' : 'Beat Energy'}
+            </span>
+            <div
+              class="energy-track"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow=${beatPercent}
+              aria-label=${locale === 'ja' ? '演奏の進行エネルギー' : 'Live Beat Energy Progress'}
+            >
+              <div
+                class="energy-fill"
+                data-fever=${this.telemetry.feverActive ? 'true' : 'false'}
+                style="width: ${beatPercent}%"
+              ></div>
+            </div>
+            <span class="energy-readout">${beatReadout}</span>
+          </div>
+        </section>
+
+        <!-- Pipon Mini-Prompt + 3-Way Modality Switch -->
+        <div class="coach-modality-row">
+          <onpu-mascot-coach
+            compact
+            .mood=${mascot.mood}
+            .locale=${locale}
+            .furigana=${furigana}
+            .message=${mascot.message}
+            badge-text=${locale === 'ja' ? mascot.badgeJa : mascot.badgeEn}
+          ></onpu-mascot-coach>
+
+          <div class="modality-wrap">
+            <en-segmented-control
+              data-testid="modality-switch"
+              label=${locale === 'ja' ? '練習モード' : 'Practice Mode'}
+              .value=${modality}
+              @en-change=${this.handleModalityChange}
+            >
+              <en-segmented-item value="clap-read">
+                ${locale === 'ja' ? '手拍子・読譜' : 'Clap & Read'}
+              </en-segmented-item>
+              <en-segmented-item value="trumpet-mic">
+                ${locale === 'ja' ? 'トランペット' : 'Trumpet'}
+              </en-segmented-item>
+              <en-segmented-item value="silent-valve">
+                ${locale === 'ja' ? 'サイレント' : 'Silent'}
+              </en-segmented-item>
+            </en-segmented-control>
+          </div>
         </div>
 
-        <!-- Calm Ivory Score Stage -->
+        <!-- Crisp Gold-Double-Framed Score Stage -->
         ${
           exercise
             ? html`
@@ -1587,150 +3261,215 @@ export class OnpuAppShell extends LitElement {
                 }
               ></onpu-score-stage>
 
-              <!-- Transport & Practice Controls -->
-              <section class="transport-card" aria-label=${locale === 'ja' ? '再生・録音コントロール' : 'Transport Controls'}>
-                <div class="transport-row">
-                  <div class="transport-actions">
-                    <en-button
+              <!-- Big Tactile Candy Play Deck -->
+              <section
+                class="candy-play-deck"
+                aria-label=${locale === 'ja' ? '再生・録音コントロール' : 'Play Deck Controls'}
+              >
+                <div class="play-deck-main">
+                  <div class="play-deck-actions">
+                    <button
+                      type="button"
+                      class="candy-btn candy-btn-cyan"
                       data-testid="listen-button"
-                      variant="secondary"
                       ?disabled=${isRecording}
                       @click=${this.handleListen}
                     >
-                      ${locale === 'ja' ? 'お手本をきく' : 'Listen'}
-                    </en-button>
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M5 9 H9 L14 5 V19 L9 15 H5 Z" fill="currentColor" />
+                        <path d="M17.5 8.5 Q20.5 12 17.5 15.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+                      </svg>
+                      <span>${locale === 'ja' ? 'お手本をきく' : 'Listen'}</span>
+                    </button>
 
                     ${
                       isRecording
                         ? html`
-                          <en-button
+                          <button
+                            type="button"
+                            class="candy-btn candy-btn-mint"
                             data-testid="finish-score-button"
-                            variant="primary"
                             @click=${this.handleFinishAndScore}
                           >
-                            ${locale === 'ja' ? 'おわって採点する' : 'Finish & Score'}
-                          </en-button>
+                            ${this.renderStarSvg(true, 17)}
+                            <span>${locale === 'ja' ? '採点する！' : 'Score!'}</span>
+                          </button>
                         `
                         : html`
-                          <en-button
+                          <button
+                            type="button"
+                            class="candy-btn candy-btn-primary"
                             data-testid="record-button"
-                            variant="primary"
                             @click=${this.handleStartTake}
                           >
-                            ${locale === 'ja' ? 'スタート / 録音' : 'Start / Record'}
-                          </en-button>
+                            ${this.renderPlayTriangleSvg(16)}
+                            <span>${locale === 'ja' ? 'スタート！ / 録音' : 'Start / Clap!'}</span>
+                          </button>
                         `
                     }
 
-                    <en-button
+                    <button
+                      type="button"
+                      class="candy-btn candy-btn-ghost"
                       data-testid="stop-button"
-                      variant="ghost"
                       ?disabled=${!isBusy}
                       @click=${this.handleStop}
                     >
-                      ${locale === 'ja' ? 'ストップ' : 'Stop'}
-                    </en-button>
+                      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                        <rect x="3" y="3" width="10" height="10" rx="2.5" fill="currentColor" />
+                      </svg>
+                      <span>${locale === 'ja' ? 'ストップ' : 'Stop'}</span>
+                    </button>
                   </div>
 
-                  <div class="tempo-group">
-                    <en-slider
-                      label=${locale === 'ja' ? 'テンポ' : 'Tempo'}
-                      min="60"
-                      max="100"
-                      step="5"
-                      .value=${Math.round(tempoScale * 100)}
-                      @en-change=${this.handleTempoChange}
-                    >
-                      ${locale === 'ja' ? 'テンポ' : 'Tempo'}
-                    </en-slider>
-                    <span class="bpm-readout">♩=${effectiveBpm} (${Math.round(tempoScale * 100)}%)</span>
+                  <div
+                    class="gordon-pills"
+                    role="group"
+                    aria-label=${locale === 'ja' ? 'ゴードン4ステップガイド' : '4-Step Music Loop'}
+                  >
+                    ${(
+                      [
+                        { step: 1, ja: '① きく', en: '1. Listen' },
+                        { step: 2, ja: '② 手拍子', en: '2. Clap' },
+                        { step: 3, ja: '③ 指', en: '3. Shadow' },
+                        { step: 4, ja: '④ 本番', en: '4. Play' },
+                      ] as const
+                    ).map(
+                      (item) => html`
+                        <button
+                          type="button"
+                          class="gordon-chip"
+                          data-active=${this.gordonStep === item.step ? 'true' : 'false'}
+                          @click=${() => this.handleGordonStepClick(item.step)}
+                        >
+                          ${locale === 'ja' ? item.ja : item.en}
+                        </button>
+                      `,
+                    )}
                   </div>
                 </div>
 
-                <div class="toggles-row">
-                  <en-toggle-button
-                    variant="secondary"
-                    .pressed=${this.metronomeEnabled}
-                    @en-change=${(e: Event) => {
-                      this.metronomeEnabled = readEventBoolean(e, this.metronomeEnabled);
-                    }}
-                  >
-                    ${locale === 'ja' ? 'メトロノーム' : 'Metronome'}
-                  </en-toggle-button>
+                <!-- Collapsible Assist Tools Drawer -->
+                <details class="assist-drawer" data-testid="assist-tools">
+                  <summary class="assist-summary">
+                    <span class="assist-summary-left">
+                      ${this.renderGearSvg(15)}
+                      <span>${locale === 'ja' ? 'れんしゅうサポート（テンポ・メトロノーム・ガイド）' : 'Assist Tools (Tempo, Metronome & Guides)'}</span>
+                    </span>
+                    <span class="assist-summary-right">
+                      <span>♩=${effectiveBpm} (${Math.round(tempoScale * 100)}%)</span>
+                      <svg class="assist-chevron" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <path d="M5 7.5 L10 12.5 L15 7.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </span>
+                  </summary>
 
-                  <en-toggle-button
-                    data-testid="disappearing-metronome-toggle"
-                    variant="secondary"
-                    .pressed=${disappearing}
-                    @en-change=${(e: Event) => {
-                      this.store.disappearingMetronome.set(readEventBoolean(e, disappearing));
-                    }}
-                  >
-                    ${locale === 'ja' ? '消えるメトロノーム' : 'Disappearing Metronome'}
-                  </en-toggle-button>
-
-                  <en-toggle-button
-                    variant="secondary"
-                    .pressed=${showSyllables}
-                    @en-change=${(e: Event) => {
-                      const next = readEventBoolean(e, showSyllables);
-                      this.store.showRhythmSyllables.set(next);
-                      void this.repo.savePreferences({ showRhythmSyllables: next });
-                    }}
-                  >
-                    ${locale === 'ja' ? 'リズム言葉' : 'Syllables'}
-                  </en-toggle-button>
-
-                  ${
-                    exercise.staffNotation === 'treble'
-                      ? html`
-                        <en-toggle-button
-                          variant="secondary"
-                          .pressed=${showFingerings}
-                          @en-change=${(e: Event) => {
-                            const next = readEventBoolean(e, showFingerings);
-                            this.store.showFingerings.set(next);
-                            void this.repo.savePreferences({ showFingerings: next });
-                          }}
+                  <div class="assist-body">
+                    <div class="tempo-group">
+                      <div class="tempo-slider-wrap">
+                        <en-slider
+                          label=${locale === 'ja' ? 'テンポ' : 'Tempo'}
+                          min="60"
+                          max="100"
+                          step="5"
+                          .value=${Math.round(tempoScale * 100)}
+                          @en-change=${this.handleTempoChange}
                         >
-                          ${locale === 'ja' ? '運指ガイド' : 'Fingerings'}
-                        </en-toggle-button>
-                      `
-                      : nothing
-                  }
+                          ${locale === 'ja' ? 'テンポ' : 'Tempo'}
+                        </en-slider>
+                      </div>
+                      <span class="bpm-readout">♩=${effectiveBpm} (${Math.round(tempoScale * 100)}%)</span>
+                    </div>
 
-                  ${
-                    modality === 'clap-read'
-                      ? html`
-                        <en-toggle-button
-                          variant="secondary"
-                          .pressed=${this.useMicInClapMode}
-                          @en-change=${(e: Event) => {
-                            this.useMicInClapMode = readEventBoolean(e, this.useMicInClapMode);
-                          }}
-                        >
-                          ${locale === 'ja' ? 'マイク手拍子' : 'Mic Clapping'}
-                        </en-toggle-button>
-                      `
-                      : nothing
-                  }
+                    <div class="toggles-row">
+                      <en-toggle-button
+                        variant="secondary"
+                        .pressed=${this.metronomeEnabled}
+                        @en-change=${(e: Event) => {
+                          this.metronomeEnabled = readEventBoolean(e, this.metronomeEnabled);
+                        }}
+                      >
+                        ${locale === 'ja' ? 'メトロノーム' : 'Metronome'}
+                      </en-toggle-button>
 
-                  ${
-                    modality === 'silent-valve'
-                      ? html`
-                        <en-toggle-button
-                          variant="secondary"
-                          .pressed=${this.silentPreviewSound}
-                          @en-change=${(e: Event) => {
-                            this.silentPreviewSound = readEventBoolean(e, this.silentPreviewSound);
-                          }}
-                        >
-                          ${locale === 'ja' ? '弱音プレビュー' : 'Soft Preview'}
-                        </en-toggle-button>
-                      `
-                      : nothing
-                  }
-                </div>
+                      <en-toggle-button
+                        data-testid="disappearing-metronome-toggle"
+                        variant="secondary"
+                        .pressed=${disappearing}
+                        @en-change=${(e: Event) => {
+                          this.store.disappearingMetronome.set(readEventBoolean(e, disappearing));
+                        }}
+                      >
+                        ${locale === 'ja' ? '消えるメトロノーム' : 'Disappearing Metronome'}
+                      </en-toggle-button>
+
+                      <en-toggle-button
+                        variant="secondary"
+                        .pressed=${showSyllables}
+                        @en-change=${(e: Event) => {
+                          const next = readEventBoolean(e, showSyllables);
+                          this.store.showRhythmSyllables.set(next);
+                          void this.repo.savePreferences({ showRhythmSyllables: next });
+                        }}
+                      >
+                        ${locale === 'ja' ? 'リズム言葉' : 'Syllables'}
+                      </en-toggle-button>
+
+                      ${
+                        exercise.staffNotation === 'treble'
+                          ? html`
+                            <en-toggle-button
+                              variant="secondary"
+                              .pressed=${showFingerings}
+                              @en-change=${(e: Event) => {
+                                const next = readEventBoolean(e, showFingerings);
+                                this.store.showFingerings.set(next);
+                                void this.repo.savePreferences({ showFingerings: next });
+                              }}
+                            >
+                              ${locale === 'ja' ? '運指ガイド' : 'Fingerings'}
+                            </en-toggle-button>
+                          `
+                          : nothing
+                      }
+
+                      ${
+                        modality === 'clap-read'
+                          ? html`
+                            <en-toggle-button
+                              variant="secondary"
+                              .pressed=${this.useMicInClapMode}
+                              @en-change=${(e: Event) => {
+                                this.useMicInClapMode = readEventBoolean(e, this.useMicInClapMode);
+                              }}
+                            >
+                              ${locale === 'ja' ? 'マイク手拍子' : 'Mic Clapping'}
+                            </en-toggle-button>
+                          `
+                          : nothing
+                      }
+
+                      ${
+                        modality === 'silent-valve'
+                          ? html`
+                            <en-toggle-button
+                              variant="secondary"
+                              .pressed=${this.silentPreviewSound}
+                              @en-change=${(e: Event) => {
+                                this.silentPreviewSound = readEventBoolean(
+                                  e,
+                                  this.silentPreviewSound,
+                                );
+                              }}
+                            >
+                              ${locale === 'ja' ? '弱音プレビュー' : 'Soft Preview'}
+                            </en-toggle-button>
+                          `
+                          : nothing
+                      }
+                    </div>
+                  </div>
+                </details>
               </section>
             `
             : nothing
@@ -1743,15 +3482,15 @@ export class OnpuAppShell extends LitElement {
               <div class="mic-notice" role="status">
                 ${
                   locale === 'ja'
-                    ? 'マイクが使えない状態だけど大丈夫！そのまま下のパッドやスペースキー、サイレントピストンで練習＆採点できるよ。'
-                    : 'Microphone is unavailable right now—no problem! You can keep practicing and scoring with the rhythm pad, Spacebar, or Silent Valves.'
+                    ? 'マイクが使えない状態だけど大丈夫！そのまま下のスタードラムやスペースキー、サイレントピストンで練習＆★ゲットできるよ。'
+                    : 'Microphone is unavailable right now — no worries! Keep playing and earning stars with the star drum pad, Spacebar, or Silent Valves.'
                 }
               </div>
             `
             : nothing
         }
 
-        <!-- Modality-Specific Interactive Performance Surface -->
+        <!-- Interactive Modality Performance Surface -->
         <section
           class="modality-deck"
           data-split=${modality === 'trumpet-mic' || modality === 'silent-valve' ? 'true' : 'false'}
@@ -1767,6 +3506,7 @@ export class OnpuAppShell extends LitElement {
                   .micLevel=${this.telemetry.micLevel}
                   .lastDynamic=${this.telemetry.lastDynamic}
                   .lastFeedback=${this.telemetry.lastPadFeedback}
+                  .comboCount=${this.telemetry.comboCount}
                   @onpu-rhythm-down=${() => this.engine.recordPadDown()}
                   @onpu-rhythm-up=${() => this.engine.recordPadUp()}
                 ></onpu-rhythm-pad>
@@ -1814,6 +3554,7 @@ export class OnpuAppShell extends LitElement {
                     .active=${isRecording}
                     .lastDynamic=${this.telemetry.lastDynamic}
                     .lastFeedback=${this.telemetry.lastPadFeedback}
+                    .comboCount=${this.telemetry.comboCount}
                     @onpu-rhythm-down=${() => this.engine.recordPadDown()}
                     @onpu-rhythm-up=${() => this.engine.recordPadUp()}
                   ></onpu-rhythm-pad>
@@ -1821,141 +3562,137 @@ export class OnpuAppShell extends LitElement {
           }
         </section>
 
-        <!-- Post-Take Senpai Feedback & Micro-Repair Loop -->
-        ${this.lastTake ? this.renderFeedbackCard(this.lastTake, locale, furigana) : nothing}
+        <!-- Angry Birds × Duolingo Victory Curtain -->
+        ${
+          this.lastTake
+            ? this.renderVictoryCurtain(
+                this.lastTake,
+                this.lastTakeReward,
+                canAdvance,
+                locale,
+                furigana,
+              )
+            : nothing
+        }
       </div>
     `;
   }
 
-  private renderFeedbackCard(result: CompletedTakeResult, locale: Locale, furigana: boolean) {
+  private renderVictoryCurtain(
+    result: CompletedTakeResult,
+    reward: TakeRewardResult | null,
+    canAdvanceStage: boolean,
+    locale: Locale,
+    furigana: boolean,
+  ) {
     const diag = result.diagnostics;
     const badge = ratingBadgeInfo(diag.suggestedRating, locale);
     const pct = Math.round(diag.accuracyScore * 100);
 
     return html`
-      <section class="feedback-card" data-testid="post-take-feedback" aria-live="polite">
-        <div class="feedback-header">
-          <div class="feedback-metrics">
-            <span class="accuracy-pill">${pct}%</span>
-            <en-badge variant=${badge.variant}>${badge.label}</en-badge>
-            <en-badge variant="neutral">
-              ${
-                locale === 'ja'
-                  ? `リズム誤差 ±${Math.round(diag.meanAbsOnsetErrorMs)}ms`
-                  : `Timing ±${Math.round(diag.meanAbsOnsetErrorMs)}ms`
-              }
-            </en-badge>
-            ${
-              diag.meanCentsOffset !== null
-                ? html`
-                  <en-badge variant="neutral">
-                    ${diag.meanCentsOffset >= 0 ? '+' : ''}${Math.round(diag.meanCentsOffset)}¢
-                  </en-badge>
-                `
-                : nothing
-            }
-          </div>
-          ${
-            result.coaching.source === 'browser-ai'
-              ? html`<en-badge variant="accent">Built-in AI</en-badge>`
-              : nothing
-          }
-        </div>
-
-        <h3 class="feedback-headline">
-          <onpu-ruby-text
-            .text=${result.coaching.headline}
-            .locale=${locale}
-            .furigana=${furigana}
-          ></onpu-ruby-text>
-        </h3>
-
-        <p class="feedback-advice">
-          <onpu-ruby-text
-            .text=${result.coaching.advice}
-            .locale=${locale}
-            .furigana=${furigana}
-          ></onpu-ruby-text>
-        </p>
-
-        <p class="feedback-next">
-          <onpu-ruby-text
-            .text=${result.coaching.nextStep}
-            .locale=${locale}
-            .furigana=${furigana}
-          ></onpu-ruby-text>
-        </p>
-
-        <div class="feedback-actions">
-          ${
-            diag.needsMicroRepair
-              ? html`
-                <en-button
-                  data-testid="micro-repair-button"
-                  variant="primary"
-                  @click=${this.handleMicroRepair}
-                >
-                  ${locale === 'ja' ? 'マイクロ修復（75%手拍子）' : 'Micro-Repair (75% Clap)'}
-                </en-button>
-              `
-              : nothing
-          }
-
-          <en-button
-            data-testid="pin-keepsake-button"
-            variant="secondary"
-            @click=${this.handlePinKeepsake}
-          >
-            ${locale === 'ja' ? 'アルバムにピン留め' : 'Pin to Keepsake Album'}
-          </en-button>
-        </div>
-      </section>
+      <onpu-victory-curtain
+        data-testid="post-take-feedback"
+        .locale=${locale}
+        .furigana=${furigana}
+        .stars=${reward?.stars ?? 0}
+        .accuracyPercent=${pct}
+        .xpEarned=${reward?.xpEarned ?? 5}
+        .maxCombo=${result.maxCombo}
+        .meanAbsOnsetErrorMs=${Math.round(diag.meanAbsOnsetErrorMs)}
+        .meanCentsOffset=${diag.meanCentsOffset}
+        .ratingLabel=${badge.label}
+        .ratingVariant=${badge.variant}
+        .headline=${result.coaching.headline}
+        .advice=${result.coaching.advice}
+        .nextStep=${result.coaching.nextStep}
+        .needsMicroRepair=${diag.needsMicroRepair}
+        .canAdvanceStage=${canAdvanceStage}
+        .aiPowered=${result.coaching.source === 'browser-ai'}
+        .isNewBest=${reward?.isNewBestStars ?? false}
+        @onpu-victory-next=${this.handleVictoryNext}
+        @onpu-victory-replay=${this.handleVictoryReplay}
+        @onpu-victory-repair=${this.handleMicroRepair}
+        @onpu-victory-pin=${this.handlePinKeepsake}
+      ></onpu-victory-curtain>
     `;
   }
 
   private renderRhythmStudioTab(locale: Locale, furigana: boolean) {
-    const { dueQueue } = this.storeView.value;
+    const { dueQueue, etudeStarsMap } = this.storeView.value;
     const rhythmDue = dueQueue.filter((item) => item.atom.pillar === 'rhythm-reading');
 
     return html`
       <div class="tab-content" data-testid="rhythm-studio-view">
-        <div>
-          <h2 class="section-heading">
-            <onpu-ruby-text
-              .text=${STUDIO_HEADING_RUBY}
-              .locale=${locale}
-              .furigana=${furigana}
-            ></onpu-ruby-text>
-          </h2>
-          <p class="section-sub">
-            <onpu-ruby-text
-              .text=${STUDIO_SUBTITLE_RUBY}
-              .locale=${locale}
-              .furigana=${furigana}
-            ></onpu-ruby-text>
-          </p>
+        <div class="section-banner">
+          <div>
+            <h2 class="section-heading">
+              <onpu-ruby-text
+                .text=${DOJO_HEADING_RUBY}
+                .locale=${locale}
+                .furigana=${furigana}
+              ></onpu-ruby-text>
+            </h2>
+            <p class="section-sub">
+              <onpu-ruby-text
+                .text=${DOJO_SUBTITLE_RUBY}
+                .locale=${locale}
+                .furigana=${furigana}
+              ></onpu-ruby-text>
+            </p>
+          </div>
+
+          <onpu-mascot-coach
+            compact
+            mood="cheering"
+            .locale=${locale}
+            .furigana=${furigana}
+            .message=${DOJO_PIP_MSG_RUBY}
+            badge-text=${locale === 'ja' ? '手拍子道場' : 'Clap Dojo'}
+          ></onpu-mascot-coach>
         </div>
 
         <div class="cards-grid">
-          ${PRISM_RHYTHM_ETUDES.map(
-            (etude) => html`
-              <article class="etude-card">
+          ${PRISM_RHYTHM_ETUDES.map((etude) => {
+            const stars = etudeStarsMap[etude.id] ?? 0;
+            const ctaText =
+              stars >= 3
+                ? locale === 'ja'
+                  ? '★3マスター済！もう一度'
+                  : '3-Star Mastered! Replay'
+                : locale === 'ja'
+                  ? '★3チャレンジ！'
+                  : '3-Star Challenge!';
+
+            return html`
+              <article class="etude-card notebook-card">
                 <div>
-                  <div class="etude-meta">
-                    <en-badge variant="accent">Etude ${etude.order}</en-badge>
-                    <en-badge variant="neutral">
-                      ${etude.exercise.meter.beats}/${etude.exercise.meter.beatType}
-                    </en-badge>
-                    <en-badge variant="neutral">♩=${etude.exercise.tempoBpm}</en-badge>
+                  <div class="notebook-header">
+                    <span class="notebook-rainbow-pill">
+                      <span>Notebook ${etude.order}</span>
+                      <span>· ${etude.exercise.meter.beats}/${etude.exercise.meter.beatType}</span>
+                      <span>· ♩=${etude.exercise.tempoBpm}</span>
+                    </span>
+
+                    <span
+                      class="star-trio"
+                      role="img"
+                      aria-label=${locale === 'ja' ? `獲得スター ${stars}/3` : `${stars} of 3 stars earned`}
+                    >
+                      ${this.renderStarSvg(stars >= 1, 14)}
+                      ${this.renderStarSvg(stars >= 2, 14)}
+                      ${this.renderStarSvg(stars >= 3, 14)}
+                    </span>
                   </div>
-                  <h3 class="etude-title" style="margin-top:10px">
+
+                  <h3 class="etude-title">
                     <onpu-ruby-text
                       .text=${etude.title}
                       .locale=${locale}
                       .furigana=${furigana}
                     ></onpu-ruby-text>
                   </h3>
-                  <p class="etude-tip" style="margin-top:6px">
+
+                  <p class="etude-tip">
                     <onpu-ruby-text
                       .text=${etude.focusLabel}
                       .locale=${locale}
@@ -1964,26 +3701,33 @@ export class OnpuAppShell extends LitElement {
                   </p>
                 </div>
 
-                <en-button
-                  variant="primary"
+                <button
+                  type="button"
+                  class="candy-btn candy-btn-primary notebook-cta"
+                  data-testid="etude-launch-button"
                   @click=${() => this.handleLaunchEtude(etude.id)}
                 >
-                  ${locale === 'ja' ? '手拍子で挑戦する' : 'Practice with Claps'}
-                </en-button>
+                  ${this.renderStarSvg(true, 16)}
+                  <span>${ctaText}</span>
+                </button>
               </article>
-            `,
-          )}
+            `;
+          })}
         </div>
 
-        <!-- Due Rhythm & Reading FSRS Queue -->
-        <div>
-          <h3 class="section-heading" style="font-size:1.08rem; margin-bottom:8px">
-            ${
-              locale === 'ja'
-                ? `今日の読譜・リズム復習キュー (${rhythmDue.length})`
-                : `Due Rhythm & Reading Queue (${rhythmDue.length})`
-            }
+        <!-- Today's Sparkle Reviews (FSRS Rhythm & Reading Queue) -->
+        <section data-testid="sparkle-reviews">
+          <h3 class="sub-section-title">
+            ${this.renderSparkleSvg(18, '#C41D72')}
+            <span>
+              ${
+                locale === 'ja'
+                  ? `今日のキラキラ復習 (${rhythmDue.length})`
+                  : `Today's Sparkle Reviews (${rhythmDue.length})`
+              }
+            </span>
           </h3>
+
           <div class="queue-list">
             ${rhythmDue.slice(0, 6).map(
               (item) => html`
@@ -2000,11 +3744,11 @@ export class OnpuAppShell extends LitElement {
                       Stage ${item.atom.stageTier} · ${
                         item.isDue
                           ? locale === 'ja'
-                            ? '復習タイミング'
-                            : 'Due now'
+                            ? 'キラキラ復習タイミング！'
+                            : 'Ready for Sparkle Review!'
                           : locale === 'ja'
-                            ? 'あたらしいスキル'
-                            : 'New skill'
+                            ? 'あたらしい魔法スキル'
+                            : 'New sparkle skill'
                       }
                     </div>
                   </div>
@@ -2015,15 +3759,17 @@ export class OnpuAppShell extends LitElement {
                       this.store.setModality('clap-read');
                       this.store.selectStage(item.atom.stageTier);
                       this.activeTab = 'practice';
+                      this.playUiPop();
+                      this.scrollToTop();
                     }}
                   >
-                    ${locale === 'ja' ? 'れんしゅう' : 'Practice'}
+                    ${locale === 'ja' ? 'ちょうせん' : 'Play'}
                   </en-button>
                 </div>
               `,
             )}
           </div>
-        </div>
+        </section>
       </div>
     `;
   }
@@ -2033,21 +3779,31 @@ export class OnpuAppShell extends LitElement {
       readingFluencyScore: readingFluency,
       trumpetFluencyScore: trumpetFluency,
       dueQueue,
+      totalStars,
+      maxStars,
+      prismXp,
+      dailyXp,
+      dailyXpGoal,
+      dailyGoalPercent,
+      streakDays,
+      learnerRank,
+      songStarsMap,
+      songEmblemsMap,
+      keepsakes,
     } = this.storeView.value;
-    const keepsakes = [...this.store.keepsakes];
+
+    const rankTitle = locale === 'ja' ? learnerRank.titleJa : learnerRank.titleEn;
 
     return html`
       <div class="tab-content" data-testid="album-view">
-        <div class="transport-row">
-          <div>
-            <h2 class="section-heading">
-              <onpu-ruby-text
-                .text=${ALBUM_HEADING_RUBY}
-                .locale=${locale}
-                .furigana=${furigana}
-              ></onpu-ruby-text>
-            </h2>
-          </div>
+        <div class="album-top-bar">
+          <h2 class="section-heading">
+            <onpu-ruby-text
+              .text=${ALBUM_HEADING_RUBY}
+              .locale=${locale}
+              .furigana=${furigana}
+            ></onpu-ruby-text>
+          </h2>
 
           <div class="transport-actions">
             <en-button variant="secondary" @click=${this.handleExportJson}>
@@ -2059,13 +3815,60 @@ export class OnpuAppShell extends LitElement {
           </div>
         </div>
 
-        <!-- Dual-Pillar Fluency Cards -->
+        <!-- Rank & Streak Trophy Hero Card -->
+        <section class="trophy-hero" aria-label=${locale === 'ja' ? 'ランクとれんぞく記録' : 'Rank and Streak Trophy'}>
+          <div>
+            <span class="rank-kicker">
+              ${this.renderCrownSvg(14)}
+              <span>Lv.${learnerRank.level} PRISM RANK</span>
+            </span>
+            <h3 class="rank-title">${rankTitle}</h3>
+            <p class="rank-sub">
+              ${
+                locale === 'ja'
+                  ? `累計 ${prismXp} XP · つぎのランクまで ${Math.max(0, learnerRank.nextLevelXp - prismXp)} XP`
+                  : `Total ${prismXp} XP · ${Math.max(0, learnerRank.nextLevelXp - prismXp)} XP to next rank`
+              }
+            </p>
+            <div
+              class="rank-progress-track"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow=${learnerRank.levelProgressPercent}
+              aria-label=${locale === 'ja' ? 'ランク達成率' : 'Rank level progress'}
+            >
+              <div class="rank-progress-fill" style="width:${learnerRank.levelProgressPercent}%"></div>
+            </div>
+          </div>
+
+          <div class="trophy-stats-grid">
+            <div class="trophy-stat-box">
+              ${this.renderFlameSvg(20)}
+              <span class="trophy-stat-val">${locale === 'ja' ? `${streakDays}日` : `${streakDays}d`}</span>
+              <span class="trophy-stat-lbl">${locale === 'ja' ? 'れんぞく記録' : 'Day Streak'}</span>
+            </div>
+            <div class="trophy-stat-box">
+              ${this.renderStarSvg(true, 20)}
+              <span class="trophy-stat-val">${totalStars} / ${maxStars}</span>
+              <span class="trophy-stat-lbl">${locale === 'ja' ? 'プリズムスター' : 'Prism Stars'}</span>
+            </div>
+            <div class="trophy-stat-box">
+              ${this.renderSparkleSvg(20, '#7CEFD4')}
+              <span class="trophy-stat-val">${dailyXp}/${dailyXpGoal}</span>
+              <span class="trophy-stat-lbl">${locale === 'ja' ? `きょうのXP (${dailyGoalPercent}%)` : `Daily XP (${dailyGoalPercent}%)`}</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dual-Pillar Jewel Fluency Cards -->
         <div class="fluency-grid">
-          <div class="fluency-card">
+          <div class="fluency-card" data-pillar="reading">
             <div class="fluency-header">
-              <strong>
-                ${locale === 'ja' ? '読譜・リズム力' : 'Reading & Rhythm Fluency'}
-              </strong>
+              <span class="fluency-title-group">
+                ${this.renderSparkleSvg(18, '#C41D72')}
+                <span>${locale === 'ja' ? '読譜・リズムの宝石' : 'Reading & Rhythm Gem'}</span>
+              </span>
               <span class="fluency-score">${readingFluency}%</span>
             </div>
             <en-progress-bar
@@ -2075,11 +3878,12 @@ export class OnpuAppShell extends LitElement {
             ></en-progress-bar>
           </div>
 
-          <div class="fluency-card">
+          <div class="fluency-card" data-pillar="trumpet">
             <div class="fluency-header">
-              <strong>
-                ${locale === 'ja' ? 'トランペット演奏力' : 'Trumpet Pitch & Tone'}
-              </strong>
+              <span class="fluency-title-group">
+                ${this.renderSparkleSvg(18, '#0A7A9E')}
+                <span>${locale === 'ja' ? 'トランペットの宝石' : 'Trumpet Gem'}</span>
+              </span>
               <span class="fluency-score" data-pillar="trumpet">${trumpetFluency}%</span>
             </div>
             <en-progress-bar
@@ -2090,23 +3894,28 @@ export class OnpuAppShell extends LitElement {
           </div>
         </div>
 
-        <!-- Prism Emblem Gallery -->
-        <div>
-          <h3 class="section-heading" style="font-size:1.08rem; margin-bottom:10px">
-            ${locale === 'ja' ? 'プリズム・エンブレム ギャラリー' : 'Prism Emblem Gallery'}
+        <!-- 3 Evolving Prism Emblem Brooches -->
+        <section>
+          <h3 class="sub-section-title">
+            ${this.renderCrownSvg(18)}
+            <span>${locale === 'ja' ? 'プリズム・ブローチ コレクション' : 'Prism Brooch Collection'}</span>
           </h3>
           <div class="emblem-gallery">
             ${this.store.pack.throughLines.map((song) => {
-              const completed = this.store.completedStages.get(song.id) ?? [];
-              const rhythmSeeds = (this.store.completedRhythmStages.get(song.id) ?? []).length;
-              const trumpetSeeds = (this.store.completedTrumpetStages.get(song.id) ?? []).length;
-              const stage = Math.min(5, Math.max(1, completed.length + 1)) as ThroughLineStage;
+              const songStars = songStarsMap[song.id] ?? { earned: 0, max: 30 };
+              const emblem = songEmblemsMap[song.id] ?? {
+                completedCount: 0,
+                rhythmSeeds: 0,
+                trumpetSeeds: 0,
+                stage: 1 as ThroughLineStage,
+              };
               return html`
                 <div class="emblem-tile">
                   <onpu-prism-emblem
-                    .stage=${stage}
-                    .rhythmSeeds=${rhythmSeeds}
-                    .trumpetSeeds=${trumpetSeeds}
+                    .stage=${emblem.stage}
+                    .rhythmSeeds=${emblem.rhythmSeeds}
+                    .trumpetSeeds=${emblem.trumpetSeeds}
+                    .starsEarned=${songStars.earned}
                     .songTitle=${locale === 'ja' ? song.title.ja : song.title.en}
                     .locale=${locale}
                     size="sm"
@@ -2119,21 +3928,28 @@ export class OnpuAppShell extends LitElement {
                       .furigana=${furigana}
                     ></onpu-ruby-text>
                   </strong>
-                  <en-badge variant="neutral">${completed.length} / 5 Stages</en-badge>
+                  <span class="chapter-star-badge">
+                    ${this.renderStarSvg(songStars.earned > 0, 14)}
+                    <span>${songStars.earned} / ${songStars.max}</span>
+                  </span>
+                  <en-badge variant="neutral">${emblem.completedCount} / 5 Stages</en-badge>
                 </div>
               `;
             })}
           </div>
-        </div>
+        </section>
 
-        <!-- FSRS Due Queue Summary -->
-        <div>
-          <h3 class="section-heading" style="font-size:1.08rem; margin-bottom:8px">
-            ${
-              locale === 'ja'
-                ? `FSRS 復習キュー (${dueQueue.length})`
-                : `FSRS Review Queue (${dueQueue.length})`
-            }
+        <!-- Sparkle Review Quests -->
+        <section>
+          <h3 class="sub-section-title">
+            ${this.renderSparkleSvg(18, '#6930C3')}
+            <span>
+              ${
+                locale === 'ja'
+                  ? `今日のキラキラ復習クエスト (${dueQueue.length})`
+                  : `Today's Sparkle Review Quests (${dueQueue.length})`
+              }
+            </span>
           </h3>
           <div class="queue-list">
             ${dueQueue.slice(0, 5).map(
@@ -2151,10 +3967,10 @@ export class OnpuAppShell extends LitElement {
                       ${
                         item.atom.pillar === 'rhythm-reading'
                           ? locale === 'ja'
-                            ? '読譜・リズム'
-                            : 'Rhythm & Reading'
+                            ? '読譜・リズムの宝石'
+                            : 'Reading & Rhythm'
                           : locale === 'ja'
-                            ? 'トランペット'
+                            ? 'トランペットの宝石'
                             : 'Trumpet'
                       }
                       · Stage ${item.atom.stageTier}
@@ -2164,32 +3980,33 @@ export class OnpuAppShell extends LitElement {
                     ${
                       item.isDue
                         ? locale === 'ja'
-                          ? '復習しよう'
-                          : 'Due'
+                          ? 'キラキラ復習'
+                          : 'Sparkle Due'
                         : locale === 'ja'
-                          ? '新規'
-                          : 'New'
+                          ? 'あたらしい魔法'
+                          : 'New Quest'
                     }
                   </en-badge>
                 </div>
               `,
             )}
           </div>
-        </div>
+        </section>
 
-        <!-- Saved Keepsake Takes -->
-        <div>
-          <h3 class="section-heading" style="font-size:1.08rem; margin-bottom:8px">
-            ${locale === 'ja' ? 'キープセイク録音アルバム' : 'Saved Keepsake Takes'}
+        <!-- Keepsake Recordings Shelf -->
+        <section>
+          <h3 class="sub-section-title">
+            ${this.renderStarSvg(true, 18)}
+            <span>${locale === 'ja' ? 'おもいで録音シェルフ' : 'Keepsake Recordings Shelf'}</span>
           </h3>
           ${
             keepsakes.length === 0
               ? html`
-                <p class="section-sub">
+                <p class="keepsake-empty">
                   ${
                     locale === 'ja'
-                      ? 'まだピン留めされた演奏がないよ。れんしゅう後に「アルバムにピン留め」を押して思い出を残そう！'
-                      : 'No keepsakes pinned yet. After a practice take, tap "Pin to Keepsake Album" to save your favorite moments!'
+                      ? 'まだピン留めされた演奏がないよ。ステージを演奏して「おもいでにピン留め」を押して思い出を残そう！'
+                      : 'No keepsakes pinned yet. Finish a stage and tap "Pin Keepsake" to treasure your favorite performances!'
                   }
                 </p>
               `
@@ -2227,16 +4044,17 @@ export class OnpuAppShell extends LitElement {
                             @click=${() => {
                               this.store.toggleKeepsakePin(k.id);
                               void this.repo.saveKeepsakes([...this.store.keepsakes]);
+                              this.playUiPop();
                             }}
                           >
                             ${
                               k.pinned
                                 ? locale === 'ja'
-                                  ? '★ ピン中'
-                                  : '★ Pinned'
+                                  ? 'ピン中'
+                                  : 'Pinned'
                                 : locale === 'ja'
-                                  ? '☆ ピン留め'
-                                  : '☆ Pin'
+                                  ? 'ピン留め'
+                                  : 'Pin'
                             }
                           </en-button>
                         </div>
@@ -2246,7 +4064,7 @@ export class OnpuAppShell extends LitElement {
                 </div>
               `
           }
-        </div>
+        </section>
       </div>
     `;
   }
@@ -2328,6 +4146,34 @@ export class OnpuAppShell extends LitElement {
           <div class="setting-row">
             <div>
               <div class="setting-label">
+                ${locale === 'ja' ? '効果音チャイム' : 'Magic SFX Chimes'}
+              </div>
+              <div class="setting-desc">
+                ${
+                  locale === 'ja'
+                    ? 'コンボのキラキラ音・スター獲得ファンファーレ・ボタン音を鳴らします'
+                    : 'Play sparkle combo chimes, star fanfares, and tactile button pops'
+                }
+              </div>
+            </div>
+            <en-switch
+              data-testid="sfx-toggle"
+              .checked=${this.sfxEnabled}
+              @en-change=${(e: Event) => {
+                const next = readEventBoolean(e, this.sfxEnabled);
+                this.sfxEnabled = next;
+                this.engine.setSfxEnabled(next);
+                void this.repo.savePreferences({ sfxEnabled: next });
+                if (next) this.playUiPop();
+              }}
+            >
+              ${locale === 'ja' ? 'オン' : 'On'}
+            </en-switch>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">
                 ${locale === 'ja' ? '3回クラップ遅延補正' : '3-Clap Latency Calibration'}
               </div>
               <div class="setting-desc">
@@ -2352,8 +4198,8 @@ export class OnpuAppShell extends LitElement {
               <div class="setting-desc">
                 ${
                   locale === 'ja'
-                    ? '学校のタブレットとお家の端末で練習きろくを移動できます'
-                    : 'Move your progress between school tablet and home device'
+                    ? '学校のタブレットとお家の端末でスター・XP・練習きろくを移動できます'
+                    : 'Move your stars, XP, and progress between school tablet and home device'
                 }
               </div>
             </div>
@@ -2398,15 +4244,34 @@ export class OnpuAppShell extends LitElement {
             .value=${this.activeTab}
             @en-change=${this.handleTabChange}
           >
+            <en-tab slot="tab" value="quest-map" id="tab-quest-map">
+              <span class="tab-label">
+                ${this.renderTabIcon('quest-map')}
+                <span>${locale === 'ja' ? 'ぼうけんマップ' : 'Quest Map'}</span>
+              </span>
+            </en-tab>
             <en-tab slot="tab" value="practice" id="tab-practice">
-              ${locale === 'ja' ? 'れんしゅう' : 'Practice Stage'}
+              <span class="tab-label">
+                ${this.renderTabIcon('practice')}
+                <span>${locale === 'ja' ? 'ステージ演奏' : 'Play Stage'}</span>
+              </span>
             </en-tab>
             <en-tab slot="tab" value="rhythm-studio" id="tab-rhythm-studio">
-              ${locale === 'ja' ? '手拍子スタジオ' : 'Rhythm Studio'}
+              <span class="tab-label">
+                ${this.renderTabIcon('rhythm-studio')}
+                <span>${locale === 'ja' ? '手拍子道場' : 'Clap Dojo'}</span>
+              </span>
             </en-tab>
             <en-tab slot="tab" value="album" id="tab-album">
-              ${locale === 'ja' ? 'きろく＆アルバム' : 'Progress & Album'}
+              <span class="tab-label">
+                ${this.renderTabIcon('album')}
+                <span>${locale === 'ja' ? 'プリズムアルバム' : 'Prism Album'}</span>
+              </span>
             </en-tab>
+
+            <en-tab-panel slot="panel" value="quest-map" id="panel-quest-map">
+              ${this.renderQuestMapTab(locale, furigana)}
+            </en-tab-panel>
 
             <en-tab-panel slot="panel" value="practice" id="panel-practice">
               ${this.renderPracticeTab(locale, furigana)}

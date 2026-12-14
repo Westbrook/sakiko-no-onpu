@@ -3,14 +3,26 @@
   publish = "apps/web/dist/client"
   functions = "apps/web/netlify/functions"
 
+[build.environment]
+  NODE_VERSION = "22"
+
 [functions]
   node_bundler = "esbuild"
-  included_files = ["apps/web/dist/server/**"]
+  included_files = [
+    "apps/web/dist/server/**",
+    "apps/web/dist/client/.vite/manifest.json",
+    "node_modules/@en-reve/tokens/**",
+  ]
 
 [dev]
   command = "npm run dev"
   targetPort = 5173
   autoLaunch = false
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Permissions-Policy = "microphone=(self)"
 
 [[headers]]
   for = "/assets/*"

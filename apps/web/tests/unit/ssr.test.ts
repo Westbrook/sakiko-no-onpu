@@ -60,7 +60,7 @@ function collectText(node: AstNode): string {
 }
 
 describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
-  it('renders Japanese default page with <html lang="ja">, viewport/theme meta, and open DSD', async () => {
+  it('renders Japanese default page with <html lang="ja">, Zen Maru Gothic font links, viewport/theme meta, and open DSD', async () => {
     const htmlDoc = await renderPage({ locale: 'ja' });
     const doc = parse(htmlDoc) as unknown as AstNode;
 
@@ -76,6 +76,21 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     const themeMeta = metaEls.find((m) => getAttr(m, 'name') === 'theme-color');
     expect(themeMeta).toBeDefined();
 
+    const linkEls = findElements(doc, 'link');
+    const fontStylesheet = linkEls.find(
+      (el) =>
+        getAttr(el, 'rel') === 'stylesheet' &&
+        (getAttr(el, 'href') ?? '').includes('Zen+Maru+Gothic'),
+    );
+    expect(fontStylesheet).toBeDefined();
+    expect(
+      linkEls.some(
+        (el) =>
+          getAttr(el, 'rel') === 'preconnect' &&
+          getAttr(el, 'href') === 'https://fonts.googleapis.com',
+      ),
+    ).toBe(true);
+
     const styleEls = findElements(doc, 'style');
     expect(styleEls.length).toBeGreaterThanOrEqual(2);
 
@@ -87,10 +102,22 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     );
     expect(dsdTemplates.length).toBeGreaterThan(0);
 
+    // New Precure game components are rendered with open DSD on initial SSR load
+    expect(findElements(appShells[0] as AstNode, 'onpu-quest-map').length).toBe(1);
+    expect(
+      findElements(appShells[0] as AstNode, 'onpu-mascot-coach').length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(findElements(appShells[0] as AstNode, 'onpu-score-stage').length).toBeGreaterThanOrEqual(
+      2,
+    );
+
     const renderedText = collectText(appShells[0] as AstNode);
     expect(renderedText).toContain('咲子');
-    expect(renderedText).toContain('れんしゅう');
-    expect(renderedText).toContain('手拍子スタジオ');
+    expect(renderedText).toContain('ぼうけんマップ');
+    expect(renderedText).toContain('ステージ演奏');
+    expect(renderedText).toContain('手拍子道場');
+    expect(renderedText).toContain('プリズムアルバム');
+    expect(renderedText).toContain('見習いフェアリー');
   });
 
   it('renders English page with <html lang="en"> and localized DSD content', async () => {
@@ -111,8 +138,11 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
 
     const renderedText = collectText(appShells[0] as AstNode);
     expect(renderedText).toContain("Sakiko's Notes");
-    expect(renderedText).toContain('Practice Stage');
-    expect(renderedText).toContain('Rhythm Studio');
+    expect(renderedText).toContain('Quest Map');
+    expect(renderedText).toContain('Play Stage');
+    expect(renderedText).toContain('Clap Dojo');
+    expect(renderedText).toContain('Prism Album');
+    expect(renderedText).toContain('Apprentice Fairy');
   });
 
   it('resolves locale from query string and cookie via handleSsrRequest', async () => {
@@ -134,12 +164,20 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     expect(htmlEl ? getAttr(htmlEl, 'lang') : undefined).toBe('en');
   });
 
-  it('persists UUIDv7 events and round-trips .onpu.json export/import', async () => {
+  it('persists UUIDv7 events and round-trips .onpu.json v2 stars, XP, streak, and sfxEnabled', async () => {
     const repo = createPracticeRepository();
     const id = generateUuidV7();
     expect(id.length).toBe(36);
 
-    await repo.savePreferences({ locale: 'en', concertPitchHz: 440 });
+    await repo.savePreferences({ locale: 'en', concertPitchHz: 440, sfxEnabled: false });
+    await repo.saveProgression({
+      stageStars: { 'prism-fanfare:1:rhythm': 3, 'prism-fanfare:1:trumpet': 2 },
+      etudeStars: { 'etude-1-steady-quarter': 3 },
+      prismXp: 145,
+      dailyXp: 40,
+      streakDays: 5,
+      lastPracticeDate: '2026-12-14',
+    });
     await repo.appendEvent({
       id,
       learnerId: repo.learnerId,
@@ -155,8 +193,75 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     const repo2 = createPracticeRepository();
     const restored = await repo2.importKeepsakeJson(exported);
 
+    expect(restored.schemaVersion).toBe(2);
     expect(restored.preferences.locale).toBe('en');
     expect(restored.preferences.concertPitchHz).toBe(440);
+    expect(restored.preferences.sfxEnabled).toBe(false);
+    expect(restored.stageStars).toEqual({
+      'prism-fanfare:1:rhythm': 3,
+      'prism-fanfare:1:trumpet': 2,
+    });
+    expect(restored.etudeStars).toEqual({ 'etude-1-steady-quarter': 3 });
+    expect(restored.prismXp).toBe(145);
+    expect(restored.dailyXp).toBe(40);
+    expect(restored.streakDays).toBe(5);
+    expect(restored.lastPracticeDate).toBe('2026-12-14');
     expect(restored.events.some((ev) => ev.id === id)).toBe(true);
+  });
+
+  it('imports legacy v1 .onpu.json snapshots without progression fields cleanly', async () => {
+    const repo = createPracticeRepository();
+    const legacyV1 = JSON.stringify({
+      schemaVersion: 1,
+      exportedAt: '2026-10-01T00:00:00.000Z',
+      learnerId: 'learner-legacy',
+      deviceId: 'device-legacy',
+      preferences: { locale: 'ja', concertPitchHz: 442 },
+      fsrsCards: [],
+      stageProgress: [{ songId: 'prism-fanfare', completed: [1], rhythm: [1], trumpet: [] }],
+      keepsakes: [],
+      events: [],
+    });
+
+    const restored = await repo.importKeepsakeJson(legacyV1);
+    expect(restored.schemaVersion).toBe(2);
+    expect(restored.preferences.locale).toBe('ja');
+    expect(restored.stageProgress).toHaveLength(1);
+    expect(restored.stageStars).toEqual({});
+    expect(restored.etudeStars).toEqual({});
+    expect(restored.prismXp).toBe(0);
+    expect(restored.dailyXp).toBe(0);
+    expect(restored.streakDays).toBe(0);
+    expect(restored.lastPracticeDate).toBeNull();
+  });
+
+  it('derives complete ja and en rhythm syllables for every notated timeline event across all bars', async () => {
+    await import('@en-reve/ssr/install.js');
+    const [{ deriveRhythmSyllablesForExercise }, { PRISM_FANFARE_PACK }, { buildScoreTimeline }] =
+      await Promise.all([
+        import('../../src/app-shell.ts'),
+        import('@sakiko/content-prism-fanfare'),
+        import('@sakiko/pedagogy'),
+      ]);
+
+    const firstStageRhythm = PRISM_FANFARE_PACK.throughLines[0]?.stages[0]?.rhythmExercise;
+    expect(firstStageRhythm).toBeDefined();
+    if (!firstStageRhythm) return;
+
+    const timeline = buildScoreTimeline(firstStageRhythm.scoreHtml, {
+      tempoBpm: firstStageRhythm.tempoBpm,
+      transposeSemitones: firstStageRhythm.transposeSemitones,
+    });
+    const jaSyllables = deriveRhythmSyllablesForExercise(firstStageRhythm, 'ja');
+    const enSyllables = deriveRhythmSyllablesForExercise(firstStageRhythm, 'en');
+
+    expect(jaSyllables.length).toBe(timeline.length);
+    expect(enSyllables.length).toBe(timeline.length);
+    expect(jaSyllables.every((s) => s.length > 0)).toBe(true);
+    expect(enSyllables.every((s) => s.length > 0)).toBe(true);
+    expect(jaSyllables).toContain('タン');
+    expect(jaSyllables).toContain('ウン');
+    expect(enSyllables).toContain('1');
+    expect(enSyllables).toContain('shh');
   });
 });
