@@ -7,6 +7,9 @@
  *   arpeggio, pop-march bass, light snare/hi-hat) with -18 dB mic ducking.
  * - Disappearing Metronome supporting audible/silent bar cycles and a 220 Hz soft-thud
  *   speaker mode that stays outside the 1–8 kHz clap detector band.
+ * - Joyful, magical-girl / Nintendo-grade procedural SFX voices (Concert B♭ pentatonic
+ *   combo chimes, muffled wood-marimba rest boop, ascending star-pop celesta chimes,
+ *   tiered Concert B♭ victory fanfares, and subtle 45 ms candy button pop).
  *
  * 100% SSR-safe: never accesses window or AudioContext at module evaluation time.
  */
@@ -15,6 +18,17 @@ export type TuningReferenceHz = 442 | 440;
 export type MeterSignature = '4/4' | '3/4' | '2/4' | '6/8';
 export type MetronomeSoundMode = 'low-thud' | 'woodblock';
 export type DynamicMarking = 'p' | 'mp' | 'mf' | 'f' | 'accent';
+export type StarRating = 0 | 1 | 2 | 3;
+export type StarPopIndex = 1 | 2 | 3;
+
+export interface OnpuSynthOptions {
+  /** Concert tuning reference in Hz (default 442). */
+  a4Hz?: TuningReferenceHz;
+  /** Whether game-juice SFX voices are enabled (default true). */
+  sfxEnabled?: boolean;
+  /** Whether all synth output (including SFX) is muted (default false). */
+  muted?: boolean;
+}
 
 export interface TrumpetNoteOptions {
   /** Velocity in [0, 1] or musical dynamic marking (default 'mf'). */
@@ -155,25 +169,69 @@ const CONCERT_BB_CHORDS: ReadonlyArray<{
 ];
 
 /**
+ * Concert B♭ major pentatonic MIDI progression for combo chimes:
+ * B♭5 (82), C6 (84), D6 (86), F6 (89), G6 (91), B♭6 (94).
+ */
+export const COMBO_CHIME_PENTATONIC_MIDI = [82, 84, 86, 89, 91, 94] as const;
+
+/**
+ * Ascending Concert B♭ triad MIDI pitches for 1★ -> 2★ -> 3★ pop-in chimes:
+ * B♭5 (82), D6 (86), F6 (89).
+ */
+export const STAR_POP_MIDI: Readonly<Record<StarPopIndex, number>> = {
+  1: 82,
+  2: 86,
+  3: 89,
+};
+
+/**
+ * Resolve a 1-based combo count to its Concert B♭ major pentatonic MIDI note
+ * (clamped to B♭5..B♭6 for combos 1..6+).
+ */
+export function getComboChimeMidi(comboCount: number): number {
+  const normalized = Number.isFinite(comboCount) ? Math.floor(comboCount) : 1;
+  const clampedIndex = Math.max(
+    0,
+    Math.min(COMBO_CHIME_PENTATONIC_MIDI.length - 1, normalized - 1),
+  );
+  return COMBO_CHIME_PENTATONIC_MIDI[clampedIndex] ?? 82;
+}
+
+/**
+ * Resolve a star pop index (1 | 2 | 3) to its base Concert B♭ triad MIDI note.
+ */
+export function getStarPopMidi(starIndex: StarPopIndex): number {
+  return STAR_POP_MIDI[starIndex];
+}
+
+/**
  * Procedural Web Audio synthesizer managing trumpet, rhythm reference,
- * Concert B♭ backing track, and Disappearing Metronome voices.
+ * Concert B♭ backing track, Disappearing Metronome, and game-juice SFX voices.
  */
 export class OnpuSynth {
+  private static readonly SFX_BUS_GAIN = 0.65;
+
   private readonly ctx: AudioContext;
   private readonly masterGain: GainNode;
   private readonly trumpetBus: GainNode;
   private readonly backingBus: GainNode;
   private readonly metronomeBus: GainNode;
+  private readonly sfxBus: GainNode;
   private readonly trumpetWave: PeriodicWave;
   private readonly noiseBuffer: AudioBuffer;
   private a4Hz: TuningReferenceHz;
+  private masterVolume = 0.85;
+  private sfxEnabledState: boolean;
+  private mutedState: boolean;
 
-  constructor(audioContext: AudioContext, options: { a4Hz?: TuningReferenceHz } = {}) {
+  constructor(audioContext: AudioContext, options: OnpuSynthOptions = {}) {
     this.ctx = audioContext;
     this.a4Hz = options.a4Hz ?? 442;
+    this.sfxEnabledState = options.sfxEnabled ?? true;
+    this.mutedState = options.muted ?? false;
 
     this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = 0.85;
+    this.masterGain.gain.value = this.mutedState ? 0 : this.masterVolume;
     this.masterGain.connect(this.ctx.destination);
 
     this.trumpetBus = this.ctx.createGain();
@@ -188,12 +246,24 @@ export class OnpuSynth {
     this.metronomeBus.gain.value = 0.75;
     this.metronomeBus.connect(this.masterGain);
 
+    this.sfxBus = this.ctx.createGain();
+    this.sfxBus.gain.value = this.sfxEnabledState ? OnpuSynth.SFX_BUS_GAIN : 0;
+    this.sfxBus.connect(this.masterGain);
+
     this.trumpetWave = this.buildTrumpetPeriodicWave();
     this.noiseBuffer = this.buildNoiseBuffer(0.5);
   }
 
   get audioContext(): AudioContext {
     return this.ctx;
+  }
+
+  get sfxEnabled(): boolean {
+    return this.sfxEnabledState;
+  }
+
+  get muted(): boolean {
+    return this.mutedState;
   }
 
   setTuningReference(a4Hz: TuningReferenceHz): void {
@@ -204,9 +274,32 @@ export class OnpuSynth {
     return this.a4Hz;
   }
 
+  isSfxEnabled(): boolean {
+    return this.sfxEnabledState;
+  }
+
+  setSfxEnabled(enabled: boolean): void {
+    this.sfxEnabledState = enabled;
+    const target = enabled ? OnpuSynth.SFX_BUS_GAIN : 0;
+    this.sfxBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.015);
+  }
+
+  isMuted(): boolean {
+    return this.mutedState;
+  }
+
+  setMuted(muted: boolean): void {
+    this.mutedState = muted;
+    const target = muted ? 0 : this.masterVolume;
+    this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.015);
+  }
+
   setMasterVolume(volume: number): void {
     const clamped = Math.max(0, Math.min(1, volume));
-    this.masterGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.02);
+    this.masterVolume = clamped;
+    if (!this.mutedState) {
+      this.masterGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.02);
+    }
   }
 
   /**
@@ -538,6 +631,450 @@ export class OnpuSynth {
         this.playLightSnare(options.startTime + beatSec, 0.28);
       }
     }
+  }
+
+  /**
+   * Play a bright, sparkly FM chime/bell ping stepping up the Concert B♭ major
+   * pentatonic scale (B♭5, C6, D6, F6, G6, B♭6) as comboCount rises (1..6+).
+   * Kept light, crisp, and non-fatiguing (<= 180 ms decay).
+   */
+  playComboChime(comboCount: number, startTime?: number): void {
+    if (!this.canPlaySfx()) return;
+    const t = this.resolveStartTime(startTime);
+    const normalized = Number.isFinite(comboCount) ? Math.floor(comboCount) : 1;
+    const stepIndex = Math.max(0, Math.min(COMBO_CHIME_PENTATONIC_MIDI.length - 1, normalized - 1));
+    const midi = COMBO_CHIME_PENTATONIC_MIDI[stepIndex] ?? 82;
+    const carrierFreq = midiToHz(midi, this.a4Hz);
+
+    const decaySec = 0.165;
+    const stopTime = t + 0.178;
+    const peakGain = 0.22 + stepIndex * 0.012;
+
+    const carrier = this.ctx.createOscillator();
+    const mod = this.ctx.createOscillator();
+    const modGain = this.ctx.createGain();
+    const env = this.ctx.createGain();
+
+    carrier.type = 'sine';
+    carrier.frequency.setValueAtTime(carrierFreq, t);
+
+    // 2:1 harmonic FM ping for crystalline bell transient without ear fatigue
+    mod.type = 'sine';
+    mod.frequency.setValueAtTime(carrierFreq * 2, t);
+    modGain.gain.setValueAtTime(carrierFreq * (0.75 + stepIndex * 0.08), t);
+    modGain.gain.exponentialRampToValueAtTime(0.01, t + 0.055);
+
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(peakGain, t + 0.004);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + decaySec);
+
+    mod.connect(modGain);
+    modGain.connect(carrier.frequency);
+    carrier.connect(env);
+    env.connect(this.sfxBus);
+
+    mod.start(t);
+    carrier.start(t);
+    mod.stop(stopTime);
+    carrier.stop(stopTime);
+
+    // Subtle pixie-dust octave glint for 4+ combo streaks (still well under 180 ms)
+    if (stepIndex >= 3) {
+      const glint = this.ctx.createOscillator();
+      const glintEnv = this.ctx.createGain();
+      const glintStart = t + 0.012;
+
+      glint.type = 'sine';
+      glint.frequency.setValueAtTime(carrierFreq * 2, glintStart);
+
+      glintEnv.gain.setValueAtTime(0.0001, glintStart);
+      glintEnv.gain.linearRampToValueAtTime(0.05, glintStart + 0.006);
+      glintEnv.gain.exponentialRampToValueAtTime(0.0001, glintStart + 0.105);
+
+      glint.connect(glintEnv);
+      glintEnv.connect(this.sfxBus);
+
+      glint.start(glintStart);
+      glint.stop(glintStart + 0.115);
+    }
+  }
+
+  /**
+   * Play a gentle, friendly muffled wood-marimba low double-tick
+   * for clapping/tapping during a rest or tied hold (never a harsh buzzer).
+   */
+  playRestBoop(startTime?: number): void {
+    if (!this.canPlaySfx()) return;
+    const t = this.resolveStartTime(startTime);
+
+    // Warm Concert B♭ major 5 -> 3 low marimba double-tick (F3 -> D3)
+    const ticks: ReadonlyArray<{
+      offsetSec: number;
+      midi: number;
+      cutoffHz: number;
+      peakGain: number;
+      decaySec: number;
+    }> = [
+      { offsetSec: 0, midi: 53, cutoffHz: 460, peakGain: 0.34, decaySec: 0.068 },
+      { offsetSec: 0.072, midi: 50, cutoffHz: 390, peakGain: 0.26, decaySec: 0.085 },
+    ];
+
+    for (const tick of ticks) {
+      const tickStart = t + tick.offsetSec;
+      const baseFreq = midiToHz(tick.midi, this.a4Hz);
+
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(baseFreq * 1.07, tickStart);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq, tickStart + 0.018);
+
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(tick.cutoffHz, tickStart);
+      lp.Q.setValueAtTime(1.1, tickStart);
+
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.0001, tickStart);
+      env.gain.linearRampToValueAtTime(tick.peakGain, tickStart + 0.005);
+      env.gain.exponentialRampToValueAtTime(0.0001, tickStart + tick.decaySec);
+
+      osc.connect(lp);
+      lp.connect(env);
+      env.connect(this.sfxBus);
+
+      osc.start(tickStart);
+      osc.stop(tickStart + tick.decaySec + 0.012);
+    }
+  }
+
+  /**
+   * Play an ascending sparkling celesta/harp chime for 1★ -> 2★ -> 3★ pop-in
+   * (B♭5, D6, F6 + sparkling octave shimmer on star 3).
+   */
+  playStarPop(starIndex: StarPopIndex, startTime?: number): void {
+    if (!this.canPlaySfx()) return;
+    const t = this.resolveStartTime(startTime);
+    const midi = getStarPopMidi(starIndex);
+    const baseFreq = midiToHz(midi, this.a4Hz);
+    const decaySec = starIndex === 3 ? 0.46 : starIndex === 2 ? 0.38 : 0.34;
+    const peakGain = starIndex === 3 ? 0.34 : starIndex === 2 ? 0.3 : 0.26;
+    const fmFactor = starIndex === 3 ? 1.1 : 0.9;
+
+    // 1. Primary celesta FM shimmer bell
+    this.playSfxSparkleBell(midi, t, decaySec, peakGain, fmFactor);
+
+    // 2. Soft plucked harp warmth layer
+    const harp = this.ctx.createOscillator();
+    harp.type = 'triangle';
+    harp.frequency.setValueAtTime(baseFreq, t);
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(4200, t);
+    lp.Q.setValueAtTime(0.8, t);
+
+    const harpEnv = this.ctx.createGain();
+    harpEnv.gain.setValueAtTime(0.0001, t);
+    harpEnv.gain.linearRampToValueAtTime(0.09, t + 0.004);
+    harpEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.165);
+
+    harp.connect(lp);
+    lp.connect(harpEnv);
+    harpEnv.connect(this.sfxBus);
+    harp.start(t);
+    harp.stop(t + 0.18);
+
+    // 3. Star 3 crystalline octave shimmer (F7 = F6 + 12 semitones + gentle chorus twin)
+    if (starIndex === 3) {
+      const octaveMidi = midi + 12;
+      this.playSfxSparkleBell(octaveMidi, t + 0.025, 0.36, 0.18, 0.85);
+
+      const twinStart = t + 0.055;
+      const twinFreq = midiToHz(octaveMidi, this.a4Hz) * 2 ** (7 / 1200);
+      const twin = this.ctx.createOscillator();
+      twin.type = 'sine';
+      twin.frequency.setValueAtTime(twinFreq, twinStart);
+
+      const twinEnv = this.ctx.createGain();
+      twinEnv.gain.setValueAtTime(0.0001, twinStart);
+      twinEnv.gain.linearRampToValueAtTime(0.11, twinStart + 0.01);
+      twinEnv.gain.exponentialRampToValueAtTime(0.0001, twinStart + 0.33);
+
+      twin.connect(twinEnv);
+      twinEnv.connect(this.sfxBus);
+      twin.start(twinStart);
+      twin.stop(twinStart + 0.345);
+    }
+  }
+
+  /**
+   * Play a short (< 1.1 s), celebratory Concert B♭ brass + sparkle-bell fanfare:
+   * - 3★: Heroic B♭4-D5-F5-B♭5 brass + octave sparkle-bell arpeggio
+   * - 2★: Bright 3-note B♭4-D5-F5 brass + bell cadence
+   * - 1★: Warm 3-note F4-A4-B♭4 resolving cadence
+   * - 0★: Gentle encouraging two-note F5->B♭5 sparkle chime
+   */
+  playVictoryFanfare(stars: StarRating, startTime?: number): void {
+    if (!this.canPlaySfx()) return;
+    const t = this.resolveStartTime(startTime);
+
+    switch (stars) {
+      case 3: {
+        const brassNotes: ReadonlyArray<{
+          midi: number;
+          offsetSec: number;
+          durationSec: number;
+          gain: number;
+        }> = [
+          { midi: 70, offsetSec: 0, durationSec: 0.13, gain: 0.42 }, // B♭4
+          { midi: 74, offsetSec: 0.13, durationSec: 0.13, gain: 0.46 }, // D5
+          { midi: 77, offsetSec: 0.26, durationSec: 0.14, gain: 0.5 }, // F5
+          { midi: 82, offsetSec: 0.4, durationSec: 0.46, gain: 0.56 }, // B♭5
+          { midi: 77, offsetSec: 0.4, durationSec: 0.44, gain: 0.28 }, // F5 chord warmth
+        ];
+        for (const note of brassNotes) {
+          this.playSfxBrassNote(note.midi, t + note.offsetSec, note.durationSec, note.gain);
+        }
+
+        const bells: ReadonlyArray<{
+          midi: number;
+          offsetSec: number;
+          durationSec: number;
+          gain: number;
+        }> = [
+          { midi: 82, offsetSec: 0.01, durationSec: 0.18, gain: 0.2 }, // B♭5
+          { midi: 86, offsetSec: 0.14, durationSec: 0.18, gain: 0.22 }, // D6
+          { midi: 89, offsetSec: 0.27, durationSec: 0.2, gain: 0.24 }, // F6
+          { midi: 94, offsetSec: 0.41, durationSec: 0.44, gain: 0.28 }, // B♭6
+          { midi: 89, offsetSec: 0.56, durationSec: 0.26, gain: 0.14 }, // F6 twinkle
+          { midi: 94, offsetSec: 0.64, durationSec: 0.32, gain: 0.18 }, // B♭6 twinkle
+        ];
+        for (const bell of bells) {
+          this.playSfxSparkleBell(bell.midi, t + bell.offsetSec, bell.durationSec, bell.gain, 1.0);
+        }
+        break;
+      }
+
+      case 2: {
+        const cadence: ReadonlyArray<{
+          brassMidi: number;
+          bellMidi: number;
+          offsetSec: number;
+          durationSec: number;
+          brassGain: number;
+          bellGain: number;
+        }> = [
+          {
+            brassMidi: 70,
+            bellMidi: 82,
+            offsetSec: 0,
+            durationSec: 0.14,
+            brassGain: 0.38,
+            bellGain: 0.18,
+          }, // B♭4 / B♭5
+          {
+            brassMidi: 74,
+            bellMidi: 86,
+            offsetSec: 0.15,
+            durationSec: 0.14,
+            brassGain: 0.42,
+            bellGain: 0.2,
+          }, // D5 / D6
+          {
+            brassMidi: 77,
+            bellMidi: 89,
+            offsetSec: 0.3,
+            durationSec: 0.42,
+            brassGain: 0.48,
+            bellGain: 0.24,
+          }, // F5 / F6
+        ];
+        for (const step of cadence) {
+          this.playSfxBrassNote(
+            step.brassMidi,
+            t + step.offsetSec,
+            step.durationSec,
+            step.brassGain,
+          );
+          this.playSfxSparkleBell(
+            step.bellMidi,
+            t + step.offsetSec + 0.01,
+            Math.max(0.18, step.durationSec),
+            step.bellGain,
+            0.9,
+          );
+        }
+        break;
+      }
+
+      case 1: {
+        const cadence: ReadonlyArray<{
+          brassMidi: number;
+          bellMidi: number;
+          offsetSec: number;
+          durationSec: number;
+          brassGain: number;
+          bellGain: number;
+        }> = [
+          {
+            brassMidi: 65,
+            bellMidi: 77,
+            offsetSec: 0,
+            durationSec: 0.14,
+            brassGain: 0.34,
+            bellGain: 0.16,
+          }, // F4 / F5
+          {
+            brassMidi: 69,
+            bellMidi: 81,
+            offsetSec: 0.15,
+            durationSec: 0.14,
+            brassGain: 0.38,
+            bellGain: 0.18,
+          }, // A4 / A5
+          {
+            brassMidi: 70,
+            bellMidi: 82,
+            offsetSec: 0.3,
+            durationSec: 0.38,
+            brassGain: 0.44,
+            bellGain: 0.22,
+          }, // B♭4 / B♭5
+        ];
+        for (const step of cadence) {
+          this.playSfxBrassNote(
+            step.brassMidi,
+            t + step.offsetSec,
+            step.durationSec,
+            step.brassGain,
+          );
+          this.playSfxSparkleBell(
+            step.bellMidi,
+            t + step.offsetSec + 0.01,
+            Math.max(0.18, step.durationSec),
+            step.bellGain,
+            0.85,
+          );
+        }
+        break;
+      }
+
+      case 0: {
+        // Gentle encouraging two-note ascending chime (F5 -> B♭5)
+        this.playSfxSparkleBell(77, t, 0.22, 0.2, 0.7);
+        this.playSfxSparkleBell(82, t + 0.18, 0.34, 0.24, 0.75);
+        break;
+      }
+    }
+  }
+
+  /**
+   * Play an ultra-subtle 45 ms crisp candy pop-click for tactile button feedback.
+   */
+  playButtonPop(startTime?: number): void {
+    if (!this.canPlaySfx()) return;
+    const t = this.resolveStartTime(startTime);
+
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, t);
+    osc.frequency.exponentialRampToValueAtTime(880, t + 0.022);
+
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(0.11, t + 0.003);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+
+    osc.connect(env);
+    env.connect(this.sfxBus);
+
+    osc.start(t);
+    osc.stop(t + 0.045);
+  }
+
+  private canPlaySfx(): boolean {
+    return this.sfxEnabledState && !this.mutedState;
+  }
+
+  private resolveStartTime(startTime?: number): number {
+    return Math.max(0, startTime ?? this.ctx.currentTime);
+  }
+
+  private playSfxSparkleBell(
+    midi: number,
+    startTime: number,
+    durationSec: number,
+    gainLevel: number,
+    fmFactor: number,
+  ): void {
+    const carrierFreq = midiToHz(midi, this.a4Hz);
+    const carrier = this.ctx.createOscillator();
+    const mod = this.ctx.createOscillator();
+    const modGain = this.ctx.createGain();
+    const env = this.ctx.createGain();
+
+    carrier.type = 'sine';
+    carrier.frequency.setValueAtTime(carrierFreq, startTime);
+
+    mod.type = 'sine';
+    mod.frequency.setValueAtTime(carrierFreq * 2, startTime);
+    modGain.gain.setValueAtTime(carrierFreq * fmFactor, startTime);
+    modGain.gain.exponentialRampToValueAtTime(0.01, startTime + Math.min(0.09, durationSec * 0.5));
+
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(gainLevel, startTime + 0.004);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + durationSec);
+
+    mod.connect(modGain);
+    modGain.connect(carrier.frequency);
+    carrier.connect(env);
+    env.connect(this.sfxBus);
+
+    mod.start(startTime);
+    carrier.start(startTime);
+    mod.stop(startTime + durationSec + 0.015);
+    carrier.stop(startTime + durationSec + 0.015);
+  }
+
+  private playSfxBrassNote(
+    concertMidi: number,
+    startTime: number,
+    durationSec: number,
+    gainLevel: number,
+  ): void {
+    const freqHz = midiToHz(concertMidi, this.a4Hz);
+    const effectiveDur = Math.max(0.06, durationSec);
+    const attackSec = 0.018;
+    const releaseSec = 0.055;
+    const endTime = startTime + effectiveDur;
+    const sustainPoint = Math.max(startTime + attackSec + 0.005, endTime - releaseSec);
+
+    const osc = this.ctx.createOscillator();
+    osc.setPeriodicWave(this.trumpetWave);
+    osc.frequency.setValueAtTime(freqHz, startTime);
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.setValueAtTime(1.3, startTime);
+    filter.frequency.setValueAtTime(620, startTime);
+    filter.frequency.exponentialRampToValueAtTime(3400, startTime + 0.035);
+    filter.frequency.exponentialRampToValueAtTime(
+      2200,
+      startTime + Math.max(0.05, Math.min(0.16, effectiveDur * 0.6)),
+    );
+
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(gainLevel, startTime + attackSec);
+    env.gain.setValueAtTime(gainLevel * 0.9, sustainPoint);
+    env.gain.exponentialRampToValueAtTime(0.0001, endTime + releaseSec);
+
+    osc.connect(filter);
+    filter.connect(env);
+    env.connect(this.sfxBus);
+
+    osc.start(startTime);
+    osc.stop(endTime + releaseSec + 0.015);
   }
 
   private playSparkleBell(
