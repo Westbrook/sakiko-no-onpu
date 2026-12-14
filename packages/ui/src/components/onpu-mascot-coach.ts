@@ -25,6 +25,7 @@ export class OnpuMascotCoach extends LitElement {
     message: { type: String },
     badgeText: { type: String, attribute: 'badge-text' },
     compact: { type: Boolean, reflect: true },
+    floating: { type: Boolean, reflect: true },
     dismissable: { type: Boolean, reflect: true },
     tipId: { type: String, attribute: 'tip-id' },
   };
@@ -35,6 +36,7 @@ export class OnpuMascotCoach extends LitElement {
   declare message: RubyText | string;
   declare badgeText: string;
   declare compact: boolean;
+  declare floating: boolean;
   declare dismissable: boolean;
   declare tipId: string;
 
@@ -46,6 +48,7 @@ export class OnpuMascotCoach extends LitElement {
     this.message = '';
     this.badgeText = '';
     this.compact = false;
+    this.floating = false;
     this.dismissable = false;
     this.tipId = '';
   }
@@ -60,6 +63,12 @@ export class OnpuMascotCoach extends LitElement {
       font-family: var(--onpu-font-sans, 'Zen Maru Gothic', system-ui, sans-serif);
     }
 
+    :host([floating]) {
+      width: fit-content;
+      max-width: min(340px, calc(100vw - 24px));
+      pointer-events: none;
+    }
+
     .coach-shell {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
@@ -72,6 +81,36 @@ export class OnpuMascotCoach extends LitElement {
 
     :host([compact]) .coach-shell {
       gap: 10px;
+    }
+
+    :host([floating]) .coach-shell {
+      pointer-events: auto;
+      gap: 10px;
+      max-width: min(340px, calc(100vw - 24px));
+      padding-block: 10px;
+      padding-inline: 12px 14px;
+      border-radius: 20px;
+      background: rgba(255, 251, 244, 0.97);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 2px solid var(--onpu-gold-rim, #d49514);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        0 12px 32px rgba(45, 22, 58, 0.18),
+        0 2px 8px rgba(45, 22, 58, 0.1);
+      transform-origin: bottom right;
+      animation: coach-float-in 200ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+    }
+
+    @keyframes coach-float-in {
+      from {
+        opacity: 0;
+        transform: scale(0.95) translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
     }
 
     .avatar-medallion {
@@ -99,6 +138,16 @@ export class OnpuMascotCoach extends LitElement {
         inset 0 0 0 2px #ffffff,
         0 3px 0 rgba(212, 149, 20, 0.3),
         var(--onpu-shadow-sm, 0 2px 4px rgba(61, 38, 56, 0.06));
+    }
+
+    :host([floating]) .avatar-medallion {
+      width: 52px;
+      height: 52px;
+      border-width: 2px;
+      box-shadow:
+        inset 0 0 0 2px #ffffff,
+        0 2px 0 rgba(212, 149, 20, 0.28),
+        0 2px 6px rgba(45, 22, 58, 0.08);
     }
 
     .pipon-svg {
@@ -166,6 +215,15 @@ export class OnpuMascotCoach extends LitElement {
       gap: 4px;
     }
 
+    :host([floating]) .speech-bubble {
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      gap: 4px;
+    }
+
     /* Gold-trimmed comic speech pointer toward Pipon */
     .speech-bubble::before,
     .speech-bubble::after {
@@ -176,6 +234,11 @@ export class OnpuMascotCoach extends LitElement {
       height: 0;
       border-style: solid;
       pointer-events: none;
+    }
+
+    :host([floating]) .speech-bubble::before,
+    :host([floating]) .speech-bubble::after {
+      display: none;
     }
 
     .speech-bubble::before {
@@ -256,6 +319,12 @@ export class OnpuMascotCoach extends LitElement {
         color var(--onpu-duration-fast, 160ms) ease-out;
     }
 
+    :host([floating]) .dismiss-btn {
+      min-width: 28px;
+      min-height: 28px;
+      font-size: 0.98rem;
+    }
+
     .dismiss-btn::after {
       content: '';
       position: absolute;
@@ -296,10 +365,20 @@ export class OnpuMascotCoach extends LitElement {
       line-height: 1.45;
     }
 
+    :host([floating]) .message-text {
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+
     @media (max-width: 440px) {
       .coach-shell {
         grid-template-columns: minmax(0, 1fr);
         justify-items: center;
+      }
+
+      :host([floating]) .coach-shell {
+        grid-template-columns: auto minmax(0, 1fr);
+        justify-items: stretch;
       }
 
       .speech-bubble {
@@ -327,6 +406,7 @@ export class OnpuMascotCoach extends LitElement {
     }
 
     @media (prefers-reduced-motion: reduce) {
+      :host([floating]) .coach-shell,
       .pipon-svg,
       .pipon-wings {
         animation: none;

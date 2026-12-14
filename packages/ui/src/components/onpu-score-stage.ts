@@ -284,6 +284,7 @@ export class OnpuScoreStage extends LitElement {
     phraseSlurs: { attribute: false },
     breathMarks: { attribute: false },
     accessibleSummary: { type: String, attribute: 'accessible-summary' },
+    compact: { type: Boolean, reflect: true },
     _systems: { state: true },
     _hydrated: { state: true },
   };
@@ -306,6 +307,7 @@ export class OnpuScoreStage extends LitElement {
   declare phraseSlurs: readonly ScoreSlurSpan[];
   declare breathMarks: readonly number[];
   declare accessibleSummary: string;
+  declare compact: boolean;
   declare _systems: readonly ProjectedSystemOverlay[];
   declare _hydrated: boolean;
 
@@ -335,6 +337,7 @@ export class OnpuScoreStage extends LitElement {
     this.phraseSlurs = [];
     this.breathMarks = [];
     this.accessibleSummary = '';
+    this.compact = false;
     this._systems = [];
     this._hydrated = false;
   }
@@ -363,6 +366,12 @@ export class OnpuScoreStage extends LitElement {
         var(--onpu-shadow-md, 0 3px 6px rgba(61, 38, 56, 0.07), 0 10px 24px rgba(196, 29, 114, 0.1));
       color: var(--onpu-ink, #3d2638);
       overflow: hidden;
+    }
+
+    :host([compact]) .stage-paper {
+      padding-block: 10px 14px;
+      padding-inline: 16px;
+      border-radius: 22px;
     }
 
     .stage-paper::before {
@@ -400,6 +409,12 @@ export class OnpuScoreStage extends LitElement {
       border-bottom: 1.5px dashed rgba(212, 149, 20, 0.32);
     }
 
+    :host([compact]) .stage-header {
+      gap: 8px;
+      margin-block-end: 8px;
+      padding-block-end: 6px;
+    }
+
     .stage-title {
       display: inline-flex;
       align-items: center;
@@ -417,6 +432,12 @@ export class OnpuScoreStage extends LitElement {
       font-size: 0.94rem;
       font-weight: 800;
       color: var(--onpu-ink, #3d2638);
+    }
+
+    :host([compact]) .stage-title {
+      padding-block: 3px;
+      padding-inline: 11px;
+      font-size: 0.86rem;
     }
 
     .stage-pills {
@@ -464,6 +485,11 @@ export class OnpuScoreStage extends LitElement {
       padding-block-end: 10px;
       border-radius: 16px;
       background: var(--onpu-paper, #fffbf4);
+    }
+
+    :host([compact]) .canvas-wrap {
+      min-height: 104px;
+      padding-block-end: 4px;
     }
 
     .staff-host {

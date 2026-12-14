@@ -865,4 +865,65 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     expect(fallbackPos).not.toBeNull();
     expect(fallbackPos?.systemIndex).toBe(1);
   });
+
+  it('supports floating mascot coach, compact score stage, and concise quest map banner labels', async () => {
+    const { html } = await import('lit');
+    const { renderToString } = await import('@en-reve/ssr');
+    await import('../src/define.ts');
+    const pack = createFixturePack();
+
+    const rendered = await renderToString(html`
+      <div>
+        <onpu-mascot-coach
+          floating
+          dismissable
+          tip-id="float-tip"
+          locale="ja"
+          message="フローティングヒント"
+        ></onpu-mascot-coach>
+        <onpu-score-stage
+          compact
+          locale="en"
+          notation="rhythm"
+          title="Compact Preview"
+        ></onpu-score-stage>
+        <onpu-quest-map
+          locale="ja"
+          selected-song-id="prism-march"
+          selected-stage="1"
+          active-route="through-line"
+          .songs=${pack.throughLines}
+          .unlockedStages=${{ 'prism-march': 1 }}
+        ></onpu-quest-map>
+        <onpu-quest-map
+          locale="en"
+          selected-song-id="prism-march"
+          selected-stage="1"
+          active-route="rhythm-only"
+          .songs=${pack.throughLines}
+          .unlockedStages=${{ 'prism-march': 1 }}
+        ></onpu-quest-map>
+      </div>
+    `);
+
+    const doc = parseFragment(rendered) as unknown as AstNode;
+    const coaches = findElements(doc, 'onpu-mascot-coach');
+    expect(coaches).toHaveLength(1);
+    expect(getAttr(coaches[0], 'floating')).toBeDefined();
+    expect(findElements(coaches[0], 'button')).toHaveLength(1);
+
+    const stages = findElements(doc, 'onpu-score-stage');
+    expect(stages).toHaveLength(1);
+    expect(getAttr(stages[0], 'compact')).toBeDefined();
+
+    const maps = findElements(doc, 'onpu-quest-map');
+    expect(maps).toHaveLength(2);
+    const jaMapText = collectText(maps[0]);
+    expect(jaMapText.includes('ワールド 1 · 入門')).toBe(true);
+    expect(jaMapText.includes('ストーリー攻略ルート')).toBe(false);
+
+    const enMapText = collectText(maps[1]);
+    expect(enMapText.includes('World 1 · Beginner')).toBe(true);
+    expect(enMapText.includes('Rhythm Only')).toBe(true);
+  });
 });

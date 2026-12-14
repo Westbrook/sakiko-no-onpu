@@ -79,14 +79,14 @@ export class OnpuQuestMap extends LitElement {
     .quest-root {
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 12px;
     }
 
     /* Episode World Cards */
     .worlds-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
+      gap: 8px;
     }
 
     .world-card {
@@ -94,17 +94,17 @@ export class OnpuQuestMap extends LitElement {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       width: 100%;
       min-width: 0;
-      min-height: 86px;
-      padding-block: 15px 11px;
-      padding-inline: 11px;
-      border-radius: 20px;
+      min-height: 74px;
+      padding-block: 11px 9px;
+      padding-inline: 10px;
+      border-radius: 18px;
       border: 2px solid var(--onpu-border, #f2d8e6);
       background: linear-gradient(180deg, #ffffff 0%, #fffbf4 100%);
       box-shadow:
-        0 5px 0 rgba(212, 149, 20, 0.22),
+        0 4px 0 rgba(212, 149, 20, 0.22),
         var(--onpu-shadow-sm, 0 2px 4px rgba(61, 38, 56, 0.06));
       color: var(--onpu-ink, #3d2638);
       cursor: pointer;
@@ -121,8 +121,8 @@ export class OnpuQuestMap extends LitElement {
     }
 
     .world-card onpu-prism-emblem {
-      transform: scale(0.82);
-      margin: -6px;
+      transform: scale(0.78);
+      margin: -8px;
       flex-shrink: 0;
     }
 
@@ -131,7 +131,7 @@ export class OnpuQuestMap extends LitElement {
       position: absolute;
       inset-block-start: 0;
       inset-inline: 0;
-      height: 7px;
+      height: 6px;
       background: var(--world-stripe, var(--onpu-rainbow-pill));
     }
 
@@ -141,7 +141,7 @@ export class OnpuQuestMap extends LitElement {
       box-shadow:
         inset 0 0 0 2px #ffffff,
         inset 0 0 0 3.5px rgba(242, 183, 41, 0.42),
-        0 5px 0 #d49514,
+        0 4px 0 #d49514,
         var(--onpu-shadow-md, 0 3px 6px rgba(61, 38, 56, 0.07), 0 10px 24px rgba(196, 29, 114, 0.1));
     }
 
@@ -174,7 +174,7 @@ export class OnpuQuestMap extends LitElement {
     .world-info {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 2px;
       min-width: 0;
     }
 
@@ -212,15 +212,15 @@ export class OnpuQuestMap extends LitElement {
 
     .world-title {
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 800;
-      line-height: 1.3;
+      line-height: 1.28;
       color: var(--onpu-ink, #3d2638);
       overflow-wrap: anywhere;
     }
 
     .world-meta {
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       font-weight: 600;
       color: var(--onpu-ink-muted, #6b5066);
       font-variant-numeric: tabular-nums;
@@ -229,7 +229,7 @@ export class OnpuQuestMap extends LitElement {
     /* Winding S-curve Quest Map Stage Canvas */
     .map-board {
       position: relative;
-      border-radius: 26px;
+      border-radius: 22px;
       border: 2.5px solid var(--onpu-gold-rim, #d49514);
       background:
         radial-gradient(circle at 12% 14%, rgba(255, 228, 77, 0.22) 0%, transparent 36%),
@@ -248,9 +248,9 @@ export class OnpuQuestMap extends LitElement {
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding-block: 14px;
-      padding-inline: 20px;
+      gap: 8px;
+      padding-block: 10px;
+      padding-inline: 16px;
       background: var(
         --onpu-cosmos-bg,
         linear-gradient(160deg, #1d1246 0%, #2e1968 54%, #47207a 100%)
@@ -262,7 +262,7 @@ export class OnpuQuestMap extends LitElement {
     .banner-title-wrap {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 1px;
     }
 
     .banner-world-tag {
@@ -270,15 +270,15 @@ export class OnpuQuestMap extends LitElement {
       align-items: center;
       gap: 6px;
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       font-weight: 800;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
       color: #ffe44d;
     }
 
     .banner-song-name {
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 1.15rem;
+      font-size: 1.06rem;
       font-weight: 800;
       color: #ffffff;
       text-wrap: balance;
@@ -295,14 +295,14 @@ export class OnpuQuestMap extends LitElement {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding-block: 5px;
-      padding-inline: 12px;
+      padding-block: 4px;
+      padding-inline: 11px;
       border-radius: var(--onpu-radius-pill, 9999px);
       background: rgba(255, 255, 255, 0.16);
       border: 1.5px solid rgba(255, 228, 77, 0.65);
       color: #fff6c2;
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.86rem;
+      font-size: 0.84rem;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
     }
@@ -310,8 +310,8 @@ export class OnpuQuestMap extends LitElement {
     .banner-route-chip {
       display: inline-flex;
       align-items: center;
-      padding-block: 5px;
-      padding-inline: 11px;
+      padding-block: 4px;
+      padding-inline: 10px;
       border-radius: var(--onpu-radius-pill, 9999px);
       background-color: #fff4b8;
       background-image: var(
@@ -320,23 +320,23 @@ export class OnpuQuestMap extends LitElement {
       );
       color: var(--onpu-ink, #3d2638);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 800;
     }
 
     /* Winding S-curve path arena */
     .path-arena {
       position: relative;
-      padding-block: 36px 26px;
-      padding-inline: 18px;
+      padding-block: 24px 18px;
+      padding-inline: 16px;
     }
 
     .ribbon-svg-desktop {
       position: absolute;
-      inset-block-start: 46px;
+      inset-block-start: 34px;
       inset-inline: 28px;
       width: calc(100% - 56px);
-      height: 150px;
+      height: 128px;
       pointer-events: none;
       z-index: 0;
     }
@@ -355,25 +355,25 @@ export class OnpuQuestMap extends LitElement {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       text-align: center;
     }
 
     /* Serpentine vertical wave offsets on desktop */
     .stage-station[data-stage='1'] {
-      margin-block-start: 44px;
+      margin-block-start: 32px;
     }
     .stage-station[data-stage='2'] {
-      margin-block-start: 6px;
+      margin-block-start: 4px;
     }
     .stage-station[data-stage='3'] {
-      margin-block-start: 50px;
+      margin-block-start: 36px;
     }
     .stage-station[data-stage='4'] {
-      margin-block-start: 10px;
+      margin-block-start: 8px;
     }
     .stage-station[data-stage='5'] {
-      margin-block-start: 28px;
+      margin-block-start: 20px;
     }
 
     /* Angry Birds 3-star arc */
@@ -382,18 +382,18 @@ export class OnpuQuestMap extends LitElement {
       align-items: flex-end;
       justify-content: center;
       gap: 2px;
-      height: 28px;
+      height: 24px;
     }
 
     .arc-star {
-      width: 21px;
-      height: 21px;
+      width: 19px;
+      height: 19px;
     }
 
     .arc-star[data-pos='mid'] {
-      width: 25px;
-      height: 25px;
-      transform: translateY(-5px);
+      width: 23px;
+      height: 23px;
+      transform: translateY(-4px);
     }
 
     .arc-star[data-pos='left'] {
@@ -407,10 +407,10 @@ export class OnpuQuestMap extends LitElement {
     /* Bouncy PLAY! / ちょうせん！ sticker tag */
     .play-sticker {
       position: absolute;
-      top: -28px;
+      top: -24px;
       z-index: 3;
-      padding-block: 3px;
-      padding-inline: 10px;
+      padding-block: 2px;
+      padding-inline: 9px;
       border-radius: var(--onpu-radius-pill, 9999px);
       background-color: #c41d72;
       background-image: linear-gradient(135deg, #e02b86 0%, #b81868 100%);
@@ -420,7 +420,7 @@ export class OnpuQuestMap extends LitElement {
         0 3px 0 rgba(196, 29, 114, 0.45),
         0 6px 14px rgba(196, 29, 114, 0.25);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 800;
       letter-spacing: 0.03em;
       white-space: nowrap;
@@ -443,8 +443,8 @@ export class OnpuQuestMap extends LitElement {
       position: relative;
       display: grid;
       place-items: center;
-      width: 74px;
-      height: 74px;
+      width: 68px;
+      height: 68px;
       border-radius: 50%;
       border: 3px solid #ffffff;
       cursor: pointer;
@@ -460,8 +460,8 @@ export class OnpuQuestMap extends LitElement {
     }
 
     .node-btn[data-boss='true'] {
-      width: 84px;
-      height: 84px;
+      width: 76px;
+      height: 76px;
     }
 
     /* Gloss sheen on top half of jewel button */
@@ -827,18 +827,28 @@ export class OnpuQuestMap extends LitElement {
 
     const activeStars = this.getSongStars(activeSong.id);
     const unlockedStage = this.getUnlockedStage(activeSong.id);
+    const worldTier =
+      activeSong.trackNumber <= 1
+        ? isJa
+          ? '入門'
+          : 'Beginner'
+        : activeSong.trackNumber === 2
+          ? isJa
+            ? '中級'
+            : 'Intermediate'
+          : isJa
+            ? '応用'
+            : 'Advanced';
     const routeBadge =
       this.activeRoute === 'rhythm-only'
         ? isJa
-          ? '手拍子・読譜ルート'
-          : 'Rhythm & Reading Route'
+          ? '手拍子モード'
+          : 'Rhythm Only'
         : this.activeRoute === 'all'
           ? isJa
-            ? '全スキルミックス'
-            : 'All-Skills Mix'
-          : isJa
-            ? 'ストーリー攻略ルート'
-            : 'Story Quest Route';
+            ? '全スキル'
+            : 'All Skills'
+          : '';
 
     return html`
       <section
@@ -913,7 +923,7 @@ export class OnpuQuestMap extends LitElement {
           <div class="map-banner">
             <div class="banner-title-wrap">
               <span class="banner-world-tag">
-                ${isJa ? `EPISODE ${activeSong.trackNumber} クエストロード` : `EPISODE ${activeSong.trackNumber} QUEST PATH`}
+                ${isJa ? `ワールド ${activeSong.trackNumber} · ${worldTier}` : `World ${activeSong.trackNumber} · ${worldTier}`}
               </span>
               <span class="banner-song-name">
                 <onpu-ruby-text
@@ -925,7 +935,7 @@ export class OnpuQuestMap extends LitElement {
             </div>
 
             <div class="banner-stats">
-              <span class="banner-route-chip">${routeBadge}</span>
+              ${routeBadge ? html`<span class="banner-route-chip">${routeBadge}</span>` : null}
               <span class="banner-star-chip">
                 ${this.renderSmallStarSvg()}
                 <span>${activeStars.earned} / ${activeStars.max}</span>

@@ -83,7 +83,7 @@ export class OnpuVictoryCurtain extends LitElement {
     }
 
     .curtain-card {
-      border-radius: 28px;
+      border-radius: 24px;
       border: 2.5px solid var(--onpu-gold-rim, #d49514);
       background: var(--onpu-paper, #fffbf4);
       box-shadow:
@@ -98,9 +98,9 @@ export class OnpuVictoryCurtain extends LitElement {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
-      padding-block: 26px 22px;
-      padding-inline: 20px;
+      gap: 8px;
+      padding-block: 16px 14px;
+      padding-inline: 18px;
       background: var(
         --onpu-cosmos-bg,
         radial-gradient(circle at 18% 22%, rgba(245, 78, 162, 0.36) 0%, transparent 42%),
@@ -135,8 +135,8 @@ export class OnpuVictoryCurtain extends LitElement {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding-block: 4px;
-      padding-inline: 12px;
+      padding-block: 3px;
+      padding-inline: 11px;
       border-radius: var(--onpu-radius-pill, 9999px);
       background: var(
         --onpu-gold-gradient,
@@ -144,7 +144,7 @@ export class OnpuVictoryCurtain extends LitElement {
       );
       color: #3d2638;
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       font-weight: 900;
       letter-spacing: 0.04em;
       box-shadow: 0 3px 10px rgba(242, 183, 41, 0.45);
@@ -153,11 +153,11 @@ export class OnpuVictoryCurtain extends LitElement {
     .rating-pill {
       display: inline-flex;
       align-items: center;
-      padding-block: 4px;
-      padding-inline: 12px;
+      padding-block: 3px;
+      padding-inline: 11px;
       border-radius: var(--onpu-radius-pill, 9999px);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       font-weight: 800;
       border: 1.5px solid rgba(255, 255, 255, 0.35);
       background: rgba(255, 255, 255, 0.16);
@@ -191,22 +191,22 @@ export class OnpuVictoryCurtain extends LitElement {
       display: flex;
       align-items: flex-end;
       justify-content: center;
-      gap: 10px;
-      padding-block: 6px 2px;
+      gap: 8px;
+      padding-block: 4px 0;
     }
 
     .star-slot {
       position: relative;
       display: grid;
       place-items: center;
-      width: 66px;
-      height: 66px;
+      width: 54px;
+      height: 54px;
     }
 
     .star-slot[data-pos='mid'] {
-      width: 82px;
-      height: 82px;
-      transform: translateY(-10px);
+      width: 68px;
+      height: 68px;
+      transform: translateY(-7px);
     }
 
     .star-slot[data-pos='left'] {
@@ -272,7 +272,7 @@ export class OnpuVictoryCurtain extends LitElement {
       z-index: 1;
       margin: 0;
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: clamp(1.3rem, 3vw, 1.7rem);
+      font-size: clamp(1.15rem, 2.6vw, 1.45rem);
       font-weight: 900;
       letter-spacing: 0.02em;
       color: #ffffff;
@@ -287,19 +287,19 @@ export class OnpuVictoryCurtain extends LitElement {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 8px;
-      margin-block-start: 4px;
+      gap: 6px;
+      margin-block-start: 2px;
     }
 
     .metric-pill {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding-block: 5px;
-      padding-inline: 12px;
+      padding-block: 4px;
+      padding-inline: 10px;
       border-radius: var(--onpu-radius-pill, 9999px);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.84rem;
+      font-size: 0.8rem;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
     }
@@ -332,18 +332,18 @@ export class OnpuVictoryCurtain extends LitElement {
     .curtain-body {
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      padding-block: 18px 22px;
-      padding-inline: 20px;
+      gap: 12px;
+      padding-block: 14px 16px;
+      padding-inline: 18px;
     }
 
     .coaching-card {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      padding-block: 14px 16px;
-      padding-inline: 18px;
-      border-radius: 20px;
+      gap: 8px;
+      padding-block: 10px 12px;
+      padding-inline: 14px;
+      border-radius: 16px;
       background: #ffffff;
       border: 2px solid var(--onpu-gold-rim, #d49514);
       box-shadow:
@@ -355,12 +355,12 @@ export class OnpuVictoryCurtain extends LitElement {
     .coaching-block {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
     }
 
     .coaching-label {
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 800;
       color: var(--onpu-pink-strong, #c41d72);
       letter-spacing: 0.03em;
@@ -372,8 +372,8 @@ export class OnpuVictoryCurtain extends LitElement {
 
     .coaching-copy {
       margin: 0;
-      font-size: 0.92rem;
-      line-height: 1.55;
+      font-size: 0.88rem;
+      line-height: 1.48;
       color: var(--onpu-ink, #3d2638);
       text-wrap: pretty;
     }
@@ -383,7 +383,7 @@ export class OnpuVictoryCurtain extends LitElement {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
 
     .candy-btn {
@@ -391,13 +391,13 @@ export class OnpuVictoryCurtain extends LitElement {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
-      min-height: 48px;
-      padding-block: 10px;
-      padding-inline: 20px;
+      gap: 6px;
+      min-height: 44px;
+      padding-block: 8px;
+      padding-inline: 16px;
       border-radius: var(--onpu-radius-pill, 9999px);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.94rem;
+      font-size: 0.88rem;
       font-weight: 800;
       cursor: pointer;
       touch-action: manipulation;
@@ -593,19 +593,19 @@ export class OnpuVictoryCurtain extends LitElement {
     const bannerTitle =
       safeStars >= 3
         ? isJa
-          ? 'プリズム・パーフェクト！'
-          : 'PRISM PERFECT!'
+          ? 'パーフェクト！'
+          : 'PERFECT!'
         : safeStars === 2
           ? isJa
-            ? 'きらめきクリア！'
-            : 'SPARKLING CLEAR!'
+            ? 'ナイス演奏！'
+            : 'GREAT CLEAR!'
           : safeStars === 1
             ? isJa
               ? 'ステージクリア！'
               : 'STAGE CLEAR!'
             : isJa
-              ? 'ナイスチャレンジ！'
-              : 'GREAT EFFORT!';
+              ? 'もうすこし！'
+              : 'KEEP GOING!';
 
     const hasAdvice =
       typeof this.advice === 'string' ? this.advice.trim().length > 0 : Boolean(this.advice);
@@ -682,11 +682,12 @@ export class OnpuVictoryCurtain extends LitElement {
 
         <div class="curtain-body">
           <onpu-mascot-coach
+            compact
             mood=${this.getMascotMood()}
             locale=${this.locale}
             ?furigana=${this.furigana}
             .message=${this.headline || bannerTitle}
-            badge-text=${this.aiPowered ? (isJa ? 'AIコーチ' : 'AI Coach') : isJa ? 'フィードバック' : 'Feedback'}
+            badge-text=${this.aiPowered ? (isJa ? 'AIコーチ' : 'AI Coach') : isJa ? 'コーチ' : 'Coach'}
           ></onpu-mascot-coach>
 
           ${
@@ -698,7 +699,7 @@ export class OnpuVictoryCurtain extends LitElement {
                       ? html`
                         <div class="coaching-block">
                           <span class="coaching-label">
-                            ${isJa ? 'ワンポイントアドバイス' : 'Coaching Tip'}
+                            ${isJa ? 'ポイント' : 'Tip'}
                           </span>
                           <p class="coaching-copy">
                             <onpu-ruby-text
@@ -716,7 +717,7 @@ export class OnpuVictoryCurtain extends LitElement {
                       ? html`
                         <div class="coaching-block">
                           <span class="coaching-label" data-kind="next">
-                            ${isJa ? 'つぎのステップ' : 'Next Step'}
+                            ${isJa ? 'つぎの目標' : 'Next'}
                           </span>
                           <p class="coaching-copy">
                             <onpu-ruby-text
@@ -744,7 +745,7 @@ export class OnpuVictoryCurtain extends LitElement {
                     data-testid="victory-next-button"
                     @click=${() => this.emitAction('onpu-victory-next')}
                   >
-                    ${isJa ? 'つぎのステージへ！' : 'Next Stage!'}
+                    ${isJa ? 'つぎへ' : 'Next Stage'}
                   </button>
                 `
                 : null
@@ -759,7 +760,7 @@ export class OnpuVictoryCurtain extends LitElement {
                     data-testid="micro-repair-button"
                     @click=${() => this.emitAction('onpu-victory-repair')}
                   >
-                    ${isJa ? 'スロー魔法リプレイ (75%)' : 'Slow-Mo Magic Replay'}
+                    ${isJa ? 'スロー魔法リプレイ (75%)' : 'Slow-Mo (75%)'}
                   </button>
                 `
                 : null
@@ -771,7 +772,7 @@ export class OnpuVictoryCurtain extends LitElement {
               data-testid="victory-replay-button"
               @click=${() => this.emitAction('onpu-victory-replay')}
             >
-              ${isJa ? 'もういちどちょうせん' : 'Replay Take'}
+              ${isJa ? 'もういちど' : 'Replay'}
             </button>
 
             <button
@@ -780,7 +781,7 @@ export class OnpuVictoryCurtain extends LitElement {
               data-testid="pin-keepsake-button"
               @click=${() => this.emitAction('onpu-victory-pin')}
             >
-              ${isJa ? 'おもいでにピン留め' : 'Pin Keepsake'}
+              ${isJa ? 'おもいで保存' : 'Save Keepsake'}
             </button>
           </div>
         </div>
