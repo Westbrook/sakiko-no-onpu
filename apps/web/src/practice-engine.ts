@@ -33,7 +33,8 @@ import {
 } from '@sakiko/pedagogy';
 import { generateUuidV7 } from './repository.ts';
 
-export type TransportPhase = 'idle' | 'listening' | 'counting-in' | 'recording' | 'calibrating';
+export type TransportPhase =
+  'idle' | 'listening' | 'paused' | 'counting-in' | 'recording' | 'calibrating';
 
 export interface LivePracticeTelemetry {
   readonly phase: TransportPhase;
@@ -178,6 +179,7 @@ export class PracticeSessionEngine {
   private activeTimeline: readonly ScoreTimelineEvent[] = [];
   private activeOptions: StartTakeOptions | null = null;
   private takeOriginPerfMs = 0;
+  private pausedAtPerfMs: number | null = null;
   private totalBeats = 4;
   private effectiveBpm = 100;
   private beatsPerBar = 4;
@@ -226,6 +228,10 @@ export class PracticeSessionEngine {
 
   getTelemetry(): LivePracticeTelemetry {
     return this.telemetry;
+  }
+
+  getActiveTimeline(): readonly ScoreTimelineEvent[] {
+    return this.activeTimeline;
   }
 
   setSfxEnabled(enabled: boolean): void {
@@ -432,6 +438,38 @@ export class PracticeSessionEngine {
       isSilentBar: false,
     });
 
+    this.startPlayheadLoop('listening', false);
+  }
+
+  /**
+   * Pause active reference playback without losing playhead position.
+   */
+  pauseReference(): void {
+    if (this.telemetry.phase !== 'listening') return;
+    if (this.rafId !== null && typeof cancelAnimationFrame !== 'undefined') {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.pausedAtPerfMs = performance.now();
+    if (this.audioCtx && typeof this.audioCtx.suspend === 'function') {
+      void this.audioCtx.suspend().catch(() => {});
+    }
+    this.emit({ phase: 'paused' });
+  }
+
+  /**
+   * Resume paused reference playback from the exact paused beat.
+   */
+  resumeReference(): void {
+    if (this.telemetry.phase !== 'paused') return;
+    const pausedDuration =
+      this.pausedAtPerfMs !== null ? Math.max(0, performance.now() - this.pausedAtPerfMs) : 0;
+    this.takeOriginPerfMs += pausedDuration;
+    this.pausedAtPerfMs = null;
+    if (this.audioCtx && typeof this.audioCtx.resume === 'function') {
+      void this.audioCtx.resume().catch(() => {});
+    }
+    this.emit({ phase: 'listening' });
     this.startPlayheadLoop('listening', false);
   }
 
@@ -739,6 +777,11 @@ export class PracticeSessionEngine {
       clearTimeout(id);
     }
     this.calibrationTimerIds = [];
+    this.pausedAtPerfMs = null;
+    this.synth?.stopAllPlayback();
+    if (this.audioCtx?.state === 'suspended' && typeof this.audioCtx.resume === 'function') {
+      void this.audioCtx.resume().catch(() => {});
+    }
     this.teardownMic();
     this.activeOptions = null;
     this.comboCount = 0;

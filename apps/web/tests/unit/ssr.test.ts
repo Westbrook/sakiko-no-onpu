@@ -108,19 +108,36 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
       findElements(appShells[0] as AstNode, 'onpu-mascot-coach').length,
     ).toBeGreaterThanOrEqual(1);
     expect(findElements(appShells[0] as AstNode, 'onpu-score-stage').length).toBeGreaterThanOrEqual(
-      2,
+      1,
     );
 
     const renderedText = collectText(appShells[0] as AstNode);
     expect(renderedText).toContain('咲子');
     expect(renderedText).toContain('ぼうけんマップ');
-    expect(renderedText).toContain('ステージ演奏');
     expect(renderedText).toContain('手拍子道場');
     expect(renderedText).toContain('プリズムアルバム');
     expect(renderedText).toContain('見習いフェアリー');
+
+    // Japanese locale includes the Furigana toggle
+    const jaToggleButtons = findElements(appShells[0] as AstNode, 'en-toggle-button');
+    expect(jaToggleButtons.some((el) => getAttr(el, 'data-testid') === 'furigana-toggle')).toBe(
+      true,
+    );
+
+    // Settings dialog exposes notation/playhead/metronome switches and restore Pipon tips button
+    const settingSwitches = findElements(appShells[0] as AstNode, 'en-switch');
+    const switchIds = settingSwitches.map((el) => getAttr(el, 'data-testid'));
+    expect(switchIds).toContain('setting-fingerings');
+    expect(switchIds).toContain('setting-counting');
+    expect(switchIds).toContain('setting-playhead');
+    expect(switchIds).toContain('setting-metronome');
+    const settingButtons = findElements(appShells[0] as AstNode, 'en-button');
+    expect(settingButtons.some((el) => getAttr(el, 'data-testid') === 'restore-pipon-tips')).toBe(
+      true,
+    );
   });
 
-  it('renders English page with <html lang="en"> and localized DSD content', async () => {
+  it('renders English page with <html lang="en">, localized DSD content, and omits Furigana toggle', async () => {
     const htmlDoc = await renderPage({ locale: 'en' });
     const doc = parse(htmlDoc) as unknown as AstNode;
 
@@ -136,10 +153,15 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     );
     expect(dsdTemplates.length).toBeGreaterThan(0);
 
+    // English locale MUST omit the Furigana toggle
+    const enToggleButtons = findElements(appShells[0] as AstNode, 'en-toggle-button');
+    expect(enToggleButtons.some((el) => getAttr(el, 'data-testid') === 'furigana-toggle')).toBe(
+      false,
+    );
+
     const renderedText = collectText(appShells[0] as AstNode);
     expect(renderedText).toContain("Sakiko's Notes");
     expect(renderedText).toContain('Quest Map');
-    expect(renderedText).toContain('Play Stage');
     expect(renderedText).toContain('Clap Dojo');
     expect(renderedText).toContain('Prism Album');
     expect(renderedText).toContain('Apprentice Fairy');
@@ -164,12 +186,19 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     expect(htmlEl ? getAttr(htmlEl, 'lang') : undefined).toBe('en');
   });
 
-  it('persists UUIDv7 events and round-trips .onpu.json v2 stars, XP, streak, and sfxEnabled', async () => {
+  it('persists UUIDv7 events and round-trips .onpu.json v2 stars, XP, streak, and settings', async () => {
     const repo = createPracticeRepository();
     const id = generateUuidV7();
     expect(id.length).toBe(36);
 
-    await repo.savePreferences({ locale: 'en', concertPitchHz: 440, sfxEnabled: false });
+    await repo.savePreferences({
+      locale: 'en',
+      concertPitchHz: 440,
+      sfxEnabled: false,
+      showPlayhead: false,
+      metronomeEnabled: false,
+      dismissedTipIds: ['map-spotlight', 'clap-dojo'],
+    });
     await repo.saveProgression({
       stageStars: { 'prism-fanfare:1:rhythm': 3, 'prism-fanfare:1:trumpet': 2 },
       etudeStars: { 'etude-1-steady-quarter': 3 },
@@ -197,6 +226,9 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     expect(restored.preferences.locale).toBe('en');
     expect(restored.preferences.concertPitchHz).toBe(440);
     expect(restored.preferences.sfxEnabled).toBe(false);
+    expect(restored.preferences.showPlayhead).toBe(false);
+    expect(restored.preferences.metronomeEnabled).toBe(false);
+    expect(restored.preferences.dismissedTipIds).toEqual(['map-spotlight', 'clap-dojo']);
     expect(restored.stageStars).toEqual({
       'prism-fanfare:1:rhythm': 3,
       'prism-fanfare:1:trumpet': 2,

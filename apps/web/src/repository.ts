@@ -14,6 +14,9 @@ export interface UserPreferences {
   readonly showConcertBadge: boolean;
   readonly showFingerings: boolean;
   readonly showRhythmSyllables: boolean;
+  readonly showPlayhead: boolean;
+  readonly metronomeEnabled: boolean;
+  readonly dismissedTipIds: readonly string[];
   readonly selectedSongId: string;
   readonly selectedStage: ThroughLineStage;
   readonly scopeMode: PracticeScopeMode;
@@ -227,9 +230,21 @@ function parseSnapshotJson(jsonText: string): PracticeSnapshot {
     : [];
   const keepsakes = Array.isArray(parsed.keepsakes) ? (parsed.keepsakes as KeepsakeRecord[]) : [];
   const events = Array.isArray(parsed.events) ? (parsed.events as PracticeEvent[]) : [];
-  const preferences = isRecord(parsed.preferences)
-    ? (parsed.preferences as Partial<UserPreferences>)
-    : {};
+  const rawPrefs = isRecord(parsed.preferences) ? parsed.preferences : {};
+  const preferences: Partial<UserPreferences> = {
+    ...(rawPrefs as Partial<UserPreferences>),
+    ...(typeof rawPrefs.showPlayhead === 'boolean' ? { showPlayhead: rawPrefs.showPlayhead } : {}),
+    ...(typeof rawPrefs.metronomeEnabled === 'boolean'
+      ? { metronomeEnabled: rawPrefs.metronomeEnabled }
+      : {}),
+    ...(Array.isArray(rawPrefs.dismissedTipIds)
+      ? {
+          dismissedTipIds: rawPrefs.dismissedTipIds.filter(
+            (id): id is string => typeof id === 'string' && id.length > 0,
+          ),
+        }
+      : {}),
+  };
   const progression = sanitizeProgression(parsed);
 
   return {

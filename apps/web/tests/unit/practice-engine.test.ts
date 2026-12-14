@@ -82,4 +82,77 @@ describe('PracticeSessionEngine combo, fever & SFX controls', () => {
     expect(engine.getTelemetry().comboCount).toBe(0);
     expect(engine.getTelemetry().maxCombo).toBe(0);
   });
+
+  it('supports pauseReference/resumeReference, exposes getActiveTimeline, and calls synth.stopAllPlayback on stop()', async () => {
+    const engine = new PracticeSessionEngine(() => {});
+    const exercise = PRISM_FANFARE_PACK.throughLines[0]?.stages[0]?.rhythmExercise;
+    expect(exercise).toBeDefined();
+    if (!exercise) return;
+
+    let stopAllCalls = 0;
+    let suspendCalls = 0;
+    let resumeCalls = 0;
+    const mockCtx = {
+      state: 'running' as AudioContextState,
+      currentTime: 1,
+      suspend: async () => {
+        suspendCalls += 1;
+        mockCtx.state = 'suspended';
+      },
+      resume: async () => {
+        resumeCalls += 1;
+        mockCtx.state = 'running';
+      },
+    };
+    const mockSynth = {
+      stopAllPlayback: () => {
+        stopAllCalls += 1;
+      },
+      setTuningReference: () => {},
+      setSfxEnabled: () => {},
+      setBackingDucking: () => {},
+      playWoodblock: () => {},
+      scheduleMetronomeBar: () => {},
+      scheduleBackingBar: () => {},
+      playTrumpetNote: () => {},
+      playReferenceClap: () => {},
+    };
+
+    const internal = engine as unknown as {
+      audioCtx: unknown;
+      synth: unknown;
+      takeOriginPerfMs: number;
+    };
+    internal.audioCtx = mockCtx;
+    internal.synth = mockSynth;
+
+    await engine.playReference(exercise, {
+      tempoScale: 1,
+      concertPitchHz: 442,
+      metronomeEnabled: false,
+      disappearingMetronome: false,
+    });
+
+    expect(engine.getTelemetry().phase).toBe('listening');
+    expect(engine.getActiveTimeline().length).toBeGreaterThan(0);
+    expect(stopAllCalls).toBe(1);
+
+    const originBeforePause = internal.takeOriginPerfMs;
+    engine.pauseReference();
+    expect(engine.getTelemetry().phase).toBe('paused');
+    expect(suspendCalls).toBe(1);
+
+    engine.resumeReference();
+    expect(engine.getTelemetry().phase).toBe('listening');
+    expect(resumeCalls).toBe(1);
+    expect(internal.takeOriginPerfMs).toBeGreaterThanOrEqual(originBeforePause);
+
+    // Stopping while paused must call stopAllPlayback and resume suspended AudioContext
+    engine.pauseReference();
+    expect(mockCtx.state).toBe('suspended');
+    engine.stop();
+    expect(engine.getTelemetry().phase).toBe('idle');
+    expect(stopAllCalls).toBe(2);
+    expect(resumeCalls).toBe(2);
+  });
 });
