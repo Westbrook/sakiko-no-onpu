@@ -1,0 +1,33 @@
+{
+  "name": "@sakiko/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reusable SSR-safe Lit + en-reve UI component library and Signal store for sakiko-no-onpu.",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    },
+    "./define": {
+      "types": "./src/define.ts",
+      "import": "./src/define.ts"
+    },
+    "./theme": {
+      "types": "./src/theme.ts",
+      "import": "./src/theme.ts"
+    }
+  },
+  "dependencies": {
+    "@en-reve/elements": "file:../../vendor/en-reve-elements-0.1.0.tgz",
+    "@en-reve/primitives": "file:../../vendor/en-reve-primitives-0.1.0.tgz",
+    "@en-reve/ssr": "file:../../vendor/en-reve-ssr-0.1.0.tgz",
+    "@en-reve/styles": "file:../../vendor/en-reve-styles-0.1.0.tgz",
+    "@en-reve/tokens": "file:../../vendor/en-reve-tokens-0.1.0.tgz",
+    "@sakiko/pedagogy": "*",
+    "lit": "^3.3.3",
+    "music-notes": "file:../../vendor/music-notes-0.0.0.tgz",
+    "signal-polyfill": "^0.2.3",
+    "signal-utils": "^0.21.1"
+  }
+}
