@@ -80,6 +80,8 @@ export class OnpuTrumpetValves extends LitElement {
       display: block;
       user-select: none;
       -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
       font-family: var(--onpu-font-sans, 'Zen Maru Gothic', system-ui, sans-serif);
     }
 
@@ -531,6 +533,10 @@ export class OnpuTrumpetValves extends LitElement {
                 @pointerdown=${(e: PointerEvent) => this.handlePistonPointerDown(valve, e)}
                 @pointerup=${(e: PointerEvent) => this.handlePistonPointerUp(valve, e)}
                 @pointercancel=${(e: PointerEvent) => this.handlePistonPointerUp(valve, e)}
+                @contextmenu=${(e: Event) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
               >
                 <span class="sr-only">${isJa ? 'ピストン ' : 'Valve '}</span>
                 <span class="piston-cap">${valve}</span>

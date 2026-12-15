@@ -346,6 +346,10 @@ export class OnpuInstrumentPad extends LitElement {
                 data-target=${isTarget ? 'true' : 'false'}
                 data-active=${isActive ? 'true' : 'false'}
                 @click=${() => this.triggerNote(note)}
+                @contextmenu=${(e: Event) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
               >
                 <span class="note-primary">${isJa ? note.solfegeJa : note.enLabel}</span>
                 ${

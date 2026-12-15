@@ -72,6 +72,8 @@ export class OnpuRhythmPad extends LitElement {
       display: block;
       user-select: none;
       -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
       font-family: var(--onpu-font-sans, 'Zen Maru Gothic', system-ui, sans-serif);
     }
 
@@ -502,6 +504,10 @@ export class OnpuRhythmPad extends LitElement {
         @pointerdown=${this.handlePointerDown}
         @pointerup=${this.handlePointerUp}
         @pointercancel=${this.handlePointerUp}
+        @contextmenu=${(e: Event) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
         @keydown=${this.handleKeyDown}
         @keyup=${this.handleKeyUp}
       >
