@@ -63,6 +63,10 @@ export {
   type ScoreSlurSpan,
 } from './components/onpu-score-stage.ts';
 export {
+  defineOnpuStageIntroModal,
+  OnpuStageIntroModal,
+} from './components/onpu-stage-intro-modal.ts';
+export {
   defineOnpuTakeReviewBar,
   type OnpuReviewHearMeasureDetail,
   type OnpuReviewSelectEventDetail,
@@ -115,6 +119,7 @@ import { defineOnpuQuestMap } from './components/onpu-quest-map.ts';
 import { defineOnpuRhythmPad } from './components/onpu-rhythm-pad.ts';
 import { defineOnpuRubyText } from './components/onpu-ruby-text.ts';
 import { defineOnpuScoreStage } from './components/onpu-score-stage.ts';
+import { defineOnpuStageIntroModal } from './components/onpu-stage-intro-modal.ts';
 import { defineOnpuTakeReviewBar } from './components/onpu-take-review-bar.ts';
 import { defineOnpuTrumpetValves } from './components/onpu-trumpet-valves.ts';
 import { defineOnpuVictoryCurtain } from './components/onpu-victory-curtain.ts';
@@ -126,6 +131,7 @@ export const ONPU_ELEMENT_TAGS = [
   'onpu-trumpet-valves',
   'onpu-instrument-pad',
   'onpu-intro-modal',
+  'onpu-stage-intro-modal',
   'onpu-pitch-ribbon',
   'onpu-prism-emblem',
   'onpu-mascot-coach',
@@ -146,6 +152,7 @@ export function registerOnpuElements(): void {
   defineOnpuTrumpetValves();
   defineOnpuInstrumentPad();
   defineOnpuIntroModal();
+  defineOnpuStageIntroModal();
   defineOnpuPitchRibbon();
   defineOnpuPrismEmblem();
   defineOnpuMascotCoach();

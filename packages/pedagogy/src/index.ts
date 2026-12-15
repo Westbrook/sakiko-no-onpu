@@ -5,6 +5,7 @@ export * from './fsrs';
 export * from './instrument';
 export * from './roadmap';
 export * from './scoring';
+export * from './stage-concepts';
 export * from './transposition';
 export * from './types';
 export * from './validate-pack';
