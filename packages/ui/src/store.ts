@@ -7,6 +7,7 @@ import {
   type ExerciseSpec,
   type FsrsCardState,
   type FsrsRating,
+  getStageModalityProfile,
   type InstrumentId,
   type Locale,
   type PracticeModality,
@@ -562,10 +563,20 @@ export function createPracticeStore(
       selectedEtudeId.set(null);
       selectedSongId.set(songId);
       const unlocked = getUnlockedStageForSong(songId);
-      if (stage !== undefined) {
-        selectedStage.set(Math.min(stage, unlocked) as ThroughLineStage);
-      } else if (selectedStage.get() > unlocked) {
-        selectedStage.set(unlocked);
+      const targetStage = (
+        stage !== undefined ? Math.min(stage, unlocked) : Math.min(selectedStage.get(), unlocked)
+      ) as ThroughLineStage;
+      selectedStage.set(targetStage);
+      if (scopeFilter.get() === 'rhythm-only') {
+        modality.set('clap-read');
+      } else {
+        const policy = getStageModalityProfile(targetStage);
+        const cur = modality.get();
+        if (policy.allowInstrument && !policy.allowClap && cur === 'clap-read') {
+          modality.set('trumpet-mic');
+        } else if (policy.allowClap && !policy.allowInstrument && cur !== 'clap-read') {
+          modality.set('clap-read');
+        }
       }
     },
 
@@ -576,6 +587,17 @@ export function createPracticeStore(
       }
       selectedEtudeId.set(null);
       selectedStage.set(stage);
+      if (scopeFilter.get() === 'rhythm-only') {
+        modality.set('clap-read');
+      } else {
+        const policy = getStageModalityProfile(stage);
+        const cur = modality.get();
+        if (policy.allowInstrument && !policy.allowClap && cur === 'clap-read') {
+          modality.set('trumpet-mic');
+        } else if (policy.allowClap && !policy.allowInstrument && cur !== 'clap-read') {
+          modality.set('clap-read');
+        }
+      }
     },
 
     selectEtude(etudeId: string | null): void {

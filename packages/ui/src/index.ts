@@ -6,6 +6,7 @@ export {
 } from './components/onpu-admin-review.ts';
 export {
   defineOnpuInstrumentPad,
+  INSTRUMENT_PAD_KEY_TO_MIDI,
   type InstrumentPadMode,
   type OnpuInstrumentNoteDetail,
   OnpuInstrumentPad,

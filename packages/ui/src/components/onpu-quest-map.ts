@@ -1,5 +1,6 @@
 import {
   getInstrumentProfile,
+  getStageModalityProfile,
   type InstrumentId,
   type Locale,
   type PracticeModality,
@@ -1123,16 +1124,23 @@ export class OnpuQuestMap extends LitElement {
                     </span>
 
                     <div class="pillar-pips" aria-hidden="true">
-                      <span
-                        class="pillar-pip"
-                        data-pillar="rhythm"
-                        data-cleared=${breakdown.rhythm > 0 ? 'true' : 'false'}
-                      >
-                        ${this.renderClapIcon()}
-                        <span>${breakdown.rhythm}/3</span>
-                      </span>
                       ${
-                        this.activeRoute !== 'rhythm-only'
+                        this.activeRoute === 'rhythm-only' || getStageModalityProfile(st).allowClap
+                          ? html`
+                            <span
+                              class="pillar-pip"
+                              data-pillar="rhythm"
+                              data-cleared=${breakdown.rhythm > 0 ? 'true' : 'false'}
+                            >
+                              ${this.renderClapIcon()}
+                              <span>${breakdown.rhythm}/3</span>
+                            </span>
+                          `
+                          : null
+                      }
+                      ${
+                        this.activeRoute !== 'rhythm-only' &&
+                        getStageModalityProfile(st).allowInstrument
                           ? html`
                             <span
                               class="pillar-pip"

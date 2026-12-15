@@ -4,6 +4,7 @@ import {
   ClapLatencyCalibrator,
   createAnalysisWorkletNode,
   createDefaultTakeBackend,
+  getInstrumentDspProfile,
   MicCaptureError,
   type MicErrorCode,
   type MicStreamHandle,
@@ -32,6 +33,7 @@ import {
   type ScoreTimelineEvent,
   type SessionDiagnostics,
   type ValveLabel,
+  type ValveNumber,
 } from '@sakiko/pedagogy';
 import { generateUuidV7 } from './repository.ts';
 
@@ -214,8 +216,12 @@ export class PracticeSessionEngine {
   private detectedOnsets: DetectedOnset[] = [];
   private detectedPitchFrames: DetectedPitchFrame[] = [];
   private pendingPadDownMs: number | null = null;
+  private pendingPressedValves: readonly ValveNumber[] | undefined = undefined;
   private currentValveLabel: ValveLabel = '0';
   private steadyFrames = 0;
+  private countInRmsSamples: number[] = [];
+  private adaptiveNoiseFloorDb = -48;
+  private scheduledMetronomeClickMs: number[] = [];
   private calibrationTimerIds: number[] = [];
   private sfxEnabled = true;
   private comboCount = 0;
@@ -774,8 +780,13 @@ export class PracticeSessionEngine {
 
     let micActive = false;
     let micErrorCode: MicErrorCode | null = null;
+    this.countInRmsSamples = [];
+    this.adaptiveNoiseFloorDb = -48;
+    this.scheduledMetronomeClickMs = [];
+    this.pendingPressedValves = undefined;
 
     const audio = await this.ensureAudio(options.concertPitchHz);
+    const dspProfile = getInstrumentDspProfile(instrument);
 
     // Attempt raw microphone setup for mic-enabled modalities; fall back gracefully to pad/keyboard
     if (options.useMic && options.modality !== 'silent-valve' && audio) {
@@ -784,6 +795,14 @@ export class PracticeSessionEngine {
         const analysisMode = options.modality === 'trumpet-mic' ? 'trumpet-mic' : 'clap-read';
         const node = await createAnalysisWorkletNode(audio.ctx, {
           mode: analysisMode,
+          trumpetOptions: {
+            minFreqHz: dspProfile.minFreqHz,
+            maxFreqHz: dspProfile.maxFreqHz,
+            clarityThreshold: dspProfile.clarityThreshold,
+            silenceThresholdDb: dspProfile.silenceThresholdDb,
+            tongueFluxThresholdDb: dspProfile.tongueFluxThresholdDb,
+            pitchMedianWindow: dspProfile.pitchMedianWindow,
+          },
         });
         node.port.onmessage = (event: MessageEvent<AnalysisWorkletMessage>) => {
           this.handleWorkletMessage(event.data);
@@ -824,7 +843,7 @@ export class PracticeSessionEngine {
       for (let bar = 0; bar < totalBars; bar += 1) {
         const barStart = startAudioTime + countInSec + bar * beatsPerBar * beatSec;
         if (options.metronomeEnabled) {
-          synth.scheduleMetronomeBar(bar, barStart, effectiveBpm, audioMeter, {
+          const clicks = synth.scheduleMetronomeBar(bar, barStart, effectiveBpm, audioMeter, {
             audibleBars: options.disappearingMetronome
               ? (options.exercise.disappearingMetronome?.audibleBars ?? 2)
               : 100,
@@ -833,6 +852,14 @@ export class PracticeSessionEngine {
               : 0,
             soundMode: options.modality === 'clap-read' ? 'low-thud' : 'woodblock',
           });
+          if (Array.isArray(clicks)) {
+            for (const c of clicks) {
+              if (c.isAudible) {
+                const relMs = (c.scheduledTime - (startAudioTime + countInSec)) * 1000;
+                if (relMs >= 0) this.scheduledMetronomeClickMs.push(relMs);
+              }
+            }
+          }
         }
       }
     }
@@ -864,9 +891,9 @@ export class PracticeSessionEngine {
   }
 
   /**
-   * Record a direct rhythm-pad or Spacebar press (works during Clap & Read and Silent mode).
+   * Record a direct rhythm-pad or Spacebar press (works during Clap & Read and Trumpet Quiet Valve mode).
    */
-  recordPadDown(): void {
+  recordPadDown(pressedValves?: readonly ValveNumber[]): void {
     if (
       this.pendingPadDownMs !== null &&
       (this.telemetry.phase === 'recording' || this.telemetry.phase === 'counting-in')
@@ -876,6 +903,7 @@ export class PracticeSessionEngine {
     const nowMs = performance.now();
     const relativeMs = nowMs - this.takeOriginPerfMs;
     this.pendingPadDownMs = relativeMs;
+    this.pendingPressedValves = pressedValves ? [...pressedValves] : undefined;
 
     if (this.telemetry.phase !== 'recording' && this.telemetry.phase !== 'counting-in') {
       if (this.sfxEnabled) {
@@ -897,7 +925,9 @@ export class PracticeSessionEngine {
     const nowMs = performance.now();
     const releaseMs = nowMs - this.takeOriginPerfMs;
     const onsetMs = this.pendingPadDownMs ?? releaseMs;
+    const pressedValves = this.pendingPressedValves;
     this.pendingPadDownMs = null;
+    this.pendingPressedValves = undefined;
 
     if (this.telemetry.phase !== 'recording' && this.telemetry.phase !== 'counting-in') {
       return;
@@ -910,6 +940,7 @@ export class PracticeSessionEngine {
       releaseMs: Math.max(0, releaseMs),
       durationMs,
       normalizedVelocity: 1.0,
+      ...(source === 'silent-valve' && pressedValves ? { pressedValves } : {}),
       source,
     });
 
@@ -923,6 +954,30 @@ export class PracticeSessionEngine {
         valvePressed: this.currentValveLabel,
       });
     }
+  }
+
+  /**
+   * Record a direct note tap from `<onpu-instrument-pad>` or `A–L` keyboard keys
+   * during Harp or Voice Quiet Tap Mode (scores both rhythm and written note accuracy).
+   */
+  recordInstrumentTap(writtenMidi: number): void {
+    const nowMs = performance.now();
+    const relativeMs = nowMs - this.takeOriginPerfMs;
+
+    if (this.telemetry.phase !== 'recording' && this.telemetry.phase !== 'counting-in') {
+      return;
+    }
+
+    const feedback = this.classifyInstantFeedback(relativeMs);
+    const combo = this.applyComboAndSfx(feedback);
+    this.detectedOnsets.push({
+      onsetMs: Math.max(0, relativeMs),
+      durationMs: 220,
+      normalizedVelocity: 1.0,
+      tappedWrittenMidi: writtenMidi,
+      source: 'silent-valve',
+    });
+    this.emit({ lastPadFeedback: feedback, lastDynamic: 'mf', ...combo });
   }
 
   /**
@@ -981,6 +1036,8 @@ export class PracticeSessionEngine {
         modality: options.modality,
         stage: options.exercise.stage,
         tempoRatio: options.tempoScale,
+        tempoBpm: options.exercise.tempoBpm * options.tempoScale,
+        instrument,
         a4ReferenceHz: options.concertPitchHz,
         transposeSemitones,
         retryCount: options.retryCount,
@@ -1131,17 +1188,40 @@ export class PracticeSessionEngine {
     this.takeRecorder = null;
   }
 
+  private isLikelyMetronomeBleed(relativeMs: number, signalDb: number): boolean {
+    if (!this.activeOptions?.metronomeEnabled || this.scheduledMetronomeClickMs.length === 0) {
+      return false;
+    }
+    const nearClick = this.scheduledMetronomeClickMs.some(
+      (clickMs) => Math.abs(relativeMs - clickMs) <= 25,
+    );
+    if (!nearClick) return false;
+    // Allow genuine loud claps/notes through; suppress low-level speaker click bleed
+    return signalDb < this.adaptiveNoiseFloorDb + 12;
+  }
+
   private handleWorkletMessage(msg: AnalysisWorkletMessage): void {
     const relativeMs =
       performance.now() - this.takeOriginPerfMs - (this.activeOptions?.calibratedLatencyMs ?? 0);
 
     if (msg.type === 'level') {
+      if (this.telemetry.phase === 'counting-in' && Number.isFinite(msg.rmsDb)) {
+        this.countInRmsSamples.push(msg.rmsDb);
+        if (this.countInRmsSamples.length >= 4) {
+          const sorted = [...this.countInRmsSamples].sort((a, b) => a - b);
+          const medianDb = sorted[Math.floor(sorted.length / 2)] ?? -48;
+          this.adaptiveNoiseFloorDb = Math.max(-55, Math.min(-26, medianDb + 4));
+        }
+      }
       const normalized = Math.max(0, Math.min(1, (msg.rmsDb + 60) / 55));
       this.emit({ micLevel: normalized });
       return;
     }
 
     if (msg.type === 'clap') {
+      if (this.isLikelyMetronomeBleed(relativeMs, msg.event.velocityDb)) {
+        return;
+      }
       const dynLabel = normalizeDynamicToLabel(msg.event.dynamicLevel);
       const feedback = this.classifyInstantFeedback(relativeMs);
       const combo = this.applyComboAndSfx(feedback);

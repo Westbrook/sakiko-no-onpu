@@ -5,6 +5,7 @@ import {
   type ExerciseSpec,
   type FsrsRating,
   getInstrumentProfile,
+  getStageModalityProfile,
   getValveFingering,
   type InstrumentId,
   isInstrumentId,
@@ -20,6 +21,7 @@ import {
 } from '@sakiko/pedagogy';
 import {
   createPracticeStore,
+  INSTRUMENT_PAD_KEY_TO_MIDI,
   type KeepsakeRecord,
   type LearnerRankInfo,
   type MascotMood,
@@ -2477,6 +2479,59 @@ export class OnpuAppShell extends LitElement {
       line-height: 1.4;
     }
 
+    .stage-focus-badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      padding: 4px 12px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: var(--onpu-brick-lavender, #f7f1ff);
+      border: 1.5px solid rgba(142, 86, 242, 0.35);
+      color: var(--onpu-orchid-strong, #6930c3);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.78rem;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .quiet-mode-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 5px 12px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      border: 1.5px solid var(--onpu-orchid, #8e56f2);
+      background: #ffffff;
+      color: var(--onpu-orchid-strong, #6930c3);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.78rem;
+      font-weight: 900;
+      white-space: nowrap;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition:
+        background-color var(--onpu-duration-instant, 90ms) ease-out,
+        color var(--onpu-duration-instant, 90ms) ease-out,
+        transform var(--onpu-duration-instant, 90ms) ease-out;
+    }
+
+    .quiet-mode-toggle[data-active='true'] {
+      background: var(--onpu-orchid-strong, #6930c3);
+      border-color: var(--onpu-orchid-strong, #6930c3);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(105, 48, 195, 0.28);
+    }
+
+    .quiet-mode-toggle:active {
+      transform: scale(0.97);
+    }
+
+    .quiet-mode-toggle:focus-visible {
+      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline-offset: 2px;
+    }
+
     /* Settings Dialog Content — Zero Horizontal Overflow at 390px / 820px / 1440px */
     .settings-body {
       display: flex;
@@ -2785,9 +2840,27 @@ export class OnpuAppShell extends LitElement {
       return;
     }
 
-    if (e.code !== 'Space' && e.key !== ' ') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.isEditableEventTarget(e)) return;
+
+    // A–L keyboard shortcuts for Harp strings and Voice solfège tiles in Quiet Tap Mode
+    if (
+      this.inStage &&
+      !this.resultsPopoverOpen &&
+      !this.settingsOpen &&
+      !this.lastTake &&
+      this.store.modality.get() === 'silent-valve' &&
+      this.store.instrument.get() !== 'trumpet'
+    ) {
+      const mappedMidi = INSTRUMENT_PAD_KEY_TO_MIDI[e.key.toLowerCase()];
+      if (mappedMidi !== undefined && !e.repeat) {
+        e.preventDefault();
+        this.triggerInstrumentTap(mappedMidi);
+        return;
+      }
+    }
+
+    if (e.code !== 'Space' && e.key !== ' ') return;
 
     const pad = this.getActiveRhythmPad();
     if (!pad) return;
@@ -3092,6 +3165,7 @@ export class OnpuAppShell extends LitElement {
     this.engine.stop();
     this.playUiPop();
     this.inStage = false;
+    this.activeTab = 'quest-map';
     this.scrollToTop();
   }
 
@@ -3748,12 +3822,23 @@ export class OnpuAppShell extends LitElement {
     }
   }
 
+  private triggerInstrumentTap(writtenMidi: number): void {
+    const isTakeActive =
+      this.telemetry.phase === 'recording' || this.telemetry.phase === 'counting-in';
+    if (isTakeActive && this.store.modality.get() === 'silent-valve') {
+      this.engine.recordInstrumentTap(writtenMidi);
+    }
+    if (this.silentPreviewSound || !isTakeActive) {
+      void this.engine.playMutedPreview(
+        writtenMidi,
+        this.store.concertPitchHz.get(),
+        this.store.instrument.get(),
+      );
+    }
+  }
+
   private handleInstrumentNotePreview(e: CustomEvent<OnpuInstrumentNoteDetail>): void {
-    void this.engine.playMutedPreview(
-      e.detail.writtenMidi,
-      this.store.concertPitchHz.get(),
-      this.store.instrument.get(),
-    );
+    this.triggerInstrumentTap(e.detail.writtenMidi);
   }
 
   private async handleRunCalibration(): Promise<void> {
@@ -4718,24 +4803,80 @@ export class OnpuAppShell extends LitElement {
                         : nothing
                     }
 
-                    <en-segmented-control
-                      class="compact-segmented"
-                      data-testid="modality-switch"
-                      label=""
-                      aria-label=${locale === 'ja' ? '練習モード' : 'Practice Mode'}
-                      .value=${modality}
-                      @en-change=${this.handleModalityChange}
-                    >
-                      <en-segmented-item value="clap-read">
-                        ${locale === 'ja' ? '手拍子' : 'Clap'}
-                      </en-segmented-item>
-                      <en-segmented-item value="trumpet-mic">
-                        ${locale === 'ja' ? instProfile.modePlayLabel.ja : instProfile.modePlayLabel.en}
-                      </en-segmented-item>
-                      <en-segmented-item value="silent-valve">
-                        ${locale === 'ja' ? instProfile.modeSilentLabel.ja : instProfile.modeSilentLabel.en}
-                      </en-segmented-item>
-                    </en-segmented-control>
+                    ${(() => {
+                      const stagePolicy = getStageModalityProfile(stageNum);
+                      const scopeFilter = this.store.scopeFilter.get();
+                      const isDualStage =
+                        !activeEtude &&
+                        scopeFilter !== 'rhythm-only' &&
+                        stagePolicy.allowClap &&
+                        stagePolicy.allowInstrument;
+                      const isInstrumentTrack = modality !== 'clap-read';
+
+                      return html`
+                        ${
+                          isDualStage
+                            ? html`
+                              <en-segmented-control
+                                class="compact-segmented"
+                                data-testid="modality-switch"
+                                label=""
+                                aria-label=${locale === 'ja' ? '練習トラック' : 'Stage Track'}
+                                .value=${isInstrumentTrack ? 'trumpet-mic' : 'clap-read'}
+                                @en-change=${this.handleModalityChange}
+                              >
+                                <en-segmented-item value="clap-read">
+                                  ${locale === 'ja' ? '手拍子' : 'Clap'}
+                                </en-segmented-item>
+                                <en-segmented-item value="trumpet-mic">
+                                  ${locale === 'ja' ? instProfile.modePlayLabel.ja : instProfile.modePlayLabel.en}
+                                </en-segmented-item>
+                              </en-segmented-control>
+                            `
+                            : html`
+                              <span class="stage-focus-badge" data-testid="stage-focus-badge">
+                                ${
+                                  activeEtude || scopeFilter === 'rhythm-only'
+                                    ? locale === 'ja'
+                                      ? '手拍子・読譜'
+                                      : 'Rhythm Focus'
+                                    : locale === 'ja'
+                                      ? stagePolicy.badgeJa
+                                      : stagePolicy.badgeEn
+                                }
+                              </span>
+                            `
+                        }
+
+                        ${
+                          isInstrumentTrack
+                            ? html`
+                              <button
+                                type="button"
+                                class="quiet-mode-toggle"
+                                data-testid="quiet-mode-toggle"
+                                aria-pressed=${modality === 'silent-valve' ? 'true' : 'false'}
+                                data-active=${modality === 'silent-valve' ? 'true' : 'false'}
+                                @click=${() => {
+                                  const next: PracticeModality =
+                                    modality === 'silent-valve' ? 'trumpet-mic' : 'silent-valve';
+                                  this.engine.stop();
+                                  this.clearActiveTakeReview();
+                                  this.store.setModality(next);
+                                  this.playUiPop();
+                                }}
+                              >
+                                ${
+                                  locale === 'ja'
+                                    ? instProfile.modeSilentLabel.ja
+                                    : instProfile.modeSilentLabel.en
+                                }
+                              </button>
+                            `
+                            : nothing
+                        }
+                      `;
+                    })()}
                   </div>
                 </div>
 
@@ -4827,7 +4968,7 @@ export class OnpuAppShell extends LitElement {
                       .concertPitchHz=${concertPitchHz}
                       .showConcertBadge=${showConcertBadge}
                       .showFingerings=${effectiveShowFingerings}
-                      .toleranceCents=${stageNum <= 3 ? 35 : 20}
+                      .toleranceCents=${(stageNum <= 3 ? 35 : 20) + (instrument === 'voice' ? 12 : 0)}
                     ></onpu-pitch-ribbon>
 
                     ${
@@ -4893,7 +5034,7 @@ export class OnpuAppShell extends LitElement {
                       .lastDynamic=${this.telemetry.lastDynamic}
                       .lastFeedback=${this.telemetry.lastPadFeedback}
                       .comboCount=${this.telemetry.comboCount}
-                      @onpu-rhythm-down=${() => this.engine.recordPadDown()}
+                      @onpu-rhythm-down=${() => this.engine.recordPadDown(this.pressedValves)}
                       @onpu-rhythm-up=${() => this.engine.recordPadUp()}
                     ></onpu-rhythm-pad>
                   `

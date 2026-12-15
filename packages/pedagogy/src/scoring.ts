@@ -6,6 +6,7 @@ import {
   concertToWrittenMidi,
   DEFAULT_TUNING_HZ,
   frequencyToConcertMidi,
+  getValveFingering,
   isSameHarmonicPartialGroup,
 } from './transposition';
 import type {
@@ -13,6 +14,7 @@ import type {
   DetectedPitchFrame,
   DiagnosticTag,
   FalseAttackReport,
+  InstrumentId,
   NoteEvaluation,
   PracticeModality,
   ScoreTimelineEvent,
@@ -25,6 +27,10 @@ export interface ScoringOptions {
   readonly modality: PracticeModality;
   readonly stage: ThroughLineStage;
   readonly tempoRatio?: number;
+  /** Effective tempo in BPM (used to scale onset windows proportionally to beat duration). */
+  readonly tempoBpm?: number;
+  /** Featured instrument (enables voice vibrato tolerance & harp post-attack pitch window). */
+  readonly instrument?: InstrumentId;
   readonly a4ReferenceHz?: number;
   readonly transposeSemitones?: number;
   readonly recallLatencyMs?: number;
@@ -38,14 +44,28 @@ export interface ToleranceWindow {
 }
 
 /**
- * Beginner tolerance (Stage 1-3): ±75ms onset, ±35 cents.
- * Advanced tolerance (Stage 4-5): ±40ms onset, ±20 cents.
+ * Beginner tolerance (Stage 1-3): ±75ms onset, ±35 cents (at 100 BPM baseline).
+ * Advanced tolerance (Stage 4-5): ±40ms onset, ±20 cents (at 100 BPM baseline).
+ * When `tempoBpm` is provided, onset tolerance scales smoothly with beat duration
+ * so slow tempos aren't unfairly strict and fast tempos don't cross-match neighbors.
+ * Voice adds +12 cents tolerance for natural child vocal vibrato.
  */
-export function getToleranceWindow(stage: ThroughLineStage): ToleranceWindow {
-  if (stage <= 3) {
-    return { onsetMs: 75, cents: 35 };
-  }
-  return { onsetMs: 40, cents: 20 };
+export function getToleranceWindow(
+  stage: ThroughLineStage,
+  tempoBpm?: number,
+  instrument?: InstrumentId,
+): ToleranceWindow {
+  const baseOnset = stage <= 3 ? 75 : 40;
+  const baseCents = stage <= 3 ? 35 : 20;
+  const tempoScale =
+    tempoBpm && Number.isFinite(tempoBpm) && tempoBpm > 0
+      ? Math.max(0.75, Math.min(1.3, 100 / tempoBpm))
+      : 1;
+  const minOnset = stage <= 3 ? 50 : 32;
+  const maxOnset = stage <= 3 ? 95 : 58;
+  const onsetMs = Math.round(Math.max(minOnset, Math.min(maxOnset, baseOnset * tempoScale)));
+  const cents = baseCents + (instrument === 'voice' ? 12 : 0);
+  return { onsetMs, cents };
 }
 
 interface AlignmentMatch {
@@ -202,6 +222,8 @@ export function evaluateTake(
     modality,
     stage,
     tempoRatio = 1,
+    tempoBpm,
+    instrument = 'trumpet',
     a4ReferenceHz = DEFAULT_TUNING_HZ,
     transposeSemitones = BB_TRUMPET_TRANSPOSE_SEMITONES,
     recallLatencyMs,
@@ -209,7 +231,7 @@ export function evaluateTake(
     usedSubdivisionAssist = false,
   } = options;
 
-  const tolerance = getToleranceWindow(stage);
+  const tolerance = getToleranceWindow(stage, tempoBpm, instrument);
   const maxMatchWindowMs = Math.max(tolerance.onsetMs * 2.5, 180);
 
   // Expected attack events exclude rests and tied continuations (which must NOT be re-attacked).
@@ -353,7 +375,7 @@ export function evaluateTake(
     let detectedConcertMidi: number | undefined;
     let centsMean: number | undefined;
 
-    // Trumpet pitch evaluation when pitched note + trumpet modality + frames available.
+    // Acoustic pitch evaluation when pitched note + mic modality + frames available.
     if (
       modality === 'trumpet-mic' &&
       ev.kind === 'note' &&
@@ -361,10 +383,15 @@ export function evaluateTake(
       ev.writtenMidi !== undefined
     ) {
       pitchEvaluatedCount += 1;
+      const windowStartMs = det.onsetMs + (instrument === 'harp' ? 25 : 15);
+      const windowEndMs =
+        instrument === 'harp'
+          ? Math.min(det.onsetMs + expectedTotalDurMs, det.onsetMs + 220)
+          : det.onsetMs + expectedTotalDurMs;
       const pitchInfo = summarizePitchForWindow(
         pitchFrames,
-        det.onsetMs + 15,
-        det.onsetMs + expectedTotalDurMs,
+        windowStartMs,
+        Math.max(windowStartMs + 40, windowEndMs),
         ev.concertMidi,
         a4ReferenceHz,
       );
@@ -378,8 +405,8 @@ export function evaluateTake(
 
         if (detectedConcertMidi === ev.concertMidi) {
           centsOffsets.push(centsMean);
-          // Flag 1-3 D4 sharp tendency specifically (written D4 = MIDI 62) whenever > +18 cents sharp.
-          if (ev.writtenMidi === 62 && centsMean > 18) {
+          // Flag 1-3 D4 sharp tendency specifically on B♭ trumpet whenever > +18 cents sharp.
+          if (instrument === 'trumpet' && ev.writtenMidi === 62 && centsMean > 18) {
             noteTags.push('d4-1-3-sharp-tendency');
             allTags.add('d4-1-3-sharp-tendency');
           }
@@ -398,14 +425,17 @@ export function evaluateTake(
           ) {
             noteTags.push('in-bar-accidental-slip');
             allTags.add('in-bar-accidental-slip');
-          } else if (isSameHarmonicPartialGroup(ev.writtenMidi, detectedWrittenMidi)) {
+          } else if (
+            instrument === 'trumpet' &&
+            isSameHarmonicPartialGroup(ev.writtenMidi, detectedWrittenMidi)
+          ) {
             noteTags.push('wrong-harmonic-partial');
             allTags.add('wrong-harmonic-partial');
           }
         }
 
-        // Check early breath cut on longer notes (>= 1.5 beats)
-        if (ev.durationBeats >= 1.5 && pitchInfo.sustainedRatio < 0.65) {
+        // Check early breath cut on longer sustained notes (>= 1.5 beats; harps naturally decay)
+        if (instrument !== 'harp' && ev.durationBeats >= 1.5 && pitchInfo.sustainedRatio < 0.65) {
           noteTags.push('early-breath-cut');
           allTags.add('early-breath-cut');
           recordMeasureError(ev.measureIndex);
@@ -413,6 +443,31 @@ export function evaluateTake(
       } else {
         status = 'wrong-pitch';
         recordMeasureError(ev.measureIndex);
+      }
+    } else if (modality === 'silent-valve' && ev.kind === 'note' && ev.writtenMidi !== undefined) {
+      // Quiet Tap Mode: score direct note tap (Harp / Voice) or piston valve combo (Trumpet, ignoring partial)
+      if (det.tappedWrittenMidi !== undefined) {
+        pitchEvaluatedCount += 1;
+        detectedConcertMidi = det.tappedWrittenMidi + transposeSemitones;
+        if (det.tappedWrittenMidi === ev.writtenMidi) {
+          pitchHits += 1;
+        } else {
+          status = 'wrong-pitch';
+          recordMeasureError(ev.measureIndex);
+        }
+      } else if (det.pressedValves !== undefined && instrument === 'trumpet') {
+        const expectedFingering = getValveFingering(ev.writtenMidi);
+        if (expectedFingering) {
+          pitchEvaluatedCount += 1;
+          const actualSorted = [...det.pressedValves].sort((a, b) => a - b).join('-');
+          const expectedSorted = [...expectedFingering.valves].sort((a, b) => a - b).join('-');
+          if (actualSorted === expectedSorted) {
+            pitchHits += 1;
+          } else {
+            status = 'wrong-pitch';
+            recordMeasureError(ev.measureIndex);
+          }
+        }
       }
     }
 

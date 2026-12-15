@@ -187,4 +187,42 @@ describe('MPM pitch detection for B♭ trumpet', () => {
     expect(onsets.some((o) => o.type === 'tongued')).toBe(true);
     expect(onsets.some((o) => o.type === 'slurred')).toBe(true);
   });
+
+  it('provides instrument-specific DSP profiles (trumpet, harp, voice) with vocal median pitch smoothing', async () => {
+    const { getInstrumentDspProfile } = await import('../src/mpm.js');
+    const trumpet = getInstrumentDspProfile('trumpet');
+    const harp = getInstrumentDspProfile('harp');
+    const voice = getInstrumentDspProfile('voice');
+
+    expect(trumpet.pitchMedianWindow).toBe(1);
+    expect(harp.minFreqHz).toBeGreaterThan(trumpet.minFreqHz);
+    expect(harp.clarityThreshold).toBeLessThan(trumpet.clarityThreshold);
+    expect(voice.pitchMedianWindow).toBe(5);
+    expect(voice.tongueFluxThresholdDb).toBeLessThan(trumpet.tongueFluxThresholdDb);
+
+    // Confirm TrumpetAnalyzer with voice profile detects steady Concert C4 smoothly
+    const c4Tone = synthesizeBrassTone({
+      freqHz: writtenMidiToSoundingHz(60, 442, 0),
+      durationSec: 0.3,
+    });
+    const voiceAnalyzer = new TrumpetAnalyzer({
+      sampleRate: SAMPLE_RATE,
+      minFreqHz: voice.minFreqHz,
+      maxFreqHz: voice.maxFreqHz,
+      clarityThreshold: voice.clarityThreshold,
+      pitchMedianWindow: voice.pitchMedianWindow,
+    });
+    const voiced: number[] = [];
+    for (let offset = 0; offset < c4Tone.length; offset += 128) {
+      const frames = voiceAnalyzer.processBlock(
+        c4Tone.subarray(offset, Math.min(offset + 128, c4Tone.length)),
+      );
+      for (const f of frames) {
+        if (f.f0Hz !== null) voiced.push(f.f0Hz);
+      }
+    }
+    expect(voiced.length).toBeGreaterThan(5);
+    const expectedHz = writtenMidiToSoundingHz(60, 442, 0);
+    expect(voiced[voiced.length - 1]).toBeCloseTo(expectedHz, 0);
+  });
 });

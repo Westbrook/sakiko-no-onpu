@@ -12,20 +12,25 @@ interface DiatonicNoteSpec {
   readonly midi: number;
   readonly solfegeJa: string;
   readonly enLabel: string;
+  readonly keyHint: string;
   readonly stringColor: 'red' | 'blue' | 'natural';
 }
 
 const STAGE_DIATONIC_NOTES: readonly DiatonicNoteSpec[] = [
-  { midi: 60, solfegeJa: 'ド', enLabel: 'C4', stringColor: 'red' },
-  { midi: 62, solfegeJa: 'レ', enLabel: 'D4', stringColor: 'natural' },
-  { midi: 64, solfegeJa: 'ミ', enLabel: 'E4', stringColor: 'natural' },
-  { midi: 65, solfegeJa: 'ファ', enLabel: 'F4', stringColor: 'blue' },
-  { midi: 67, solfegeJa: 'ソ', enLabel: 'G4', stringColor: 'natural' },
-  { midi: 69, solfegeJa: 'ラ', enLabel: 'A4', stringColor: 'natural' },
-  { midi: 71, solfegeJa: 'シ', enLabel: 'B4', stringColor: 'natural' },
-  { midi: 72, solfegeJa: 'ド↑', enLabel: 'C5', stringColor: 'red' },
-  { midi: 74, solfegeJa: 'レ↑', enLabel: 'D5', stringColor: 'natural' },
+  { midi: 60, solfegeJa: 'ド', enLabel: 'C4', keyHint: 'A', stringColor: 'red' },
+  { midi: 62, solfegeJa: 'レ', enLabel: 'D4', keyHint: 'S', stringColor: 'natural' },
+  { midi: 64, solfegeJa: 'ミ', enLabel: 'E4', keyHint: 'D', stringColor: 'natural' },
+  { midi: 65, solfegeJa: 'ファ', enLabel: 'F4', keyHint: 'F', stringColor: 'blue' },
+  { midi: 67, solfegeJa: 'ソ', enLabel: 'G4', keyHint: 'G', stringColor: 'natural' },
+  { midi: 69, solfegeJa: 'ラ', enLabel: 'A4', keyHint: 'H', stringColor: 'natural' },
+  { midi: 71, solfegeJa: 'シ', enLabel: 'B4', keyHint: 'J', stringColor: 'natural' },
+  { midi: 72, solfegeJa: 'ド↑', enLabel: 'C5', keyHint: 'K', stringColor: 'red' },
+  { midi: 74, solfegeJa: 'レ↑', enLabel: 'D5', keyHint: 'L', stringColor: 'natural' },
 ] as const;
+
+export const INSTRUMENT_PAD_KEY_TO_MIDI: Readonly<Record<string, number>> = Object.fromEntries(
+  STAGE_DIATONIC_NOTES.map((n) => [n.keyHint.toLowerCase(), n.midi]),
+);
 
 /**
  * `<onpu-instrument-pad>`
@@ -226,6 +231,17 @@ export class OnpuInstrumentPad extends LitElement {
       font-variant-numeric: tabular-nums;
     }
 
+    .key-hint {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.64rem;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(142, 86, 242, 0.1);
+      color: var(--onpu-orchid-strong, #6930c3);
+      line-height: 1.2;
+    }
+
     @media (max-width: 520px) {
       .note-rack {
         grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -233,6 +249,10 @@ export class OnpuInstrumentPad extends LitElement {
 
       .note-btn {
         min-height: 62px;
+      }
+
+      .key-hint {
+        display: none;
       }
     }
   `;
@@ -334,6 +354,7 @@ export class OnpuInstrumentPad extends LitElement {
                     : html`<span class="voice-dot" aria-hidden="true"></span>`
                 }
                 <span class="note-sub">${isJa ? note.enLabel : note.solfegeJa}</span>
+                <kbd class="key-hint" aria-hidden="true">${note.keyHint}</kbd>
               </button>
             `;
           })}

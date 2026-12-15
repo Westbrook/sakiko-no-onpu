@@ -268,3 +268,59 @@ export function isInstrumentId(value: unknown): value is InstrumentId {
 export function getInstrumentProfile(instrument: InstrumentId = 'trumpet'): InstrumentProfile {
   return INSTRUMENT_PROFILES[instrument] ?? INSTRUMENT_PROFILES.trumpet;
 }
+
+export interface StageModalityProfile {
+  readonly stage: 1 | 2 | 3 | 4 | 5;
+  readonly allowClap: boolean;
+  readonly allowInstrument: boolean;
+  readonly defaultModality: 'clap-read' | 'trumpet-mic';
+  readonly badgeJa: string;
+  readonly badgeEn: string;
+}
+
+const STAGE_MODALITY_PROFILES: Readonly<Record<1 | 2 | 3 | 4 | 5, StageModalityProfile>> = {
+  1: {
+    stage: 1,
+    allowClap: true,
+    allowInstrument: false,
+    defaultModality: 'clap-read',
+    badgeJa: 'リズム集中',
+    badgeEn: 'Rhythm Focus',
+  },
+  2: {
+    stage: 2,
+    allowClap: false,
+    allowInstrument: true,
+    defaultModality: 'trumpet-mic',
+    badgeJa: 'メロディ挑戦',
+    badgeEn: 'Melody Focus',
+  },
+  3: {
+    stage: 3,
+    allowClap: true,
+    allowInstrument: true,
+    defaultModality: 'clap-read',
+    badgeJa: 'リズム＋演奏',
+    badgeEn: 'Clap + Play',
+  },
+  4: {
+    stage: 4,
+    allowClap: false,
+    allowInstrument: true,
+    defaultModality: 'trumpet-mic',
+    badgeJa: 'フレーズ演奏',
+    badgeEn: 'Phrase Focus',
+  },
+  5: {
+    stage: 5,
+    allowClap: false,
+    allowInstrument: true,
+    defaultModality: 'trumpet-mic',
+    badgeJa: 'フィナーレ演奏',
+    badgeEn: 'Grand Finale',
+  },
+};
+
+export function getStageModalityProfile(stage: 1 | 2 | 3 | 4 | 5): StageModalityProfile {
+  return STAGE_MODALITY_PROFILES[stage] ?? STAGE_MODALITY_PROFILES[1];
+}

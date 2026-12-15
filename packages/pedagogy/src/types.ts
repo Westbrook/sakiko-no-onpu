@@ -253,6 +253,10 @@ export interface DetectedOnset {
   /** Relative velocity normalized around 1.0 = calibrated normal clap (0.3 = soft p, 1.5 = strong f/accent). */
   readonly normalizedVelocity?: number;
   readonly spectralFlatness?: number;
+  /** Pressed trumpet piston valves at onset time (for scored Quiet Valve mode, ignoring harmonic partial). */
+  readonly pressedValves?: readonly ValveNumber[];
+  /** Tapped written MIDI note (for scored Harp string or Voice solfège Quiet Tap mode). */
+  readonly tappedWrittenMidi?: number;
   readonly source: 'mic-clap' | 'sustain-pad' | 'trumpet-mic' | 'silent-valve';
 }
 

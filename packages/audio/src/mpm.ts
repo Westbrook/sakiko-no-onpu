@@ -58,6 +58,56 @@ export interface TrumpetAnalyzerOptions extends MpmOptions {
   slurSemitoneThreshold?: number;
   /** Minimum interval in ms between consecutive onset detections (default 55 ms). */
   onsetRefractoryMs?: number;
+  /** Rolling median filter length for smoothing vibrato in voiced f0 frames (default 1 = off; 5 for voice). */
+  pitchMedianWindow?: number;
+}
+
+export interface InstrumentDspProfile {
+  readonly instrument: 'trumpet' | 'harp' | 'voice';
+  readonly minFreqHz: number;
+  readonly maxFreqHz: number;
+  readonly clarityThreshold: number;
+  readonly silenceThresholdDb: number;
+  readonly tongueFluxThresholdDb: number;
+  readonly pitchMedianWindow: number;
+}
+
+const INSTRUMENT_DSP_PROFILES: Readonly<
+  Record<'trumpet' | 'harp' | 'voice', InstrumentDspProfile>
+> = {
+  trumpet: {
+    instrument: 'trumpet',
+    minFreqHz: 150,
+    maxFreqHz: 1050,
+    clarityThreshold: 0.84,
+    silenceThresholdDb: -48,
+    tongueFluxThresholdDb: 6,
+    pitchMedianWindow: 1,
+  },
+  harp: {
+    instrument: 'harp',
+    minFreqHz: 220,
+    maxFreqHz: 1200,
+    clarityThreshold: 0.74,
+    silenceThresholdDb: -50,
+    tongueFluxThresholdDb: 4.5,
+    pitchMedianWindow: 1,
+  },
+  voice: {
+    instrument: 'voice',
+    minFreqHz: 170,
+    maxFreqHz: 1050,
+    clarityThreshold: 0.76,
+    silenceThresholdDb: -50,
+    tongueFluxThresholdDb: 3.5,
+    pitchMedianWindow: 5,
+  },
+};
+
+export function getInstrumentDspProfile(
+  instrument: 'trumpet' | 'harp' | 'voice' = 'trumpet',
+): InstrumentDspProfile {
+  return INSTRUMENT_DSP_PROFILES[instrument] ?? INSTRUMENT_DSP_PROFILES.trumpet;
 }
 
 const EPSILON = 1e-12;
@@ -252,6 +302,8 @@ export class TrumpetAnalyzer {
   private readonly tongueFluxThresholdDb: number;
   private readonly slurSemitoneThreshold: number;
   private readonly onsetRefractoryMs: number;
+  private readonly pitchMedianWindow: number;
+  private readonly recentVoicedF0s: number[] = [];
 
   private readonly ringBuffer: Float32Array;
   private readonly analysisWindow: Float32Array;
@@ -280,6 +332,7 @@ export class TrumpetAnalyzer {
     this.tongueFluxThresholdDb = options.tongueFluxThresholdDb ?? 6;
     this.slurSemitoneThreshold = options.slurSemitoneThreshold ?? 0.75;
     this.onsetRefractoryMs = options.onsetRefractoryMs ?? 55;
+    this.pitchMedianWindow = Math.max(1, Math.round(options.pitchMedianWindow ?? 1));
 
     this.mpmOptions = {
       sampleRate: this.sampleRate,
@@ -316,6 +369,7 @@ export class TrumpetAnalyzer {
     this.prevRmsDb = -100;
     this.prevVoicedF0Hz = null;
     this.lastOnsetMs = -Infinity;
+    this.recentVoicedF0s.length = 0;
   }
 
   /**
@@ -394,15 +448,26 @@ export class TrumpetAnalyzer {
 
     this.prevHfDb = hfDb;
     this.prevRmsDb = hopRmsDb;
+
+    let smoothedF0Hz = mpm.f0Hz;
     if (mpm.f0Hz !== null) {
-      this.prevVoicedF0Hz = mpm.f0Hz;
+      if (this.pitchMedianWindow > 1) {
+        this.recentVoicedF0s.push(mpm.f0Hz);
+        if (this.recentVoicedF0s.length > this.pitchMedianWindow) {
+          this.recentVoicedF0s.shift();
+        }
+        const sorted = [...this.recentVoicedF0s].sort((a, b) => a - b);
+        smoothedF0Hz = sorted[Math.floor(sorted.length / 2)] ?? mpm.f0Hz;
+      }
+      this.prevVoicedF0Hz = smoothedF0Hz;
     } else if (hopRmsDb < (this.mpmOptions.silenceThresholdDb ?? -50)) {
       this.prevVoicedF0Hz = null;
+      this.recentVoicedF0s.length = 0;
     }
 
     return {
       timestampMs,
-      f0Hz: mpm.f0Hz,
+      f0Hz: smoothedF0Hz,
       clarity: mpm.clarity,
       rmsDb: mpm.rmsDb,
       onsetImpulse,

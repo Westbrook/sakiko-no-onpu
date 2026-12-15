@@ -403,12 +403,18 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
 
     await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
     await expect(page.locator('[data-testid="main-tabs"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="stage-focus-badge"]')).toBeVisible();
     await waitForHydratedScore(page, 'score-stage');
 
-    // Switch modality to Silent Valve (5-line treble staff + silent-mode-hint + trumpet valve pad)
-    const modalitySwitch = page.locator('[data-testid="modality-switch"]');
-    await modalitySwitch.scrollIntoViewIfNeeded();
-    await modalitySwitch.locator('en-segmented-item[value="silent-valve"]').click();
+    // Enter Instrument track via Prism Album CTA and toggle HUD Quiet Mode into Silent Valve
+    await page.locator('[data-testid="back-to-map-button"]').click();
+    await page.locator('#tab-album').click();
+    await page.locator('[data-testid="album-practice-trumpet"]').click();
+    await waitForHydratedScore(page, 'score-stage');
+
+    const quietToggle = page.locator('[data-testid="quiet-mode-toggle"]');
+    await expect(quietToggle).toBeVisible();
+    await quietToggle.click();
     await waitForHydratedScore(page, 'score-stage');
 
     const staffInfo = await readScoreStaffInfo(page, 'score-stage');
@@ -862,16 +868,6 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await expect(page.locator('[data-testid="take-review-bar"]')).toHaveCount(0);
       await expect(page.locator('[data-testid="rhythm-pad"]')).toBeVisible();
 
-      // Switch to Silent Valve so <onpu-trumpet-valves> is also scanned by axe-core
-      const modalitySwitch = page.locator('[data-testid="modality-switch"]');
-      await modalitySwitch.scrollIntoViewIfNeeded();
-      await modalitySwitch.locator('en-segmented-item[value="silent-valve"]').click();
-      await expect(page.locator('[data-testid="trumpet-valves"]')).toBeVisible();
-      await expectNoBlockingAxeViolations(
-        page,
-        `Focused Game Arena Silent Valve (${localeCase.url})`,
-      );
-
       // Return to Hub -> scan Clap Dojo and Prism Album
       await page.locator('[data-testid="back-to-map-button"]').click();
       await expect(page.locator('[data-testid="main-tabs"]')).toBeVisible();
@@ -883,6 +879,16 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await page.locator('#tab-album').click();
       await expect(page.locator('[data-testid="album-view"]')).toBeVisible();
       await expectNoBlockingAxeViolations(page, `Prism Album (${localeCase.url})`);
+
+      // Launch Instrument track via Prism Album and toggle HUD Quiet Mode so <onpu-trumpet-valves> is also scanned by axe-core
+      await page.locator('[data-testid="album-practice-trumpet"]').click();
+      await expect(page.locator('[data-testid="quiet-mode-toggle"]')).toBeVisible();
+      await page.locator('[data-testid="quiet-mode-toggle"]').click();
+      await expect(page.locator('[data-testid="trumpet-valves"]')).toBeVisible();
+      await expectNoBlockingAxeViolations(
+        page,
+        `Focused Game Arena Silent Valve (${localeCase.url})`,
+      );
     });
   }
 
@@ -1100,14 +1106,10 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await page.goto('/?lang=en');
       await waitForHydratedScore(page, 'map-score-preview');
 
-      // Launch Stage 1 into Focused Game Arena and switch Practice Mode to Trumpet (trumpet-mic)
-      await page.locator('[data-testid="map-play-cta"]').click();
+      // Launch Trumpet track into Focused Game Arena via Prism Album
+      await page.locator('#tab-album').click();
+      await page.locator('[data-testid="album-practice-trumpet"]').click();
       await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
-      await waitForHydratedScore(page, 'score-stage');
-
-      const modalitySwitch = page.locator('[data-testid="modality-switch"]');
-      await modalitySwitch.scrollIntoViewIfNeeded();
-      await modalitySwitch.locator('en-segmented-item[value="trumpet-mic"]').click();
       await waitForHydratedScore(page, 'score-stage');
 
       const piponText = page.locator(
@@ -1313,9 +1315,11 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await page.locator('[data-testid="stop-button"]').click();
     await expect(recordBtn).toBeVisible();
 
-    // 2. Switch to Silent Valve mode (which also uses onpu-rhythm-pad in hold mode)
-    const modalitySwitch = page.locator('[data-testid="modality-switch"]');
-    await modalitySwitch.locator('en-segmented-item[value="silent-valve"]').click();
+    // 2. Enter Instrument track via Prism Album and toggle HUD Quiet Mode (uses onpu-rhythm-pad in hold mode)
+    await page.locator('[data-testid="back-to-map-button"]').click();
+    await page.locator('#tab-album').click();
+    await page.locator('[data-testid="album-practice-trumpet"]').click();
+    await page.locator('[data-testid="quiet-mode-toggle"]').click();
     await expect(padShell).toBeVisible();
 
     await recordBtn.click();
@@ -1457,13 +1461,10 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     // Quest Map spotlight reflects Harp
     await expect(page.locator('[data-testid="quest-map-view"]')).toContainText('Harp');
 
-    // 3. Enter Stage 1 Focused Game Arena and switch to Harp (pitched) modality
-    await page.locator('[data-testid="map-play-cta"]').click();
+    // 3. Enter Harp Focused Game Arena via Prism Album
+    await page.locator('#tab-album').click();
+    await page.locator('[data-testid="album-practice-trumpet"]').click();
     await waitForHydratedScore(page, 'score-stage');
-
-    const modalitySwitch = page.locator('[data-testid="modality-switch"]');
-    await modalitySwitch.scrollIntoViewIfNeeded();
-    await modalitySwitch.getByText('Harp', { exact: true }).click();
 
     await expect(page.locator('[data-testid="score-stage"]')).toContainText('Concert C (Harp)');
     await expect(page.locator('[data-testid="score-stage"] .lane-fingering')).toHaveCount(0);
@@ -1507,10 +1508,13 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(instrumentPad).toHaveAttribute('mode', 'voice');
     await instrumentPad.locator('button.note-btn').nth(2).click();
 
-    // Switch to Silent Solfège modality
-    await modalitySwitch.scrollIntoViewIfNeeded();
-    await modalitySwitch.getByText('Silent Solfège', { exact: true }).click();
+    // Toggle Silent Solfège via the HUD Quiet Tap button and verify A-key shortcut works cleanly
+    const quietToggle = page.locator('[data-testid="quiet-mode-toggle"]');
+    await expect(quietToggle).toBeVisible();
+    await quietToggle.click();
+    await expect(quietToggle).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-testid="silent-mode-hint"]')).toContainText('Silent Solfège');
+    await page.keyboard.press('a');
 
     await expectNoBlockingAxeViolations(page, 'Voice Silent Solfege Arena (en)');
 
@@ -1568,13 +1572,10 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     );
     await page.keyboard.press('Escape');
 
-    // 2. Enter Stage 1, switch to Trumpet mode, and verify pitch ribbon needle is pixel-centered at rest
-    await page.locator('[data-testid="map-play-cta"]').click();
+    // 2. Launch Trumpet track via Prism Album and verify pitch ribbon needle is pixel-centered at rest
+    await page.locator('#tab-album').click();
+    await page.locator('[data-testid="album-practice-trumpet"]').click();
     await waitForHydratedScore(page, 'score-stage');
-
-    const modalitySwitch = page.locator('[data-testid="modality-switch"]');
-    await modalitySwitch.scrollIntoViewIfNeeded();
-    await modalitySwitch.getByText('Trumpet', { exact: true }).click();
 
     await expect(page.locator('[data-testid="pitch-ribbon"]')).toBeVisible();
     const centerDeltaPx = await page.evaluate(() => {
@@ -1594,9 +1595,8 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       'Pitch ribbon needle should be mathematically centered at rest',
     ).toBeLessThanOrEqual(1.5);
 
-    // 3. Switch to Clap, complete a quick take, verify zero raw 'ms' in Victory Curtain, and save a Keepsake
-    await modalitySwitch.scrollIntoViewIfNeeded();
-    await modalitySwitch.getByText('Clap', { exact: true }).click();
+    // 3. Toggle Quiet Mode, complete a quick take, verify zero raw 'ms' in Victory Curtain, and save a Keepsake
+    await page.locator('[data-testid="quiet-mode-toggle"]').click();
     await page.locator('[data-testid="record-button"]').click();
     await page.locator('[data-testid="rhythm-pad"] button.pad-shell').click();
     await page.locator('[data-testid="finish-score-button"]').click();
