@@ -224,5 +224,30 @@ describe('MPM pitch detection for B♭ trumpet', () => {
     expect(voiced.length).toBeGreaterThan(5);
     const expectedHz = writtenMidiToSoundingHz(60, 442, 0);
     expect(voiced[voiced.length - 1]).toBeCloseTo(expectedHz, 0);
+
+    // Confirm trombone DSP profile tracks low-brass Concert C3 (~131 Hz) accurately
+    const trombone = getInstrumentDspProfile('trombone');
+    expect(trombone.minFreqHz).toBeLessThanOrEqual(80);
+    expect(trombone.maxFreqHz).toBeGreaterThanOrEqual(550);
+    const c3Hz = writtenMidiToSoundingHz(60, 442, -12);
+    const c3Tone = synthesizeBrassTone({ freqHz: c3Hz, durationSec: 0.3 });
+    const tromboneAnalyzer = new TrumpetAnalyzer({
+      sampleRate: SAMPLE_RATE,
+      minFreqHz: trombone.minFreqHz,
+      maxFreqHz: trombone.maxFreqHz,
+      clarityThreshold: trombone.clarityThreshold,
+      pitchMedianWindow: trombone.pitchMedianWindow,
+    });
+    const tromboneVoiced: number[] = [];
+    for (let offset = 0; offset < c3Tone.length; offset += 128) {
+      const frames = tromboneAnalyzer.processBlock(
+        c3Tone.subarray(offset, Math.min(offset + 128, c3Tone.length)),
+      );
+      for (const f of frames) {
+        if (f.f0Hz !== null) tromboneVoiced.push(f.f0Hz);
+      }
+    }
+    expect(tromboneVoiced.length).toBeGreaterThan(5);
+    expect(tromboneVoiced[tromboneVoiced.length - 1]).toBeCloseTo(c3Hz, 0);
   });
 });

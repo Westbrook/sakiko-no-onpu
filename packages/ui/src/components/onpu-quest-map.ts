@@ -891,6 +891,14 @@ export class OnpuQuestMap extends LitElement {
   }
 
   private renderInstrumentIcon() {
+    if (this.instrument === 'trombone') {
+      return svg`
+        <svg width="13" height="12" viewBox="0 0 20 14" aria-hidden="true">
+          <path d="M2 5.2 L12 5.2 L17.5 2.4 L17.5 10.6 L12 7.8 L2 7.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+          <path d="M5 7.8 L15.5 7.8 C17 7.8, 17 11.4, 15.5 11.4 L5 11.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        </svg>
+      `;
+    }
     if (this.instrument === 'harp') {
       return svg`
         <svg width="12" height="12" viewBox="0 0 18 18" aria-hidden="true">

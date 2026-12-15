@@ -20,7 +20,7 @@ export type MetronomeSoundMode = 'low-thud' | 'woodblock';
 export type DynamicMarking = 'p' | 'mp' | 'mf' | 'f' | 'accent';
 export type StarRating = 0 | 1 | 2 | 3;
 export type StarPopIndex = 1 | 2 | 3;
-export type InstrumentTimbre = 'trumpet' | 'harp' | 'voice';
+export type InstrumentTimbre = 'trumpet' | 'trombone' | 'harp' | 'voice';
 
 export interface OnpuSynthOptions {
   /** Concert tuning reference in Hz (default 442). */
@@ -671,7 +671,104 @@ export class OnpuSynth {
   }
 
   /**
-   * Play a melody note using the selected featured instrument timbre (`trumpet`, `harp`, or `voice`).
+   * Play a warm, rich tenor trombone note (sawtooth brass core + mellow low-pass
+   * bell resonance + soft sub-fundamental warmth).
+   */
+  playTromboneNote(
+    writtenMidi: number,
+    startTime: number,
+    durationSec: number,
+    options: TrumpetNoteOptions = {},
+  ): void {
+    const transpose = options.transposeSemitones ?? -12;
+    const a4Hz = options.a4Hz ?? this.a4Hz;
+    const freqHz = writtenMidiToSoundingHz(writtenMidi, a4Hz, transpose);
+    const level = resolveDynamicGain(options.dynamic ?? 'mf');
+    const articulation = options.articulation ?? 'normal';
+
+    const effectiveDur =
+      articulation === 'staccato'
+        ? Math.max(0.09, durationSec * 0.62)
+        : articulation === 'tenuto'
+          ? Math.max(0.14, durationSec * 0.98)
+          : Math.max(0.11, durationSec * 0.9);
+
+    const endTime = startTime + effectiveDur;
+    const attackSec = articulation === 'accent' ? 0.022 : 0.036;
+    const releaseSec = 0.06;
+
+    const saw = this.trackPlaybackSource(this.ctx.createOscillator());
+    saw.type = 'sawtooth';
+    saw.frequency.setValueAtTime(freqHz, startTime);
+
+    const bodySine = this.trackPlaybackSource(this.ctx.createOscillator());
+    bodySine.type = 'sine';
+    bodySine.frequency.setValueAtTime(freqHz, startTime);
+
+    const bellFilter = this.ctx.createBiquadFilter();
+    bellFilter.type = 'lowpass';
+    bellFilter.Q.setValueAtTime(1.4, startTime);
+    bellFilter.frequency.setValueAtTime(Math.max(320, freqHz * 2.1), startTime);
+    bellFilter.frequency.exponentialRampToValueAtTime(
+      Math.max(540, freqHz * (articulation === 'accent' ? 4.4 : 3.5)),
+      startTime + attackSec + 0.04,
+    );
+    bellFilter.frequency.exponentialRampToValueAtTime(
+      Math.max(380, freqHz * 2.5),
+      Math.max(startTime + attackSec + 0.06, endTime),
+    );
+
+    const sawGain = this.ctx.createGain();
+    sawGain.gain.setValueAtTime(0.62, startTime);
+
+    const bodyGain = this.ctx.createGain();
+    bodyGain.gain.setValueAtTime(0.45, startTime);
+
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(
+      level * (articulation === 'accent' ? 0.56 : 0.44),
+      startTime + attackSec,
+    );
+    env.gain.setValueAtTime(level * 0.4, Math.max(startTime + attackSec, endTime - releaseSec));
+    env.gain.exponentialRampToValueAtTime(0.0001, endTime + releaseSec);
+
+    saw.connect(bellFilter);
+    bellFilter.connect(sawGain);
+    sawGain.connect(env);
+    bodySine.connect(bodyGain);
+    bodyGain.connect(env);
+    env.connect(this.trumpetBus);
+
+    saw.start(startTime);
+    bodySine.start(startTime);
+    saw.stop(endTime + releaseSec + 0.03);
+    bodySine.stop(endTime + releaseSec + 0.03);
+  }
+
+  /**
+   * Play a gentle, short pre-roll "Ready Tone" chime to wake up audio output
+   * hardware (Bluetooth/speakers/OS HAL) before beat 1 of the count-in begins.
+   */
+  playReadyTone(startTime: number, freqHz = 523.25): void {
+    const osc = this.trackPlaybackSource(this.ctx.createOscillator());
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freqHz, startTime);
+
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(0.14, startTime + 0.015);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.14);
+
+    osc.connect(env);
+    env.connect(this.metronomeBus);
+
+    osc.start(startTime);
+    osc.stop(startTime + 0.16);
+  }
+
+  /**
+   * Play a melody note using the selected featured instrument timbre (`trumpet`, `trombone`, `harp`, or `voice`).
    */
   playInstrumentNote(
     instrument: InstrumentTimbre,
@@ -680,6 +777,10 @@ export class OnpuSynth {
     durationSec: number,
     options: TrumpetNoteOptions = {},
   ): void {
+    if (instrument === 'trombone') {
+      this.playTromboneNote(writtenMidi, startTime, durationSec, options);
+      return;
+    }
     if (instrument === 'harp') {
       this.playHarpNote(writtenMidi, startTime, durationSec, options);
       return;

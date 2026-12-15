@@ -93,7 +93,7 @@ describe('transposition & Bb trumpet physics', () => {
     expect(getStageWrittenRange(3)).toEqual({ minMidi: 60, maxMidi: 72 });
   });
 
-  it('provides instrument profiles for trumpet, harp, and voice and suppresses valve tips for non-trumpet instruments', async () => {
+  it('provides instrument profiles for trumpet, trombone, harp, and voice and suppresses valve tips for non-trumpet instruments', async () => {
     const {
       SUPPORTED_INSTRUMENTS,
       getInstrumentProfile,
@@ -102,19 +102,26 @@ describe('transposition & Bb trumpet physics', () => {
       buildDeterministicCoaching,
     } = await import('../src/index');
 
-    expect(SUPPORTED_INSTRUMENTS).toEqual(['trumpet', 'harp', 'voice']);
+    expect(SUPPORTED_INSTRUMENTS).toEqual(['trumpet', 'trombone', 'harp', 'voice']);
     expect(isInstrumentId('trumpet')).toBe(true);
+    expect(isInstrumentId('trombone')).toBe(true);
     expect(isInstrumentId('harp')).toBe(true);
     expect(isInstrumentId('voice')).toBe(true);
     expect(isInstrumentId('kazoo')).toBe(false);
 
     const trumpet = getInstrumentProfile('trumpet');
+    const trombone = getInstrumentProfile('trombone');
     const harp = getInstrumentProfile('harp');
     const voice = getInstrumentProfile('voice');
 
     expect(trumpet.transposeSemitones).toBe(-2);
     expect(trumpet.concertKey).toBe('Bb');
     expect(trumpet.supportsFingerings).toBe(true);
+
+    expect(trombone.transposeSemitones).toBe(-12);
+    expect(trombone.concertKey).toBe('C');
+    expect(trombone.supportsFingerings).toBe(false);
+    expect(trombone.isTransposing).toBe(false);
 
     expect(harp.transposeSemitones).toBe(0);
     expect(harp.concertKey).toBe('C');

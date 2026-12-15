@@ -63,7 +63,7 @@ export interface TrumpetAnalyzerOptions extends MpmOptions {
 }
 
 export interface InstrumentDspProfile {
-  readonly instrument: 'trumpet' | 'harp' | 'voice';
+  readonly instrument: 'trumpet' | 'trombone' | 'harp' | 'voice';
   readonly minFreqHz: number;
   readonly maxFreqHz: number;
   readonly clarityThreshold: number;
@@ -73,7 +73,7 @@ export interface InstrumentDspProfile {
 }
 
 const INSTRUMENT_DSP_PROFILES: Readonly<
-  Record<'trumpet' | 'harp' | 'voice', InstrumentDspProfile>
+  Record<'trumpet' | 'trombone' | 'harp' | 'voice', InstrumentDspProfile>
 > = {
   trumpet: {
     instrument: 'trumpet',
@@ -83,6 +83,15 @@ const INSTRUMENT_DSP_PROFILES: Readonly<
     silenceThresholdDb: -48,
     tongueFluxThresholdDb: 6,
     pitchMedianWindow: 1,
+  },
+  trombone: {
+    instrument: 'trombone',
+    minFreqHz: 75,
+    maxFreqHz: 580,
+    clarityThreshold: 0.82,
+    silenceThresholdDb: -48,
+    tongueFluxThresholdDb: 5.5,
+    pitchMedianWindow: 2,
   },
   harp: {
     instrument: 'harp',
@@ -105,7 +114,7 @@ const INSTRUMENT_DSP_PROFILES: Readonly<
 };
 
 export function getInstrumentDspProfile(
-  instrument: 'trumpet' | 'harp' | 'voice' = 'trumpet',
+  instrument: 'trumpet' | 'trombone' | 'harp' | 'voice' = 'trumpet',
 ): InstrumentDspProfile {
   return INSTRUMENT_DSP_PROFILES[instrument] ?? INSTRUMENT_DSP_PROFILES.trumpet;
 }

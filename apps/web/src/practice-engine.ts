@@ -36,7 +36,7 @@ import {
 import { generateUuidV7 } from './repository.ts';
 
 export type TransportPhase =
-  'idle' | 'listening' | 'paused' | 'counting-in' | 'recording' | 'calibrating';
+  'idle' | 'listening' | 'paused' | 'warming-up' | 'counting-in' | 'recording' | 'calibrating';
 
 export interface LivePracticeTelemetry {
   readonly phase: TransportPhase;
@@ -219,6 +219,7 @@ export class PracticeSessionEngine {
   private adaptiveNoiseFloorDb = -48;
   private scheduledMetronomeClickMs: number[] = [];
   private calibrationTimerIds: number[] = [];
+  private micReadyResolver: (() => void) | null = null;
   private sfxEnabled = true;
   private comboCount = 0;
   private maxCombo = 0;
@@ -783,6 +784,26 @@ export class PracticeSessionEngine {
     const audio = await this.ensureAudio(options.concertPitchHz);
     const dspProfile = getInstrumentDspProfile(instrument);
 
+    // Emit warming-up while initializing mic/worklet and waking audio hardware
+    this.emit({
+      phase: 'warming-up',
+      playheadBeat: -1,
+      totalBeats,
+      countInBeat: 0,
+      isSilentBar: false,
+      micActive: false,
+      micErrorCode: null,
+      lastPadFeedback: '',
+      lastDynamic: '',
+      detectedHz: null,
+      centsOffset: null,
+      clarity: 0,
+      stabilityProgress: 0,
+      comboCount: 0,
+      maxCombo: 0,
+      feverActive: false,
+    });
+
     // Attempt raw microphone setup for mic-enabled modalities; fall back gracefully to pad/keyboard
     if (options.useMic && audio) {
       try {
@@ -806,6 +827,7 @@ export class PracticeSessionEngine {
         this.micSourceNode = audio.ctx.createMediaStreamSource(this.micHandle.stream);
         this.micSourceNode.connect(node);
 
+        // Start TakeRecorder BEFORE count-in so the saved recording always includes the count-off
         this.takeRecorder = new TakeRecorder();
         this.takeRecorder.start(this.micHandle.stream);
         micActive = true;
@@ -815,18 +837,52 @@ export class PracticeSessionEngine {
       }
     }
 
+    // Play a gentle pre-roll "Ready Tone" to wake up output hardware (speakers/Bluetooth/OS HAL)
+    // and wait briefly for the first live worklet frame so neither mic nor metronome starts late.
+    if (audio) {
+      const readyToneHz =
+        instrument === 'trumpet'
+          ? concertMidiToFrequency(58, options.concertPitchHz) // Concert Bb3
+          : instrument === 'trombone'
+            ? concertMidiToFrequency(46, options.concertPitchHz) // Concert Bb2
+            : concertMidiToFrequency(60, options.concertPitchHz); // Concert C4
+      if (typeof audio.synth.playReadyTone === 'function') {
+        audio.synth.playReadyTone(audio.ctx.currentTime + 0.02, readyToneHz);
+      }
+    }
+
+    if (micActive) {
+      await this.waitForMicWarmup(300);
+    }
+
+    // Abort cleanly if stop() was called while awaiting mic permissions or warm-up
+    if (this.activeOptions !== options) {
+      return;
+    }
+
+    let leadInMs = 220;
     if (audio) {
       const { ctx, synth } = audio;
       synth.setBackingDucking(micActive);
-      const startAudioTime = ctx.currentTime + 0.08;
+      const outputLatencySec =
+        typeof (ctx as AudioContext & { outputLatency?: number }).outputLatency === 'number'
+          ? Math.max(0, (ctx as AudioContext & { outputLatency?: number }).outputLatency ?? 0)
+          : 0;
+      const scheduleLeadSec = 0.22 + Math.min(0.18, outputLatencySec);
+      const nowAudioSec = ctx.currentTime;
+      const startAudioTime = nowAudioSec + scheduleLeadSec;
       const countInSec = beatsPerBar * beatSec;
+      leadInMs = (startAudioTime - nowAudioSec) * 1000;
 
       for (let b = 0; b < beatsPerBar; b += 1) {
+        const clickTime = startAudioTime + b * beatSec;
         if (options.modality === 'clap-read') {
-          synth.playLowThudPulse(startAudioTime + b * beatSec, b === 0);
+          synth.playLowThudPulse(clickTime, b === 0);
         } else {
-          synth.playWoodblock(startAudioTime + b * beatSec, b === 0, 'mf');
+          synth.playWoodblock(clickTime, b === 0, 'mf');
         }
+        // Track count-in clicks at negative relativeMs for beat-1 pre-roll bleed rejection
+        this.scheduledMetronomeClickMs.push((clickTime - (startAudioTime + countInSec)) * 1000);
       }
 
       const totalBars = Math.max(1, Math.ceil(totalBeats / beatsPerBar));
@@ -859,7 +915,7 @@ export class PracticeSessionEngine {
       }
     }
 
-    const perfStart = performance.now() + 80;
+    const perfStart = performance.now() + leadInMs;
     const countInMs = beatsPerBar * beatSec * 1000;
     this.takeOriginPerfMs = perfStart + countInMs;
 
@@ -883,6 +939,25 @@ export class PracticeSessionEngine {
     });
 
     this.startPlayheadLoop('recording', true);
+  }
+
+  /**
+   * Wait briefly for the AudioWorklet to emit its first live audio frame so the
+   * microphone HAL is guaranteed to be streaming before beat 1 of the count-in.
+   */
+  private waitForMicWarmup(timeoutMs: number): Promise<void> {
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const done = (): void => {
+        if (settled) return;
+        settled = true;
+        this.micReadyResolver = null;
+        clearTimeout(timer);
+        resolve();
+      };
+      this.micReadyResolver = done;
+      const timer = globalThis.setTimeout(done, timeoutMs);
+    });
   }
 
   /**
@@ -925,10 +1000,14 @@ export class PracticeSessionEngine {
       return;
     }
 
+    if (onsetMs < -180) {
+      return;
+    }
+
     const durationMs = Math.max(20, releaseMs - onsetMs);
     this.detectedOnsets.push({
-      onsetMs: Math.max(0, onsetMs),
-      releaseMs: Math.max(0, releaseMs),
+      onsetMs,
+      releaseMs,
       durationMs,
       normalizedVelocity: 1.0,
       source: 'sustain-pad',
@@ -1119,6 +1198,11 @@ export class PracticeSessionEngine {
   }
 
   private teardownMic(): void {
+    if (this.micReadyResolver) {
+      const resolve = this.micReadyResolver;
+      this.micReadyResolver = null;
+      resolve();
+    }
     try {
       this.micSourceNode?.disconnect();
     } catch {
@@ -1149,11 +1233,21 @@ export class PracticeSessionEngine {
   }
 
   private handleWorkletMessage(msg: AnalysisWorkletMessage): void {
+    // First live audio frame from the worklet proves the mic HAL is streaming
+    if (this.micReadyResolver) {
+      const resolve = this.micReadyResolver;
+      this.micReadyResolver = null;
+      resolve();
+    }
+
     const relativeMs =
       performance.now() - this.takeOriginPerfMs - (this.activeOptions?.calibratedLatencyMs ?? 0);
 
     if (msg.type === 'level') {
-      if (this.telemetry.phase === 'counting-in' && Number.isFinite(msg.rmsDb)) {
+      if (
+        (this.telemetry.phase === 'warming-up' || this.telemetry.phase === 'counting-in') &&
+        Number.isFinite(msg.rmsDb)
+      ) {
         this.countInRmsSamples.push(msg.rmsDb);
         if (this.countInRmsSamples.length >= 4) {
           const sorted = [...this.countInRmsSamples].sort((a, b) => a - b);
@@ -1166,7 +1260,14 @@ export class PracticeSessionEngine {
       return;
     }
 
+    if (this.telemetry.phase === 'warming-up') {
+      return;
+    }
+
     if (msg.type === 'clap') {
+      if (relativeMs < -180) {
+        return;
+      }
       if (this.isLikelyMetronomeBleed(relativeMs, msg.event.velocityDb)) {
         return;
       }
@@ -1178,7 +1279,7 @@ export class PracticeSessionEngine {
         Math.min(1.8, 10 ** (msg.event.relativeVelocityDb / 20)),
       );
       this.detectedOnsets.push({
-        onsetMs: Math.max(0, relativeMs),
+        onsetMs: relativeMs,
         velocityDb: msg.event.velocityDb,
         normalizedVelocity,
         spectralFlatness: msg.event.spectralFlatness,
@@ -1196,19 +1297,21 @@ export class PracticeSessionEngine {
     if (msg.type === 'pitch-frame') {
       const frame = msg.frame;
       const isOnset = frame.onsetImpulse > 0;
-      this.detectedPitchFrames.push({
-        timeMs: Math.max(0, relativeMs),
-        f0Hz: frame.f0Hz,
-        clarity: frame.clarity,
-        rmsDb: frame.rmsDb,
-        onsetImpulse: isOnset,
-      });
-      if (isOnset) {
-        this.detectedOnsets.push({
-          onsetMs: Math.max(0, relativeMs),
-          velocityDb: frame.rmsDb,
-          source: 'trumpet-mic',
+      if (relativeMs >= -180) {
+        this.detectedPitchFrames.push({
+          timeMs: relativeMs,
+          f0Hz: frame.f0Hz,
+          clarity: frame.clarity,
+          rmsDb: frame.rmsDb,
+          onsetImpulse: isOnset,
         });
+        if (isOnset && !this.isLikelyMetronomeBleed(relativeMs, frame.rmsDb)) {
+          this.detectedOnsets.push({
+            onsetMs: relativeMs,
+            velocityDb: frame.rmsDb,
+            source: 'trumpet-mic',
+          });
+        }
       }
 
       const targetEvent = this.findActiveTargetEvent(relativeMs);

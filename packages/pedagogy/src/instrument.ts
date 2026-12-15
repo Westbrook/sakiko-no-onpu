@@ -1,6 +1,11 @@
 import type { InstrumentId, RubyText } from './types';
 
-export const SUPPORTED_INSTRUMENTS: readonly InstrumentId[] = ['trumpet', 'harp', 'voice'] as const;
+export const SUPPORTED_INSTRUMENTS: readonly InstrumentId[] = [
+  'trumpet',
+  'trombone',
+  'harp',
+  'voice',
+] as const;
 
 export interface InstrumentProfile {
   readonly id: InstrumentId;
@@ -100,6 +105,76 @@ const INSTRUMENT_PROFILES: Readonly<Record<InstrumentId, InstrumentProfile>> = {
       en: 'Quiet night practice? Earning 3 stars in Clap Dojo makes your trumpet sight-reading super fast!',
     },
     spotlightHornFreeTag: { ja: 'ラッパ', en: 'Horn' },
+  },
+  trombone: {
+    id: 'trombone',
+    transposeSemitones: -12,
+    concertKey: 'C',
+    supportsFingerings: false,
+    isTransposing: false,
+    displayName: {
+      ja: 'トロンボーン',
+      jaRuby: [{ text: 'トロンボーン' }],
+      en: 'Trombone',
+    },
+    shortName: { ja: 'トロンボーン', en: 'Trombone' },
+    modePlayLabel: { ja: 'トロンボーン', en: 'Trombone' },
+    staffBadge: {
+      ja: 'トロンボーン · 実音C（1オクターブ下）',
+      en: 'Trombone · Concert C (8vb)',
+    },
+    staffAriaDescription: {
+      ja: 'トロンボーン用譜面（実音C・1オクターブ下）',
+      en: 'Trombone staff (Concert C, sounding one octave lower)',
+    },
+    playStartCta: { ja: 'スタート／ふく！', en: 'Start / Play!' },
+    tunerIdleHint: {
+      ja: 'ゆたかな息とスライドでスターをキャッチ！',
+      en: 'Blow warm air and center your slide to catch the star!',
+    },
+    tunerFlatHint: {
+      ja: 'すこし低め → スライドを少しだけ引いてみよう',
+      en: 'Slightly flat -> pull the slide in a tiny bit',
+    },
+    tunerSharpHint: {
+      ja: 'すこし高め → スライドを少しだけ伸ばしてみよう',
+      en: 'Slightly sharp -> extend the slide a tiny bit',
+    },
+    tunerStarLabel: { ja: 'ゆたか息スター', en: 'Warm Brass Star' },
+    fluencyLabel: { ja: 'トロンボーン演奏力', en: 'Trombone Pitch & Slide' },
+    gemLabel: { ja: 'トロンボーンの宝石', en: 'Trombone Gem' },
+    practiceCta: { ja: 'トロンボーン演奏へ', en: 'Practice Trombone' },
+    clapDojoIntro: {
+      ja: 'トロンボーンなしで、手拍子・ホールド・楽譜読みの★3マスターをめざそう！',
+      jaRuby: [
+        { text: 'トロンボーンなしで、' },
+        { text: '手拍子', rt: 'てびょうし' },
+        { text: '・ホールド・' },
+        { text: '楽譜', rt: 'がくふ' },
+        { text: '読', rt: 'よ' },
+        { text: 'みの★3マスターをめざそう！' },
+      ],
+      en: 'No trombone needed — master hand-clapping, holds, and score reading for 3 stars!',
+    },
+    clapDojoTip: {
+      ja: '音を出せない夜もOK！手拍子で★3を集めると、トロンボーンのスライドもバッチリ決まるよ！',
+      jaRuby: [
+        { text: '音', rt: 'おと' },
+        { text: 'を' },
+        { text: '出', rt: 'だ' },
+        { text: 'せない' },
+        { text: '夜', rt: 'よる' },
+        { text: 'もOK！' },
+        { text: '手拍子', rt: 'てびょうし' },
+        { text: 'で★3を' },
+        { text: '集', rt: 'あつ' },
+        { text: 'めると、トロンボーンのスライドもバッチリ' },
+        { text: '決', rt: 'き' },
+        { text: 'まるよ！' },
+      ],
+      en: 'Quiet night practice? Earning 3 stars in Clap Dojo makes your trombone rhythm rock-solid!',
+    },
+    spotlightHornFreeTag: { ja: 'トロンボーン', en: 'Trombone' },
   },
   harp: {
     id: 'harp',
@@ -245,7 +320,7 @@ const INSTRUMENT_PROFILES: Readonly<Record<InstrumentId, InstrumentProfile>> = {
 };
 
 export function isInstrumentId(value: unknown): value is InstrumentId {
-  return value === 'trumpet' || value === 'harp' || value === 'voice';
+  return value === 'trumpet' || value === 'trombone' || value === 'harp' || value === 'voice';
 }
 
 export function getInstrumentProfile(instrument: InstrumentId = 'trumpet'): InstrumentProfile {

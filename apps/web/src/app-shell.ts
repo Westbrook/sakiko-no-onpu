@@ -4642,7 +4642,9 @@ export class OnpuAppShell extends LitElement {
     const isPaused = this.telemetry.phase === 'paused';
     const isBusy = this.telemetry.phase !== 'idle';
     const isRecording =
-      this.telemetry.phase === 'recording' || this.telemetry.phase === 'counting-in';
+      this.telemetry.phase === 'warming-up' ||
+      this.telemetry.phase === 'recording' ||
+      this.telemetry.phase === 'counting-in';
 
     const syllables = exercise ? deriveRhythmSyllablesForExercise(exercise, locale) : [];
     const fingerings = exercise ? this.computeFingeringsForExercise(exercise) : [];
@@ -4966,7 +4968,17 @@ export class OnpuAppShell extends LitElement {
                             data-testid="take-in-progress"
                           >
                             ${this.renderStarSvg(true, 16)}
-                            <span>${locale === 'ja' ? '演奏中…さいごまで！' : 'Playing… to the end!'}</span>
+                            <span>
+                              ${
+                                this.telemetry.phase === 'warming-up'
+                                  ? locale === 'ja'
+                                    ? '準備中…'
+                                    : 'Getting ready…'
+                                  : locale === 'ja'
+                                    ? '演奏中…さいごまで！'
+                                    : 'Playing… to the end!'
+                              }
+                            </span>
                           </span>
                         `
                         : html`
@@ -5940,6 +5952,9 @@ export class OnpuAppShell extends LitElement {
               >
                 <en-segmented-item value="trumpet">
                   ${locale === 'ja' ? 'ラッパ' : 'Trumpet'}
+                </en-segmented-item>
+                <en-segmented-item value="trombone">
+                  ${locale === 'ja' ? 'トロンボーン' : 'Trombone'}
                 </en-segmented-item>
                 <en-segmented-item value="harp">
                   ${locale === 'ja' ? 'ハープ' : 'Harp'}
