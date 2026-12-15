@@ -202,7 +202,7 @@ describe('explainNoteEvaluation', () => {
     expectValidExplanation(sixteenth);
   });
 
-  it('celebrates spotless correct rhythm and pitched treble notes with badges', () => {
+  it('celebrates spotless correct rhythm and pitched treble notes with natural timing badges', () => {
     const rhythmExp = explainNoteEvaluation(
       makeEvaluation({ status: 'correct', onsetDeltaMs: -8 }, { kind: 'rhythm' }),
       'ja',
@@ -210,7 +210,9 @@ describe('explainNoteEvaluation', () => {
     expect(rhythmExp.status).toBe('correct');
     expect(rhythmExp.statusLabel.ja).toBe('ピッタリ！');
     expect(rhythmExp.statusLabel.en).toBe('Spot On!');
-    expect(rhythmExp.timingBadge).toBe('±8ms');
+    expect(rhythmExp.timingBadge).toBe('ピッタリ！');
+    expect(rhythmExp.detailText.ja).not.toContain('ms');
+    expect(rhythmExp.detailText.en).not.toContain('ms');
     expect(rhythmExp.pitchBadge).toBeNull();
     expect(rhythmExp.valveBadge).toBeNull();
     expectValidExplanation(rhythmExp);
@@ -222,28 +224,37 @@ describe('explainNoteEvaluation', () => {
       ),
       'en',
     );
-    expect(trebleExp.timingBadge).toBe('±6ms');
+    expect(trebleExp.timingBadge).toBe('Spot on');
     expect(trebleExp.pitchBadge).toBe('±4¢ in tune');
     expect(trebleExp.valveBadge).toBe('C4 · 0');
     expect(trebleExp.detailText.en).toContain('C4');
+    expect(trebleExp.detailText.en).not.toContain('ms');
     expectValidExplanation(trebleExp);
   });
 
-  it('explains early and late timing in JA and EN, including dotted and silent-bar contexts', () => {
+  it('explains early, late, and cut-short timing in JA and EN with natural phrases instead of milliseconds', () => {
     const earlyJa = explainNoteEvaluation(
       makeEvaluation({ status: 'early', onsetDeltaMs: -62 }),
       'ja',
     );
-    expect(earlyJa.timingBadge).toBe('−62ms (早い)');
-    expect(earlyJa.detailText.ja).toContain('62ms');
+    expect(earlyJa.timingBadge).toBe('早め');
+    expect(earlyJa.detailText.ja).not.toContain('ms');
     expectValidExplanation(earlyJa);
 
     const earlyEn = explainNoteEvaluation(
       makeEvaluation({ status: 'early', onsetDeltaMs: -62 }),
       'en',
     );
-    expect(earlyEn.timingBadge).toBe('−62ms (Early)');
-    expect(earlyEn.detailText.en).toContain('62ms');
+    expect(earlyEn.timingBadge).toBe('Early');
+    expect(earlyEn.detailText.en).toContain('early');
+    expect(earlyEn.detailText.en).not.toContain('ms');
+
+    const veryEarlyEn = explainNoteEvaluation(
+      makeEvaluation({ status: 'early', onsetDeltaMs: -145 }),
+      'en',
+    );
+    expect(veryEarlyEn.timingBadge).toBe('Very early');
+    expect(veryEarlyEn.detailText.en).toContain('very early');
 
     const compressedDotted = explainNoteEvaluation(
       makeEvaluation(
@@ -253,6 +264,7 @@ describe('explainNoteEvaluation', () => {
       'ja',
     );
     expect(compressedDotted.detailText.ja).toContain('付点音符');
+    expect(compressedDotted.detailText.ja).not.toContain('ms');
     expect(compressedDotted.fixTip.en).toContain('eighth-note');
     expectValidExplanation(compressedDotted);
 
@@ -265,6 +277,7 @@ describe('explainNoteEvaluation', () => {
     );
     expect(rushingSilent.detailText.ja).toContain('消えるメトロノーム');
     expect(rushingSilent.detailText.en).toContain('silent-metronome');
+    expect(rushingSilent.detailText.en).not.toContain('ms');
     expectValidExplanation(rushingSilent);
 
     const lateJa = explainNoteEvaluation(
@@ -274,7 +287,7 @@ describe('explainNoteEvaluation', () => {
       ),
       'ja',
     );
-    expect(lateJa.timingBadge).toBe('+48ms (遅い)');
+    expect(lateJa.timingBadge).toBe('すこし遅い');
     expect(lateJa.valveBadge).toBe('E4 · 1-2');
     expect(lateJa.fixTip.ja).toContain('1-2');
     expectValidExplanation(lateJa);
@@ -283,8 +296,15 @@ describe('explainNoteEvaluation', () => {
       makeEvaluation({ status: 'late', onsetDeltaMs: 48 }),
       'en',
     );
-    expect(lateEn.timingBadge).toBe('+48ms (Late)');
+    expect(lateEn.timingBadge).toBe('Slightly late');
+    expect(lateEn.detailText.en).toContain('slightly late');
     expectValidExplanation(lateEn);
+
+    const cutShortEn = explainNoteEvaluation(
+      makeEvaluation({ status: 'correct', tags: ['hold-duration-short'], durationRatio: 0.5 }),
+      'en',
+    );
+    expect(cutShortEn.timingBadge).toBe('Not quite long enough');
 
     const draggingSilent = explainNoteEvaluation(
       makeEvaluation(
@@ -294,6 +314,7 @@ describe('explainNoteEvaluation', () => {
       'en',
     );
     expect(draggingSilent.detailText.en).toContain('dragged');
+    expect(draggingSilent.detailText.en).not.toContain('ms');
     expect(draggingSilent.fixTip.ja).toContain('行進');
     expectValidExplanation(draggingSilent);
   });

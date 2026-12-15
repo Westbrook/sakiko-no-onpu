@@ -210,16 +210,16 @@ export class OnpuPitchRibbon extends LitElement {
 
     .needle {
       position: absolute;
+      box-sizing: border-box;
       top: 5px;
       bottom: 5px;
       left: 50%;
       width: 14px;
-      margin-left: -7px;
       border-radius: var(--onpu-radius-pill, 9999px);
       background: linear-gradient(180deg, #ff8ac6 0%, #f54ea2 55%, #c41d72 100%);
       border: 2px solid #ffffff;
       box-shadow: 0 2px 8px rgba(196, 29, 114, 0.34);
-      transform: translateX(var(--needle-offset, 0%));
+      transform: translateX(-50%);
       transition:
         left 75ms linear,
         background 100ms ease-out,

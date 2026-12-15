@@ -263,6 +263,13 @@ export class PracticeSessionEngine {
     return this.activeTimeline;
   }
 
+  private audioLevels: { playback: number; backing: number; metronome: number; sfx: number } = {
+    playback: 1,
+    backing: 1,
+    metronome: 1,
+    sfx: 1,
+  };
+
   setSfxEnabled(enabled: boolean): void {
     this.sfxEnabled = enabled;
     this.synth?.setSfxEnabled(enabled);
@@ -270,6 +277,15 @@ export class PracticeSessionEngine {
 
   isSfxEnabled(): boolean {
     return this.sfxEnabled;
+  }
+
+  setAudioLevels(
+    levels: Partial<{ playback: number; backing: number; metronome: number; sfx: number }>,
+  ): void {
+    this.audioLevels = { ...this.audioLevels, ...levels };
+    if (this.synth && typeof this.synth.setChannelLevels === 'function') {
+      this.synth.setChannelLevels(this.audioLevels);
+    }
   }
 
   private emit(patch: Partial<LivePracticeTelemetry>): void {
@@ -296,6 +312,7 @@ export class PracticeSessionEngine {
         a4Hz: concertPitchHz,
         sfxEnabled: this.sfxEnabled,
       });
+      this.synth.setChannelLevels(this.audioLevels);
     }
     if (this.audioCtx.state === 'suspended') {
       await this.audioCtx.resume();

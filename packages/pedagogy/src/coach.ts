@@ -1247,25 +1247,69 @@ function formatLocationLabel(measureIndex: number, beatInMeasure: number): RubyT
   );
 }
 
+/**
+ * Summarize overall take timing feel in natural, child-friendly language
+ * instead of raw milliseconds.
+ */
+export function formatOverallTimingFeel(meanAbsOnsetErrorMs: number, locale: Locale): string {
+  const abs = Math.abs(Math.round(meanAbsOnsetErrorMs));
+  if (abs <= 22) {
+    return locale === 'ja' ? 'タイミングばっちり' : 'Spot-on groove';
+  }
+  if (abs <= 48) {
+    return locale === 'ja' ? 'ほぼピッタリ' : 'Nearly spot on';
+  }
+  if (abs <= 85) {
+    return locale === 'ja' ? 'すこしゆれあり' : 'Slightly uneven';
+  }
+  return locale === 'ja' ? 'テンポがゆれぎみ' : 'Needs steadier pulse';
+}
+
+function getTimingIntensity(absMs: number): 'slight' | 'moderate' | 'strong' {
+  if (absMs <= 50) return 'slight';
+  if (absMs <= 110) return 'moderate';
+  return 'strong';
+}
+
 function formatTimingBadge(
   status: NoteEvaluationStatus,
   onsetDeltaMs: number | undefined,
   locale: Locale,
+  tags: readonly DiagnosticTag[] = [],
+  durationRatio?: number,
 ): string | null {
+  if (
+    tags.includes('hold-duration-short') ||
+    (durationRatio !== undefined && durationRatio > 0 && durationRatio < 0.72)
+  ) {
+    return locale === 'ja' ? '少し短かった' : 'Not quite long enough';
+  }
+  if (
+    tags.includes('hold-duration-long') ||
+    (durationRatio !== undefined && durationRatio > 1.35)
+  ) {
+    return locale === 'ja' ? '少し長すぎた' : 'Held a bit too long';
+  }
   if (onsetDeltaMs === undefined) return null;
   const rounded = Math.round(onsetDeltaMs);
   const abs = Math.abs(rounded);
 
-  if (status === 'early') {
-    return locale === 'ja' ? `−${abs}ms (早い)` : `−${abs}ms (Early)`;
+  if (status === 'correct' && abs <= 18) {
+    return locale === 'ja' ? 'ピッタリ！' : 'Spot on';
   }
-  if (status === 'late') {
-    return locale === 'ja' ? `+${abs}ms (遅い)` : `+${abs}ms (Late)`;
+
+  const intensity = getTimingIntensity(abs);
+  const isEarly = status === 'early' || (status !== 'late' && rounded < 0);
+
+  if (isEarly) {
+    if (intensity === 'slight') return locale === 'ja' ? 'すこし早い' : 'Slightly early';
+    if (intensity === 'moderate') return locale === 'ja' ? '早め' : 'Early';
+    return locale === 'ja' ? 'かなり早い' : 'Very early';
   }
-  if (abs <= 15) {
-    return `±${abs}ms`;
-  }
-  return rounded < 0 ? `−${abs}ms` : `+${abs}ms`;
+
+  if (intensity === 'slight') return locale === 'ja' ? 'すこし遅い' : 'Slightly late';
+  if (intensity === 'moderate') return locale === 'ja' ? '遅め' : 'Late';
+  return locale === 'ja' ? 'かなり遅い' : 'Very late';
 }
 
 function formatPitchBadge(centsMean: number | undefined, locale: Locale): string | null {
@@ -1357,7 +1401,13 @@ export function explainNoteEvaluation(
   const hasTag = (tag: DiagnosticTag): boolean => tags.includes(tag);
 
   const locationLabel = formatLocationLabel(expected.measureIndex, expected.beatInMeasure);
-  const timingBadge = formatTimingBadge(status, onsetDeltaMs, locale);
+  const timingBadge = formatTimingBadge(
+    status,
+    onsetDeltaMs,
+    locale,
+    evaluation.tags,
+    evaluation.durationRatio,
+  );
   const pitchBadge = formatPitchBadge(centsMean, locale);
   const valveBadge = showFingerings ? formatValveBadge(evaluation) : null;
 
@@ -2163,9 +2213,16 @@ export function explainNoteEvaluation(
 
   // 4. Early timing
   if (status === 'early') {
+    const intensity = absMs !== null ? getTimingIntensity(absMs) : 'slight';
+    const earlyJaAdv =
+      intensity === 'strong' ? 'かなり' : intensity === 'moderate' ? 'すこし' : 'ほんの少し';
+    const earlyEnAdv =
+      intensity === 'strong' ? 'very ' : intensity === 'moderate' ? 'a bit ' : 'slightly ';
     const statusLabel = rubyText(
-      [{ text: '少', rt: 'すこ' }, { text: 'し' }, { text: '早', rt: 'はや' }, { text: 'い' }],
-      'Early',
+      intensity === 'strong'
+        ? [{ text: 'かなり' }, { text: '早', rt: 'はや' }, { text: 'い' }]
+        : [{ text: '少', rt: 'すこ' }, { text: 'し' }, { text: '早', rt: 'はや' }, { text: 'い' }],
+      intensity === 'strong' ? 'Very early' : 'Slightly early',
     );
 
     if (hasTag('compressed-dotted-rhythm')) {
@@ -2178,7 +2235,7 @@ export function explainNoteEvaluation(
             { text: '付点音符', rt: 'ふてんおんぷ' },
             { text: 'のあとの' },
             { text: '音', rt: 'おと' },
-            { text: `が${absMs !== null ? `${absMs}ms` : ''}` },
+            { text: `が${earlyJaAdv}` },
             { text: '早', rt: 'はや' },
             { text: 'く' },
             { text: '飛', rt: 'と' },
@@ -2188,7 +2245,7 @@ export function explainNoteEvaluation(
             { text: '詰', rt: 'つ' },
             { text: 'まったよ。' },
           ],
-          `This note jumped in ${absMs !== null ? `${absMs}ms ` : ''}early, compressing the dotted rhythm.`,
+          `This note jumped in ${earlyEnAdv}early, compressing the dotted rhythm.`,
         ),
         fixTip: rubyText(
           [
@@ -2221,13 +2278,13 @@ export function explainNoteEvaluation(
             { text: '消', rt: 'き' },
             { text: 'えるメトロノームの' },
             { text: '小節', rt: 'しょうせつ' },
-            { text: `で、${absMs !== null ? `${absMs}ms` : ''}` },
+            { text: `で、${earlyJaAdv}` },
             { text: '早', rt: 'はや' },
             { text: 'く' },
             { text: '走', rt: 'はし' },
             { text: 'ってしまったよ。' },
           ],
-          `In the silent-metronome bar, this note rushed ${absMs !== null ? `${absMs}ms ` : ''}ahead of the beat.`,
+          `In the silent-metronome bar, this note rushed ${earlyEnAdv}ahead of the beat.`,
         ),
         fixTip: rubyText(
           [
@@ -2262,13 +2319,13 @@ export function explainNoteEvaluation(
         [
           ...(isPitchedNote ? [...noteNameSegments, { text: 'が' }] : []),
           { text: '拍', rt: 'はく' },
-          { text: `より${absMs !== null ? `${absMs}ms` : ''}` },
+          { text: `より${earlyJaAdv}` },
           { text: '早', rt: 'はや' },
           { text: 'く' },
           { text: '入', rt: 'はい' },
           { text: 'ってしまったよ。' },
         ],
-        `${isPitchedNote && writtenPitchName ? `${writtenPitchName} entered ` : 'Entered '}${absMs !== null ? `${absMs}ms ` : ''}ahead of the beat.`,
+        `${isPitchedNote && writtenPitchName ? `${writtenPitchName} entered ` : 'Entered '}${earlyEnAdv}early ahead of the beat.`,
       ),
       fixTip: rubyText(
         [
@@ -2296,9 +2353,16 @@ export function explainNoteEvaluation(
 
   // 5. Late timing
   if (status === 'late') {
+    const intensity = absMs !== null ? getTimingIntensity(absMs) : 'slight';
+    const lateJaAdv =
+      intensity === 'strong' ? 'かなり' : intensity === 'moderate' ? 'すこし' : 'ほんの少し';
+    const lateEnAdv =
+      intensity === 'strong' ? 'very ' : intensity === 'moderate' ? 'a bit ' : 'slightly ';
     const statusLabel = rubyText(
-      [{ text: '少', rt: 'すこ' }, { text: 'し' }, { text: '遅', rt: 'おそ' }, { text: 'い' }],
-      'Late',
+      intensity === 'strong'
+        ? [{ text: 'かなり' }, { text: '遅', rt: 'おそ' }, { text: 'い' }]
+        : [{ text: '少', rt: 'すこ' }, { text: 'し' }, { text: '遅', rt: 'おそ' }, { text: 'い' }],
+      intensity === 'strong' ? 'Very late' : 'Slightly late',
     );
 
     if (hasTag('dragging-silent-bar') || expected.isSilentMetronomeBar) {
@@ -2311,11 +2375,11 @@ export function explainNoteEvaluation(
             { text: '消', rt: 'き' },
             { text: 'えるメトロノームの' },
             { text: '小節', rt: 'しょうせつ' },
-            { text: `で、${absMs !== null ? `${absMs}ms` : ''}` },
+            { text: `で、${lateJaAdv}` },
             { text: '遅', rt: 'おく' },
             { text: 'れてしまったよ。' },
           ],
-          `In the silent-metronome bar, this note dragged ${absMs !== null ? `${absMs}ms ` : ''}behind the beat.`,
+          `In the silent-metronome bar, this note dragged ${lateEnAdv}behind the beat.`,
         ),
         fixTip: rubyText(
           [
@@ -2350,13 +2414,13 @@ export function explainNoteEvaluation(
         [
           ...(isPitchedNote ? [...noteNameSegments, { text: 'が' }] : []),
           { text: '拍', rt: 'はく' },
-          { text: `より${absMs !== null ? `${absMs}ms` : ''}` },
+          { text: `より${lateJaAdv}` },
           { text: '遅', rt: 'おく' },
           { text: 'れて' },
           { text: '入', rt: 'はい' },
           { text: 'ったよ。' },
         ],
-        `${isPitchedNote && writtenPitchName ? `${writtenPitchName} arrived ` : 'Arrived '}${absMs !== null ? `${absMs}ms ` : ''}behind the beat.`,
+        `${isPitchedNote && writtenPitchName ? `${writtenPitchName} arrived ` : 'Arrived '}${lateEnAdv}late behind the beat.`,
       ),
       fixTip:
         isPitchedNote && valveLabel
@@ -2871,7 +2935,6 @@ export function explainNoteEvaluation(
 
   // Pure celebration for spotless correct notes!
   const perfectStatusLabel = rubyText([{ text: 'ピッタリ！' }], 'Spot On!');
-  const timingSummary = absMs !== null ? `±${absMs}ms` : null;
 
   if (isPitchedNote && pitchLabels) {
     return {
@@ -2885,11 +2948,11 @@ export function explainNoteEvaluation(
           { text: '入', rt: 'はい' },
           { text: 'りも' },
           { text: '音程', rt: 'おんてい' },
-          { text: `もバッチリ！${timingSummary ? `（${timingSummary}）` : ''}まっすぐきれいに` },
+          { text: 'もバッチリ！まっすぐきれいに' },
           { text: '響', rt: 'ひび' },
           { text: 'いたよ。' },
         ],
-        `Spot-on timing and centered pitch on ${writtenPitchName}${timingSummary ? ` (${timingSummary})` : ''}—clear, radiant tone!`,
+        `Spot-on timing and centered pitch on ${writtenPitchName}—clear, radiant tone!`,
       ),
       fixTip: rubyText(
         [
@@ -2919,11 +2982,11 @@ export function explainNoteEvaluation(
       [
         { text: 'タイミングがバッチリ' },
         { text: '合', rt: 'あ' },
-        { text: `ったよ！${timingSummary ? `（${timingSummary}）` : ''}` },
+        { text: 'ったよ！' },
         { text: '気持', rt: 'きも' },
         { text: 'ちいいビートだね。' },
       ],
-      `Right on the beat${timingSummary ? ` (${timingSummary})` : ''}! Crisp, steady rhythm.`,
+      'Right on the beat! Crisp, steady rhythm.',
     ),
     fixTip: rubyText(
       [

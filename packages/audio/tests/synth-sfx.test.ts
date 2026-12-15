@@ -638,4 +638,30 @@ describe('OnpuSynth playback bus & stopAllPlayback', () => {
     synth.stopAllPlayback();
     expect(synth.activePlaybackSourceCount).toBe(0);
   });
+
+  it('adjusts per-channel audio levels (playback, backing, metronome, sfx) and preserves them across stopAllPlayback()', () => {
+    const harness = createMockAudioContext(1.0);
+    const synth = new OnpuSynth(harness.ctx);
+
+    synth.setChannelLevels({ playback: 0.5, backing: 0.25, metronome: 0.8, sfx: 0.4 });
+    expect(synth.getChannelLevels()).toEqual({
+      playback: 0.5,
+      backing: 0.25,
+      metronome: 0.8,
+      sfx: 0.4,
+    });
+
+    // Gains indices: 0=master, 1=playbackBus, 2=trumpetBus, 3=backingBus, 4=metronomeBus, 5=sfxBus
+    expect(harness.gains[2]?.gain.value).toBeCloseTo(0.72 * 0.5, 4);
+    expect(harness.gains[3]?.gain.value).toBeCloseTo(0.45 * 0.25, 4);
+    expect(harness.gains[4]?.gain.value).toBeCloseTo(0.75 * 0.8, 4);
+    expect(harness.gains[5]?.gain.value).toBeCloseTo(0.65 * 0.4, 4);
+
+    // stopAllPlayback recreates playback buses preserving custom channel multipliers
+    const beforeCount = harness.gains.length;
+    synth.stopAllPlayback();
+    expect(harness.gains[beforeCount + 1]?.gain.value).toBeCloseTo(0.72 * 0.5, 4);
+    expect(harness.gains[beforeCount + 2]?.gain.value).toBeCloseTo(0.45 * 0.25, 4);
+    expect(harness.gains[beforeCount + 3]?.gain.value).toBeCloseTo(0.75 * 0.8, 4);
+  });
 });

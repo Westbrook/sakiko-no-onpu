@@ -1,4 +1,5 @@
 import {
+  formatOverallTimingFeel,
   type Locale,
   type NoteEvaluation,
   type RubyText,
@@ -10,6 +11,14 @@ import { defineOnpuMascotCoach, type MascotMood } from './onpu-mascot-coach.ts';
 import { defineOnpuRubyText } from './onpu-ruby-text.ts';
 
 export type VictoryRatingVariant = 'success' | 'accent' | 'warning' | 'danger' | 'neutral';
+
+export interface VictoryNextSuggestion {
+  readonly id: string;
+  readonly label: string;
+  readonly sublabel?: string;
+  readonly kind: 'next-world' | 'other-pillar' | 'etude' | 'review' | 'map';
+  readonly targetId?: string;
+}
 
 /**
  * `<onpu-victory-curtain>`
@@ -37,6 +46,8 @@ export class OnpuVictoryCurtain extends LitElement {
     nextStep: { type: String, attribute: 'next-step' },
     needsMicroRepair: { type: Boolean, attribute: 'needs-micro-repair' },
     canAdvanceStage: { type: Boolean, attribute: 'can-advance-stage' },
+    nextActionLabel: { type: String, attribute: 'next-action-label' },
+    nextSuggestions: { attribute: false },
     aiPowered: { type: Boolean, attribute: 'ai-powered' },
     isNewBest: { type: Boolean, attribute: 'is-new-best' },
     evaluations: { attribute: false },
@@ -57,6 +68,8 @@ export class OnpuVictoryCurtain extends LitElement {
   declare nextStep: RubyText | string;
   declare needsMicroRepair: boolean;
   declare canAdvanceStage: boolean;
+  declare nextActionLabel: string;
+  declare nextSuggestions: readonly VictoryNextSuggestion[];
   declare aiPowered: boolean;
   declare isNewBest: boolean;
   declare evaluations: readonly NoteEvaluation[];
@@ -78,6 +91,8 @@ export class OnpuVictoryCurtain extends LitElement {
     this.nextStep = '';
     this.needsMicroRepair = false;
     this.canAdvanceStage = false;
+    this.nextActionLabel = '';
+    this.nextSuggestions = [];
     this.aiPowered = false;
     this.isNewBest = false;
     this.evaluations = [];
@@ -550,6 +565,70 @@ export class OnpuVictoryCurtain extends LitElement {
       outline-offset: 4px;
     }
 
+    .next-suggestions-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #fffdf6 0%, #f9f2ff 100%);
+      border: 1.5px solid rgba(142, 86, 242, 0.35);
+    }
+
+    .next-suggestions-title {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.78rem;
+      font-weight: 900;
+      color: var(--onpu-orchid-strong, #6930c3);
+      letter-spacing: 0.02em;
+    }
+
+    .next-suggestions-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .suggestion-chip-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 5px 12px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      border: 1.5px solid var(--onpu-orchid, #8e56f2);
+      background: #ffffff;
+      color: var(--onpu-ink, #3d2638);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition:
+        transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+        background-color var(--onpu-duration-instant, 90ms) ease-out;
+    }
+
+    .suggestion-chip-btn:hover {
+      background: #f5ecff;
+      transform: translateY(-1px);
+    }
+
+    .suggestion-chip-btn:active {
+      transform: scale(0.97);
+    }
+
+    .suggestion-chip-btn:focus-visible {
+      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline-offset: 2px;
+    }
+
+    .suggestion-sub {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--onpu-ink-muted, #6b5066);
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .star-slot[data-earned='true'] .star-svg {
         animation: star-fade-only 160ms ease-out both;
@@ -745,12 +824,26 @@ export class OnpuVictoryCurtain extends LitElement {
             <span class="metric-pill metric-xp">+${safeXp} XP</span>
             <span class="metric-pill metric-accuracy">${safeAccuracy}%</span>
             <span class="metric-pill metric-combo">${safeCombo} COMBO</span>
-            <span class="metric-pill metric-diag">±${safeOnsetMs} ms</span>
+            <span class="metric-pill metric-diag" data-testid="victory-timing-feel">
+              ${formatOverallTimingFeel(safeOnsetMs, this.locale)}
+            </span>
             ${
               hasCents && this.meanCentsOffset !== null
                 ? html`
                   <span class="metric-pill metric-diag">
-                    ${this.meanCentsOffset >= 0 ? '+' : ''}${this.meanCentsOffset.toFixed(1)} ¢
+                    ${
+                      Math.abs(this.meanCentsOffset) <= 10
+                        ? isJa
+                          ? '音程ぴったり'
+                          : 'In tune'
+                        : this.meanCentsOffset > 0
+                          ? isJa
+                            ? 'すこし高め'
+                            : 'Slightly sharp'
+                          : isJa
+                            ? 'すこし低め'
+                            : 'Slightly flat'
+                    }
                   </span>
                 `
                 : null
@@ -846,6 +939,45 @@ export class OnpuVictoryCurtain extends LitElement {
               : null
           }
 
+          ${
+            Array.isArray(this.nextSuggestions) && this.nextSuggestions.length > 0
+              ? html`
+                <div class="next-suggestions-box" data-testid="victory-next-suggestions">
+                  <span class="next-suggestions-title">
+                    ${isJa ? 'つぎのおすすめクエスト' : 'Suggested Next Quests'}
+                  </span>
+                  <div class="next-suggestions-list">
+                    ${this.nextSuggestions.map(
+                      (item) => html`
+                        <button
+                          type="button"
+                          class="suggestion-chip-btn"
+                          data-testid="victory-suggestion-${item.id}"
+                          @click=${() => {
+                            this.dispatchEvent(
+                              new CustomEvent<VictoryNextSuggestion>('onpu-victory-suggestion', {
+                                detail: item,
+                                bubbles: true,
+                                composed: true,
+                              }),
+                            );
+                          }}
+                        >
+                          <span>${item.label}</span>
+                          ${
+                            item.sublabel
+                              ? html`<span class="suggestion-sub">${item.sublabel}</span>`
+                              : null
+                          }
+                        </button>
+                      `,
+                    )}
+                  </div>
+                </div>
+              `
+              : null
+          }
+
           <div class="cta-row">
             ${
               this.canAdvanceStage
@@ -856,7 +988,7 @@ export class OnpuVictoryCurtain extends LitElement {
                     data-testid="victory-next-button"
                     @click=${() => this.emitAction('onpu-victory-next')}
                   >
-                    ${isJa ? 'つぎへ' : 'Next Stage'}
+                    ${this.nextActionLabel || (isJa ? 'つぎへ' : 'Next Stage')}
                   </button>
                 `
                 : null

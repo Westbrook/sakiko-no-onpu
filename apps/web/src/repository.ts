@@ -24,6 +24,12 @@ export interface UserPreferences {
   readonly scopeMode: PracticeScopeMode;
   readonly calibratedLatencyMs: number;
   readonly sfxEnabled: boolean;
+  readonly audioLevels?: {
+    readonly playback: number;
+    readonly backing: number;
+    readonly metronome: number;
+    readonly sfx: number;
+  };
 }
 
 export interface PersistedStageProgress {

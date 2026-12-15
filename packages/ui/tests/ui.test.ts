@@ -626,8 +626,9 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     expect(victoryText.includes('+44 XP')).toBe(true);
     expect(victoryText.includes('96%')).toBe(true);
     expect(victoryText.includes('8 COMBO')).toBe(true);
-    expect(victoryText.includes('±18 ms')).toBe(true);
-    expect(victoryText.includes('-3.2 ¢')).toBe(true);
+    expect(victoryText.includes('タイミングばっちり')).toBe(true);
+    expect(victoryText.includes('±18 ms')).toBe(false);
+    expect(victoryText.includes('音程ぴったり')).toBe(true);
     expect(victoryText.includes('じこベスト更新！')).toBe(true);
     expect(victoryText.includes('スロー魔法リプレイ (75%)')).toBe(true);
     expect(findElements(victoryHosts[0], 'onpu-mascot-coach').length).toBe(1);

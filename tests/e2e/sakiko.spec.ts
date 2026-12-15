@@ -1344,6 +1344,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await waitForHydratedScore(page, 'map-score-preview');
     await page.locator('[data-testid="settings-button"]').click();
     const adminLink = page.locator('[data-testid="settings-admin-link"]');
+    await adminLink.scrollIntoViewIfNeeded();
     await expect(adminLink).toBeVisible();
     await expect(adminLink).toHaveAttribute('href', '/admin?lang=en');
     await adminLink.click();
@@ -1534,6 +1535,86 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await instPicker.getByText('Trumpet', { exact: true }).click();
     await expect(page.locator('[data-testid="setting-fingerings"]')).toBeVisible();
     await page.keyboard.press('Escape');
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
+
+  test('centers pitch needle at rest, exposes per-channel audio level sliders in Settings, uses natural timing copy, and renders playful keepsake cards', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+
+    await page.goto('/?lang=en');
+    await waitForHydratedScore(page, 'map-score-preview');
+
+    // 1. Settings Audio Mixer: all 4 sliders visible, interactive, and zero horizontal overflow
+    await page.locator('[data-testid="settings-button"]').click();
+    const mixer = page.locator('[data-testid="setting-audio-mixer"]');
+    await expect(mixer).toBeVisible();
+    for (const id of ['volume-playback', 'volume-backing', 'volume-metronome', 'volume-sfx']) {
+      await expect(page.locator(`[data-testid="${id}"]`)).toBeVisible();
+    }
+    await page.locator('[data-testid="volume-metronome"]').fill('60');
+    await expect(mixer).toContainText('60%');
+
+    const settingsNoOverflow = await page.evaluate(() => {
+      const shell = document.querySelector('onpu-app-shell');
+      const body = shell?.shadowRoot?.querySelector('.settings-body') as HTMLElement | null;
+      return body ? body.scrollWidth <= body.clientWidth + 2 : false;
+    });
+    expect(settingsNoOverflow, 'Settings with Audio Mixer should not overflow horizontally').toBe(
+      true,
+    );
+    await page.keyboard.press('Escape');
+
+    // 2. Enter Stage 1, switch to Trumpet mode, and verify pitch ribbon needle is pixel-centered at rest
+    await page.locator('[data-testid="map-play-cta"]').click();
+    await waitForHydratedScore(page, 'score-stage');
+
+    const modalitySwitch = page.locator('[data-testid="modality-switch"]');
+    await modalitySwitch.scrollIntoViewIfNeeded();
+    await modalitySwitch.getByText('Trumpet', { exact: true }).click();
+
+    await expect(page.locator('[data-testid="pitch-ribbon"]')).toBeVisible();
+    const centerDeltaPx = await page.evaluate(() => {
+      const shell = document.querySelector('onpu-app-shell');
+      const ribbon = shell?.shadowRoot?.querySelector('onpu-pitch-ribbon');
+      const track = ribbon?.shadowRoot?.querySelector('.meter-track') as HTMLElement | null;
+      const needle = ribbon?.shadowRoot?.querySelector('.needle') as HTMLElement | null;
+      if (!track || !needle) return 999;
+      const tr = track.getBoundingClientRect();
+      const nr = needle.getBoundingClientRect();
+      const trackCenter = tr.left + tr.width / 2;
+      const needleCenter = nr.left + nr.width / 2;
+      return Math.abs(needleCenter - trackCenter);
+    });
+    expect(
+      centerDeltaPx,
+      'Pitch ribbon needle should be mathematically centered at rest',
+    ).toBeLessThanOrEqual(1.5);
+
+    // 3. Switch to Clap, complete a quick take, verify zero raw 'ms' in Victory Curtain, and save a Keepsake
+    await modalitySwitch.scrollIntoViewIfNeeded();
+    await modalitySwitch.getByText('Clap', { exact: true }).click();
+    await page.locator('[data-testid="record-button"]').click();
+    await page.locator('[data-testid="rhythm-pad"] button.pad-shell').click();
+    await page.locator('[data-testid="finish-score-button"]').click();
+
+    const victoryModal = page.locator('[data-testid="victory-modal"]');
+    await expect(victoryModal).toBeVisible();
+    const timingFeel = victoryModal.locator('[data-testid="victory-timing-feel"]');
+    await expect(timingFeel).toBeVisible();
+    await expect(timingFeel).not.toContainText('ms');
+
+    await victoryModal.locator('[data-testid="pin-keepsake-button"]').click();
+    await page.keyboard.press('Escape');
+
+    // 4. Verify playful Keepsake Charm card renders in Prism Album
+    await page.locator('[data-testid="back-to-map-button"]').click();
+    await page.locator('#tab-album').click();
+    await expect(page.locator('[data-testid="keepsake-grid"]')).toBeVisible();
+    await expect(page.locator('[data-testid="keepsake-card"]').first()).toBeVisible();
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);

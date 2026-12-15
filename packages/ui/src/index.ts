@@ -71,6 +71,7 @@ export {
 export {
   defineOnpuVictoryCurtain,
   OnpuVictoryCurtain,
+  type VictoryNextSuggestion,
   type VictoryRatingVariant,
 } from './components/onpu-victory-curtain.ts';
 export {

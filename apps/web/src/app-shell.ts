@@ -39,6 +39,7 @@ import {
   type SongStarsSummary,
   type StarCount,
   type TakeRewardResult,
+  type VictoryNextSuggestion,
 } from '@sakiko/ui';
 import { css, html, LitElement, nothing } from 'lit';
 import {
@@ -250,6 +251,7 @@ export class OnpuAppShell extends LitElement {
     useMicInClapMode: { state: true },
     silentPreviewSound: { state: true },
     sfxEnabled: { state: true },
+    audioLevels: { state: true },
     settingsOpen: { state: true },
     pressedValves: { state: true },
     telemetry: { state: true },
@@ -272,6 +274,12 @@ export class OnpuAppShell extends LitElement {
   declare useMicInClapMode: boolean;
   declare silentPreviewSound: boolean;
   declare sfxEnabled: boolean;
+  declare audioLevels: {
+    readonly playback: number;
+    readonly backing: number;
+    readonly metronome: number;
+    readonly sfx: number;
+  };
   declare settingsOpen: boolean;
   declare pressedValves: readonly ValveNumber[];
   declare lastTake: CompletedTakeResult | null;
@@ -339,6 +347,7 @@ export class OnpuAppShell extends LitElement {
     this.useMicInClapMode = true;
     this.silentPreviewSound = true;
     this.sfxEnabled = true;
+    this.audioLevels = { playback: 1, backing: 1, metronome: 1, sfx: 1 };
     this.settingsOpen = false;
     this.pressedValves = [];
     this.lastTake = null;
@@ -2044,15 +2053,182 @@ export class OnpuAppShell extends LitElement {
       gap: 8px;
     }
 
+    .keepsake-empty-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+      padding: 20px 18px;
+      border-radius: 22px;
+      border: 2px dashed #e5a3cb;
+      background: linear-gradient(180deg, #fffbfe 0%, #fff4fa 100%);
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+    }
+
+    .keepsake-empty-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 14px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: linear-gradient(90deg, #ffe4f3 0%, #fff4c2 50%, #e0f7ff 100%);
+      border: 1.5px solid var(--onpu-gold-rim, #d49514);
+      color: var(--onpu-pink-strong, #c41d72);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.88rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+    }
+
     .keepsake-empty {
-      padding: 16px;
-      border-radius: 18px;
-      border: 1.5px dashed #e3b7d2;
-      background: #fff8fc;
       color: var(--onpu-ink-muted, #6b5066);
       font-size: 0.88rem;
-      font-weight: 600;
+      font-weight: 700;
       margin: 0;
+      max-width: 48ch;
+      line-height: 1.5;
+    }
+
+    .keepsake-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 16px;
+      padding-top: 6px;
+    }
+
+    .keepsake-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 18px 14px 14px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #ffffff 0%, #fff7fb 100%);
+      border: 2.5px solid var(--onpu-gold-rim, #d49514);
+      box-shadow:
+        inset 0 0 0 3px #ffffff,
+        0 6px 16px rgba(196, 29, 114, 0.12);
+      transition: transform var(--onpu-duration-fast, 160ms) var(--onpu-ease-out);
+    }
+
+    .keepsake-card[data-accent='1'] {
+      background: linear-gradient(180deg, #ffffff 0%, #f3fbff 100%);
+      border-color: #16b8e5;
+      box-shadow:
+        inset 0 0 0 3px #ffffff,
+        0 6px 16px rgba(22, 184, 229, 0.14);
+    }
+
+    .keepsake-card[data-accent='2'] {
+      background: linear-gradient(180deg, #ffffff 0%, #f7f2ff 100%);
+      border-color: #8e56f2;
+      box-shadow:
+        inset 0 0 0 3px #ffffff,
+        0 6px 16px rgba(142, 86, 242, 0.14);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .keepsake-card:hover {
+        transform: translateY(-3px) rotate(-0.6deg);
+      }
+
+      .keepsake-card[data-accent='1']:hover {
+        transform: translateY(-3px) rotate(0.6deg);
+      }
+    }
+
+    .keepsake-tape {
+      position: absolute;
+      top: -8px;
+      left: 50%;
+      width: 54px;
+      height: 15px;
+      transform: translateX(-50%) rotate(-2deg);
+      border-radius: 4px;
+      background: linear-gradient(90deg, rgba(245, 78, 162, 0.42), rgba(242, 183, 41, 0.48));
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      pointer-events: none;
+    }
+
+    .keepsake-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .keepsake-stage-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: var(--onpu-brick-lavender, #f7f1ff);
+      border: 1px solid rgba(142, 86, 242, 0.35);
+      color: var(--onpu-orchid-strong, #6930c3);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.74rem;
+      font-weight: 900;
+    }
+
+    .keepsake-stars {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .keepsake-polaroid-frame {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 14px;
+      background: #ffffff;
+      border: 1.5px solid var(--onpu-border, #f2d8e6);
+    }
+
+    .keepsake-title {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.96rem;
+      font-weight: 900;
+      color: var(--onpu-ink, #3d2638);
+      line-height: 1.3;
+    }
+
+    .keepsake-stamp-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .keepsake-score-stamp {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: linear-gradient(180deg, #fff8d6 0%, #ffe680 100%);
+      border: 1.5px solid var(--onpu-gold-rim, #d49514);
+      color: #6b4600;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.8rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .keepsake-date-tag {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--onpu-ink-muted, #6b5066);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .keepsake-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: auto;
     }
 
     .transport-actions {
@@ -2063,17 +2239,17 @@ export class OnpuAppShell extends LitElement {
     }
 
     /* ============================================================
-     * Focused Single-Page Game Arena (inStage === true)
+     * Focused Single-Page Game Arena HUD (inStage === true)
      * ============================================================ */
     .game-arena-shell {
       flex: 1;
       width: 100%;
-      max-width: 1140px;
+      max-width: 1180px;
       margin-inline: auto;
-      padding: 10px 16px 16px;
+      padding: 6px 14px 12px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
       min-width: 0;
     }
 
@@ -2081,14 +2257,14 @@ export class OnpuAppShell extends LitElement {
       display: grid;
       grid-template-columns: auto minmax(180px, 1fr) auto;
       align-items: center;
-      gap: 10px 14px;
-      padding: 8px 14px;
-      border-radius: 20px;
+      gap: 8px 12px;
+      padding: 6px 12px;
+      border-radius: 18px;
       border: 2px solid var(--onpu-gold-rim, #d49514);
-      background: linear-gradient(180deg, #ffffff 0%, #fcf6ff 100%);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(252, 246, 255, 0.96) 100%);
       box-shadow:
         inset 0 0 0 2px #ffffff,
-        var(--onpu-shadow-sm);
+        0 4px 14px rgba(105, 48, 195, 0.1);
     }
 
     @media (max-width: 860px) {
@@ -2353,6 +2529,58 @@ export class OnpuAppShell extends LitElement {
       color: var(--onpu-ink-muted, #6b5066);
       margin-top: 2px;
       overflow-wrap: anywhere;
+    }
+
+    .setting-row-mixer {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .audio-mixer-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: #fff9fd;
+      border: 1.5px solid var(--onpu-border, #f2d8e6);
+    }
+
+    .mixer-row {
+      display: grid;
+      grid-template-columns: minmax(76px, 96px) minmax(0, 1fr) 40px;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .mixer-name {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--onpu-ink, #3d2638);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mixer-slider {
+      width: 100%;
+      min-width: 0;
+      margin: 0;
+      accent-color: var(--onpu-pink-strong, #c41d72);
+      cursor: pointer;
+    }
+
+    .mixer-pct {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.78rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: var(--onpu-orchid-strong, #6930c3);
+      text-align: right;
     }
 
     .admin-settings-link {
@@ -2667,6 +2895,17 @@ export class OnpuAppShell extends LitElement {
     if (typeof prefs.sfxEnabled === 'boolean') {
       this.sfxEnabled = prefs.sfxEnabled;
       this.engine.setSfxEnabled(prefs.sfxEnabled);
+    }
+    if (prefs.audioLevels && typeof prefs.audioLevels === 'object') {
+      const clamp01 = (v: unknown, fallback: number): number =>
+        typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback;
+      this.audioLevels = {
+        playback: clamp01(prefs.audioLevels.playback, 1),
+        backing: clamp01(prefs.audioLevels.backing, 1),
+        metronome: clamp01(prefs.audioLevels.metronome, 1),
+        sfx: clamp01(prefs.audioLevels.sfx, 1),
+      };
+      this.engine.setAudioLevels(this.audioLevels);
     }
 
     for (const card of snapshot.fsrsCards) {
@@ -3180,6 +3419,203 @@ export class OnpuAppShell extends LitElement {
     this.retryCount = rating === 1 ? this.retryCount + 1 : 0;
   }
 
+  private buildVictoryContinuation(
+    locale: Locale,
+    passed: boolean,
+  ): {
+    readonly canAdvance: boolean;
+    readonly nextActionLabel: string;
+    readonly nextSuggestions: readonly VictoryNextSuggestion[];
+  } {
+    const etudeId = this.store.selectedEtudeId.get();
+    const instProfile = getInstrumentProfile(this.store.instrument.get());
+    const modality = this.store.modality.get();
+
+    if (etudeId) {
+      const idx = PRISM_RHYTHM_ETUDES.findIndex((item) => item.id === etudeId);
+      const nextEtude = idx >= 0 ? PRISM_RHYTHM_ETUDES[idx + 1] : undefined;
+      if (nextEtude) {
+        return {
+          canAdvance: passed,
+          nextActionLabel: locale === 'ja' ? 'つぎのノートへ' : 'Next Notebook',
+          nextSuggestions: [],
+        };
+      }
+      // Last Clap Dojo notebook: offer returning to Quest Map or trying a World stage
+      const song = this.store.selectedSong.get() ?? this.store.pack.throughLines[0];
+      return {
+        canAdvance: passed,
+        nextActionLabel: locale === 'ja' ? 'ワールドへちょうせん！' : 'Enter World Quest!',
+        nextSuggestions: passed
+          ? [
+              ...(song
+                ? [
+                    {
+                      id: 'dojo-to-world',
+                      kind: 'next-world' as const,
+                      targetId: song.id,
+                      label: locale === 'ja' ? song.title.ja : song.title.en,
+                      sublabel: locale === 'ja' ? 'ステージへ' : 'Play World',
+                    },
+                  ]
+                : []),
+              {
+                id: 'dojo-to-map',
+                kind: 'map' as const,
+                label: locale === 'ja' ? 'ぼうけんマップ' : 'Quest Map',
+              },
+            ]
+          : [],
+      };
+    }
+
+    const song = this.store.selectedSong.get();
+    const currentStage = this.store.selectedStage.get();
+    if (!song) {
+      return { canAdvance: false, nextActionLabel: '', nextSuggestions: [] };
+    }
+
+    if (currentStage < 5) {
+      const nextStageUnlocked = this.store.isStageUnlocked(
+        song.id,
+        (currentStage + 1) as ThroughLineStage,
+      );
+      return {
+        canAdvance: passed && nextStageUnlocked,
+        nextActionLabel:
+          locale === 'ja' ? `ステージ${currentStage + 1}へ` : `Stage ${currentStage + 1}`,
+        nextSuggestions: [],
+      };
+    }
+
+    // End of World (Stage 5)! Offer productive next steps instead of stranding the learner on Stage 5.
+    const songs = this.store.pack.throughLines;
+    const songIdx = songs.findIndex((s) => s.id === song.id);
+    const nextWorld = songIdx >= 0 ? songs[songIdx + 1] : undefined;
+    const suggestions: VictoryNextSuggestion[] = [];
+
+    if (nextWorld) {
+      suggestions.push({
+        id: `world-${nextWorld.id}`,
+        kind: 'next-world',
+        targetId: nextWorld.id,
+        label:
+          locale === 'ja'
+            ? `つぎのワールド: ${nextWorld.title.ja}`
+            : `Next World: ${nextWorld.title.en}`,
+        sublabel: locale === 'ja' ? 'ステージ1から' : 'Stage 1',
+      });
+    }
+
+    // Suggest the complementary pillar on this Finale (e.g., Clap -> Instrument or Instrument -> Clap)
+    if (modality === 'clap-read') {
+      suggestions.push({
+        id: 'other-pillar-instrument',
+        kind: 'other-pillar',
+        targetId: 'trumpet-mic',
+        label:
+          locale === 'ja'
+            ? `${instProfile.shortName.ja}でフィナーレ演奏`
+            : `Play Finale on ${instProfile.shortName.en}`,
+      });
+    } else {
+      suggestions.push({
+        id: 'other-pillar-clap',
+        kind: 'other-pillar',
+        targetId: 'clap-read',
+        label: locale === 'ja' ? '手拍子でリズム総仕上げ' : 'Clap Finale Rhythm Check',
+      });
+    }
+
+    // Suggest a due Sparkle Review or an unmastered Clap Dojo notebook
+    const dueItem = this.store.dueQueue.get()[0];
+    if (dueItem) {
+      suggestions.push({
+        id: 'due-review',
+        kind: 'review',
+        targetId: dueItem.atom.id,
+        label: locale === 'ja' ? '今日のきらめき復習' : "Today's Sparkle Review",
+        sublabel: locale === 'ja' ? dueItem.atom.name.ja : dueItem.atom.name.en,
+      });
+    } else {
+      const nextUnmasteredEtude = PRISM_RHYTHM_ETUDES.find(
+        (et) => (this.store.etudeStars.get(et.id) ?? 0) < 3,
+      );
+      if (nextUnmasteredEtude) {
+        suggestions.push({
+          id: `etude-${nextUnmasteredEtude.id}`,
+          kind: 'etude',
+          targetId: nextUnmasteredEtude.id,
+          label:
+            locale === 'ja'
+              ? `手拍子道場: ${nextUnmasteredEtude.title.ja}`
+              : `Clap Dojo: ${nextUnmasteredEtude.title.en}`,
+        });
+      }
+    }
+
+    // If this was the final world, also link cleanly to the Quest Map
+    if (!nextWorld) {
+      suggestions.push({
+        id: 'back-to-map',
+        kind: 'map',
+        label: locale === 'ja' ? 'ぼうけんマップへ' : 'Explore Quest Map',
+      });
+    }
+
+    return {
+      canAdvance: passed,
+      nextActionLabel: nextWorld
+        ? locale === 'ja'
+          ? `ワールド${nextWorld.trackNumber}へ！`
+          : `Enter World ${nextWorld.trackNumber}!`
+        : locale === 'ja'
+          ? 'つぎのおすすめへ'
+          : 'Next Recommended Quest',
+      nextSuggestions: passed ? suggestions : [],
+    };
+  }
+
+  private handleVictorySuggestion(e: CustomEvent<VictoryNextSuggestion>): void {
+    const item = e.detail;
+    if (!item) return;
+    this.playUiPop();
+    this.clearActiveTakeReview();
+    this.engine.stop();
+
+    if (item.kind === 'next-world' && item.targetId) {
+      this.store.selectEtude(null);
+      this.store.selectSong(item.targetId, 1);
+      this.store.setModality('clap-read');
+      this.inStage = true;
+      void this.repo.savePreferences({ selectedSongId: item.targetId, selectedStage: 1 });
+      return;
+    }
+
+    if (item.kind === 'other-pillar' && item.targetId) {
+      this.store.setModality(item.targetId as PracticeModality);
+      return;
+    }
+
+    if (item.kind === 'etude' && item.targetId) {
+      this.store.selectEtude(item.targetId);
+      this.store.setModality('clap-read');
+      this.inStage = true;
+      return;
+    }
+
+    if (item.kind === 'review' && item.targetId) {
+      const dueItem = this.store.dueQueue.get().find((d) => d.atom.id === item.targetId);
+      if (dueItem) {
+        this.handleLaunchReviewItem(dueItem);
+        return;
+      }
+    }
+
+    this.inStage = false;
+    this.activeTab = 'quest-map';
+  }
+
   private handleVictoryNext(): void {
     this.playUiPop();
     const etudeId = this.store.selectedEtudeId.get();
@@ -3192,11 +3628,18 @@ export class OnpuAppShell extends LitElement {
         this.engine.stop();
         return;
       }
+      const fallbackSong = this.store.selectedSong.get() ?? this.store.pack.throughLines[0];
       this.store.selectEtude(null);
       this.clearActiveTakeReview();
       this.engine.stop();
+      if (fallbackSong) {
+        const unlocked = this.storeView.value.unlockedStagesMap[fallbackSong.id] ?? 1;
+        this.store.selectSong(fallbackSong.id, unlocked);
+        this.inStage = true;
+        return;
+      }
       this.inStage = false;
-      this.activeTab = 'rhythm-studio';
+      this.activeTab = 'quest-map';
       return;
     }
 
@@ -3211,6 +3654,30 @@ export class OnpuAppShell extends LitElement {
       this.clearActiveTakeReview();
       this.engine.stop();
       void this.repo.savePreferences({ selectedStage: nextStage });
+      return;
+    }
+
+    // End of World (Stage 5): advance directly to Next World Stage 1, or to highest-priority review/map
+    if (song && currentStage === 5) {
+      const songs = this.store.pack.throughLines;
+      const songIdx = songs.findIndex((s) => s.id === song.id);
+      const nextWorld = songIdx >= 0 ? songs[songIdx + 1] : undefined;
+      this.clearActiveTakeReview();
+      this.engine.stop();
+      if (nextWorld) {
+        this.store.selectSong(nextWorld.id, 1);
+        this.store.setModality('clap-read');
+        this.inStage = true;
+        void this.repo.savePreferences({ selectedSongId: nextWorld.id, selectedStage: 1 });
+        return;
+      }
+      const dueItem = this.store.dueQueue.get()[0];
+      if (dueItem) {
+        this.handleLaunchReviewItem(dueItem);
+        return;
+      }
+      this.inStage = false;
+      this.activeTab = 'quest-map';
     }
   }
 
@@ -3302,9 +3769,7 @@ export class OnpuAppShell extends LitElement {
     this.calibratedLatencyMs = result.latencyOffsetMs;
     await this.repo.savePreferences({ calibratedLatencyMs: result.latencyOffsetMs });
     this.calibrationStatus =
-      locale === 'ja'
-        ? `補正完了: ${result.latencyOffsetMs} ms`
-        : `Calibrated: ${result.latencyOffsetMs} ms`;
+      locale === 'ja' ? 'タイミング補正が完了したよ！' : 'Timing synced for this device!';
   }
 
   private async handleExportJson(): Promise<void> {
@@ -3873,7 +4338,6 @@ export class OnpuAppShell extends LitElement {
     const {
       instrument,
       modality,
-      selectedSong: song,
       selectedStage: stageNum,
       selectedStageSpec: stageSpec,
       activeExercise: exercise,
@@ -3943,20 +4407,6 @@ export class OnpuAppShell extends LitElement {
     const activeEtude = selectedEtudeId
       ? (PRISM_RHYTHM_ETUDES.find((et) => et.id === selectedEtudeId) ?? null)
       : null;
-
-    const nextStageUnlocked =
-      !activeEtude && song && stageNum < 5
-        ? this.store.isStageUnlocked(song.id, (stageNum + 1) as ThroughLineStage)
-        : false;
-
-    const canAdvance = Boolean(
-      this.lastTakeReward &&
-        this.lastTakeReward.stars >= 1 &&
-        (activeEtude
-          ? PRISM_RHYTHM_ETUDES.findIndex((e) => e.id === activeEtude.id) <
-            PRISM_RHYTHM_ETUDES.length - 1
-          : nextStageUnlocked),
-    );
 
     const comboLabel = this.telemetry.feverActive
       ? `FEVER! ×${this.telemetry.comboCount}`
@@ -4480,7 +4930,6 @@ export class OnpuAppShell extends LitElement {
                   ${this.renderVictoryCurtain(
                     this.lastTake,
                     this.lastTakeReward,
-                    canAdvance,
                     locale,
                     furigana,
                     showFingerings,
@@ -4497,7 +4946,6 @@ export class OnpuAppShell extends LitElement {
   private renderVictoryCurtain(
     result: CompletedTakeResult,
     reward: TakeRewardResult | null,
-    canAdvanceStage: boolean,
     locale: Locale,
     furigana: boolean,
     showFingerings: boolean,
@@ -4505,10 +4953,15 @@ export class OnpuAppShell extends LitElement {
     const diag = result.diagnostics;
     const badge = ratingBadgeInfo(diag.suggestedRating, locale);
     const pct = Math.round(diag.accuracyScore * 100);
+    const instrument = this.store.instrument.get();
     const coaching =
-      !showFingerings || result.coaching.source === 'deterministic'
-        ? buildDeterministicCoaching(diag, { showFingerings })
+      !showFingerings || instrument !== 'trumpet' || result.coaching.source === 'deterministic'
+        ? buildDeterministicCoaching(diag, { showFingerings, instrument })
         : result.coaching;
+    const continuation = this.buildVictoryContinuation(
+      locale,
+      Boolean(reward && reward.stars >= 1),
+    );
 
     return html`
       <onpu-victory-curtain
@@ -4527,12 +4980,15 @@ export class OnpuAppShell extends LitElement {
         .advice=${coaching.advice}
         .nextStep=${coaching.nextStep}
         .needsMicroRepair=${diag.needsMicroRepair}
-        .canAdvanceStage=${canAdvanceStage}
+        .canAdvanceStage=${continuation.canAdvance}
+        .nextActionLabel=${continuation.nextActionLabel}
+        .nextSuggestions=${continuation.nextSuggestions}
         .aiPowered=${coaching.source === 'browser-ai'}
         .isNewBest=${reward?.isNewBestStars ?? false}
         .evaluations=${diag.evaluations}
         @onpu-victory-review=${this.handleDismissVictory}
         @onpu-victory-next=${this.handleVictoryNext}
+        @onpu-victory-suggestion=${this.handleVictorySuggestion}
         @onpu-victory-replay=${this.handleVictoryReplay}
         @onpu-victory-repair=${this.handleMicroRepair}
         @onpu-victory-pin=${this.handlePinKeepsake}
@@ -4958,38 +5414,68 @@ export class OnpuAppShell extends LitElement {
         <section>
           <h3 class="sub-section-title">
             ${this.renderStarSvg(true, 18)}
-            <span>${locale === 'ja' ? 'おもいで録音シェルフ' : 'Keepsake Recordings Shelf'}</span>
+            <span>${locale === 'ja' ? 'おもいでチェキ＆録音アルバム' : 'Keepsake Charm Scrapbook'}</span>
           </h3>
           ${
             keepsakes.length === 0
               ? html`
-                <p class="keepsake-empty">
-                  ${
-                    locale === 'ja'
-                      ? 'まだピン留めがありません。演奏後の結果から「おもいでにピン留め」で保存できます。'
-                      : 'No keepsakes yet. Tap "Pin Keepsake" after a take to save your best runs.'
-                  }
-                </p>
+                <div class="keepsake-empty-card" data-testid="keepsake-empty">
+                  <span class="keepsake-empty-badge" aria-hidden="true">★ ♪ ★</span>
+                  <p class="keepsake-empty">
+                    ${
+                      locale === 'ja'
+                        ? 'まだおもいでカードがありません。ステージ結果の「おもいで保存」で、キラキラの記録カードをコレクションしよう！'
+                        : 'No keepsake cards yet! Tap "Save Keepsake" after a take to collect glossy memory cards of your best runs.'
+                    }
+                  </p>
+                </div>
               `
               : html`
-                <div class="keepsake-list">
-                  ${keepsakes.map(
-                    (k) => html`
-                      <div class="list-row">
-                        <div>
-                          <strong>${locale === 'ja' ? k.titleJa : k.titleEn}</strong>
-                          <div class="setting-desc">
-                            Stage ${k.stage} · ${Math.round(k.accuracyScore * 100)}% ·
-                            ${k.createdAt.slice(0, 10)}
+                <div class="keepsake-grid" data-testid="keepsake-grid">
+                  ${keepsakes.map((k, idx) => {
+                    const pct = Math.round(k.accuracyScore * 100);
+                    const earnedStars = pct >= 90 ? 3 : pct >= 75 ? 2 : 1;
+                    const accentVariant = idx % 3;
+                    return html`
+                      <article
+                        class="keepsake-card"
+                        data-testid="keepsake-card"
+                        data-accent=${String(accentVariant)}
+                        data-pinned=${k.pinned ? 'true' : 'false'}
+                      >
+                        <div class="keepsake-tape" aria-hidden="true"></div>
+                        <div class="keepsake-card-top">
+                          <span class="keepsake-stage-chip">
+                            ${locale === 'ja' ? `ステージ ${k.stage}` : `Stage ${k.stage}`}
+                          </span>
+                          <span
+                            class="keepsake-stars"
+                            role="img"
+                            aria-label=${locale === 'ja' ? `スター ${earnedStars}/3` : `${earnedStars} of 3 stars`}
+                          >
+                            ${this.renderStarSvg(earnedStars >= 1, 14)}
+                            ${this.renderStarSvg(earnedStars >= 2, 14)}
+                            ${this.renderStarSvg(earnedStars >= 3, 14)}
+                          </span>
+                        </div>
+
+                        <div class="keepsake-polaroid-frame">
+                          <strong class="keepsake-title">
+                            ${locale === 'ja' ? k.titleJa : k.titleEn}
+                          </strong>
+                          <div class="keepsake-stamp-row">
+                            <span class="keepsake-score-stamp">${pct}%</span>
+                            <span class="keepsake-date-tag">${k.createdAt.slice(0, 10)}</span>
                           </div>
                         </div>
-                        <div class="transport-actions">
+
+                        <div class="keepsake-actions">
                           <en-button
                             data-testid="keepsake-replay-stage"
                             variant="primary"
                             @click=${() => this.handleReplayKeepsake(k)}
                           >
-                            ${locale === 'ja' ? 'もういちど演奏' : 'Replay Stage'}
+                            ${locale === 'ja' ? 'もういちど' : 'Replay'}
                           </en-button>
                           ${
                             k.recordingId
@@ -5018,17 +5504,17 @@ export class OnpuAppShell extends LitElement {
                             ${
                               k.pinned
                                 ? locale === 'ja'
-                                  ? 'ピン中'
-                                  : 'Pinned'
+                                  ? '★ ピン中'
+                                  : '★ Pinned'
                                 : locale === 'ja'
-                                  ? 'ピン留め'
-                                  : 'Pin'
+                                  ? '☆ ピン留め'
+                                  : '☆ Pin'
                             }
                           </en-button>
                         </div>
-                      </div>
-                    `,
-                  )}
+                      </article>
+                    `;
+                  })}
                 </div>
               `
           }
@@ -5357,6 +5843,78 @@ export class OnpuAppShell extends LitElement {
             </div>
           </div>
 
+          <div class="setting-row setting-row-mixer" data-testid="setting-audio-mixer">
+            <div class="setting-copy">
+              <div class="setting-label">
+                ${locale === 'ja' ? '音量バランス' : 'Audio Levels'}
+              </div>
+              <div class="setting-desc">
+                ${
+                  locale === 'ja'
+                    ? 'お手本・ばんそう・メトロノーム・効果音を個別に調整'
+                    : 'Adjust playback, backing track, metronome, and effects individually'
+                }
+              </div>
+            </div>
+            <div class="audio-mixer-grid">
+              ${(
+                [
+                  {
+                    key: 'playback' as const,
+                    testId: 'volume-playback',
+                    ja: 'お手本・楽器',
+                    en: 'Playback',
+                  },
+                  {
+                    key: 'backing' as const,
+                    testId: 'volume-backing',
+                    ja: 'ばんそう',
+                    en: 'Backing',
+                  },
+                  {
+                    key: 'metronome' as const,
+                    testId: 'volume-metronome',
+                    ja: 'メトロノーム',
+                    en: 'Metronome',
+                  },
+                  {
+                    key: 'sfx' as const,
+                    testId: 'volume-sfx',
+                    ja: '効果音',
+                    en: 'Effects',
+                  },
+                ] as const
+              ).map((ch) => {
+                const pct = Math.round(this.audioLevels[ch.key] * 100);
+                const label = locale === 'ja' ? ch.ja : ch.en;
+                return html`
+                  <label class="mixer-row">
+                    <span class="mixer-name">${label}</span>
+                    <input
+                      type="range"
+                      class="mixer-slider"
+                      data-testid=${ch.testId}
+                      aria-label=${label}
+                      min="0"
+                      max="100"
+                      step="5"
+                      .value=${String(pct)}
+                      @input=${(e: Event) => {
+                        const raw = Number((e.currentTarget as HTMLInputElement).value);
+                        const normalized = Math.max(0, Math.min(1, raw / 100));
+                        const nextLevels = { ...this.audioLevels, [ch.key]: normalized };
+                        this.audioLevels = nextLevels;
+                        this.engine.setAudioLevels(nextLevels);
+                        void this.repo.savePreferences({ audioLevels: nextLevels });
+                      }}
+                    />
+                    <span class="mixer-pct">${pct}%</span>
+                  </label>
+                `;
+              })}
+            </div>
+          </div>
+
           <div class="setting-row">
             <div class="setting-copy">
               <div class="setting-label">
@@ -5365,9 +5923,13 @@ export class OnpuAppShell extends LitElement {
               <div class="setting-desc">
                 ${
                   this.calibrationStatus ||
-                  (locale === 'ja'
-                    ? `現在の補正値: ${this.calibratedLatencyMs} ms`
-                    : `Current offset: ${this.calibratedLatencyMs} ms`)
+                  (this.calibratedLatencyMs !== 0
+                    ? locale === 'ja'
+                      ? 'タイミング調整済み'
+                      : 'Timing synced for this device'
+                    : locale === 'ja'
+                      ? '標準タイミング（未調整）'
+                      : 'Standard device timing')
                 }
               </div>
             </div>

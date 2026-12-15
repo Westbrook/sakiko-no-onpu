@@ -211,6 +211,29 @@ export function getStarPopMidi(starIndex: StarPopIndex): number {
  * Procedural Web Audio synthesizer managing trumpet, rhythm reference,
  * Concert B♭ backing track, Disappearing Metronome, and game-juice SFX voices.
  */
+export interface AudioChannelLevels {
+  /** Reference instrument / clap playback gain multiplier in [0, 1]. */
+  readonly playback: number;
+  /** Accompaniment backing track gain multiplier in [0, 1]. */
+  readonly backing: number;
+  /** Metronome count-off & beat click gain multiplier in [0, 1]. */
+  readonly metronome: number;
+  /** UI & game-juice sound effects gain multiplier in [0, 1]. */
+  readonly sfx: number;
+}
+
+export const DEFAULT_AUDIO_CHANNEL_LEVELS: AudioChannelLevels = {
+  playback: 1,
+  backing: 1,
+  metronome: 1,
+  sfx: 1,
+};
+
+function clampUnitGain(value: number): number {
+  if (!Number.isFinite(value)) return 1;
+  return Math.max(0, Math.min(1, value));
+}
+
 export class OnpuSynth {
   private static readonly TRUMPET_BUS_GAIN = 0.72;
   private static readonly BACKING_BUS_GAIN = 0.45;
@@ -232,6 +255,7 @@ export class OnpuSynth {
   private backingDucked = false;
   private sfxEnabledState: boolean;
   private mutedState: boolean;
+  private channelLevels: AudioChannelLevels = { ...DEFAULT_AUDIO_CHANNEL_LEVELS };
 
   constructor(audioContext: AudioContext, options: OnpuSynthOptions = {}) {
     this.ctx = audioContext;
@@ -250,7 +274,7 @@ export class OnpuSynth {
     this.metronomeBus = buses.metronomeBus;
 
     this.sfxBus = this.ctx.createGain();
-    this.sfxBus.gain.value = this.sfxEnabledState ? OnpuSynth.SFX_BUS_GAIN : 0;
+    this.sfxBus.gain.value = this.getSfxBusGain();
     this.sfxBus.connect(this.masterGain);
 
     this.trumpetWave = this.buildTrumpetPeriodicWave();
@@ -287,8 +311,38 @@ export class OnpuSynth {
 
   setSfxEnabled(enabled: boolean): void {
     this.sfxEnabledState = enabled;
-    const target = enabled ? OnpuSynth.SFX_BUS_GAIN : 0;
+    const target = this.getSfxBusGain();
     this.sfxBus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.015);
+  }
+
+  getChannelLevels(): AudioChannelLevels {
+    return { ...this.channelLevels };
+  }
+
+  setChannelLevels(levels: Partial<AudioChannelLevels>): void {
+    const next: AudioChannelLevels = {
+      playback:
+        levels.playback !== undefined
+          ? clampUnitGain(levels.playback)
+          : this.channelLevels.playback,
+      backing:
+        levels.backing !== undefined ? clampUnitGain(levels.backing) : this.channelLevels.backing,
+      metronome:
+        levels.metronome !== undefined
+          ? clampUnitGain(levels.metronome)
+          : this.channelLevels.metronome,
+      sfx: levels.sfx !== undefined ? clampUnitGain(levels.sfx) : this.channelLevels.sfx,
+    };
+    this.channelLevels = next;
+    const now = this.ctx.currentTime;
+    this.trumpetBus.gain.setTargetAtTime(OnpuSynth.TRUMPET_BUS_GAIN * next.playback, now, 0.02);
+    this.backingBus.gain.setTargetAtTime(this.getBackingBusGain(), now, 0.02);
+    this.metronomeBus.gain.setTargetAtTime(
+      OnpuSynth.METRONOME_BUS_GAIN * next.metronome,
+      now,
+      0.02,
+    );
+    this.sfxBus.gain.setTargetAtTime(this.getSfxBusGain(), now, 0.02);
   }
 
   isMuted(): boolean {
@@ -1402,10 +1456,13 @@ export class OnpuSynth {
     src.stop(startTime + 0.035);
   }
 
+  private getSfxBusGain(): number {
+    return this.sfxEnabledState ? OnpuSynth.SFX_BUS_GAIN * this.channelLevels.sfx : 0;
+  }
+
   private getBackingBusGain(): number {
-    return this.backingDucked
-      ? OnpuSynth.BACKING_BUS_GAIN * 10 ** (-18 / 20)
-      : OnpuSynth.BACKING_BUS_GAIN;
+    const base = OnpuSynth.BACKING_BUS_GAIN * this.channelLevels.backing;
+    return this.backingDucked ? base * 10 ** (-18 / 20) : base;
   }
 
   private createPlaybackBuses(): {
@@ -1419,7 +1476,7 @@ export class OnpuSynth {
     playbackBus.connect(this.masterGain);
 
     const trumpetBus = this.ctx.createGain();
-    trumpetBus.gain.value = OnpuSynth.TRUMPET_BUS_GAIN;
+    trumpetBus.gain.value = OnpuSynth.TRUMPET_BUS_GAIN * this.channelLevels.playback;
     trumpetBus.connect(playbackBus);
 
     const backingBus = this.ctx.createGain();
@@ -1427,7 +1484,7 @@ export class OnpuSynth {
     backingBus.connect(playbackBus);
 
     const metronomeBus = this.ctx.createGain();
-    metronomeBus.gain.value = OnpuSynth.METRONOME_BUS_GAIN;
+    metronomeBus.gain.value = OnpuSynth.METRONOME_BUS_GAIN * this.channelLevels.metronome;
     metronomeBus.connect(playbackBus);
 
     return { playbackBus, trumpetBus, backingBus, metronomeBus };
