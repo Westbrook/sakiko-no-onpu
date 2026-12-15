@@ -94,6 +94,62 @@ describe('auditContentPack — content, quality & difficulty progression', () =>
     );
   });
 
+  it('passes the Bilingual Copy & Furigana check for every exercise in PRISM_FANFARE_PACK', () => {
+    const report = auditContentPack(PRISM_FANFARE_PACK);
+    const exerciseAudits = [
+      ...report.worlds.flatMap((world) =>
+        world.stages.flatMap((stage) => [stage.rhythm, stage.trumpet]),
+      ),
+      ...report.etudes,
+    ];
+    expect(exerciseAudits).toHaveLength(report.totalExercises);
+
+    const furiganaChecks = exerciseAudits.map((audit) => ({
+      exerciseId: audit.exercise.id,
+      check: audit.checks.find((c) => c.id === `${audit.exercise.id}:bilingual-furigana`),
+    }));
+    for (const { exerciseId, check } of furiganaChecks) {
+      expect(check, exerciseId).toBeDefined();
+      expect({ exerciseId, status: check?.status }).toEqual({ exerciseId, status: 'pass' });
+    }
+  });
+
+  it('warns on Bilingual Copy & Furigana when a title has a kanji segment without a reading', () => {
+    const baseWorld = PRISM_FANFARE_PACK.throughLines[0];
+    const baseExercise = baseWorld.stages[0].rhythmExercise;
+    const partialPack = {
+      ...PRISM_FANFARE_PACK,
+      throughLines: [
+        {
+          ...baseWorld,
+          stages: [
+            {
+              ...baseWorld.stages[0],
+              rhythmExercise: {
+                ...baseExercise,
+                title: {
+                  ja: '基本の手拍子',
+                  jaRuby: [{ text: '基本' }, { text: 'の' }, { text: '手拍子', rt: 'てびょうし' }],
+                  en: 'Basic Claps',
+                },
+              },
+            },
+            baseWorld.stages[1],
+            baseWorld.stages[2],
+            baseWorld.stages[3],
+            baseWorld.stages[4],
+          ] as typeof baseWorld.stages,
+        },
+      ],
+    };
+
+    const report = auditContentPack(partialPack);
+    const check = report.worlds[0].stages[0].rhythm.checks.find(
+      (c) => c.id === `${baseExercise.id}:bilingual-furigana`,
+    );
+    expect(check?.status).toBe('warning');
+  });
+
   it('classifies difficulty tiers cleanly across boundaries', () => {
     expect(classifyDifficultyTier(15)).toBe('beginner');
     expect(classifyDifficultyTier(35)).toBe('developing');

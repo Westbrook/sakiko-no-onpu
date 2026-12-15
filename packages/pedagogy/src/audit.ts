@@ -193,9 +193,10 @@ function mentionsFingerings(text: RubyText | undefined): boolean {
 
 function hasFuriganaSegments(text: RubyText | undefined): boolean {
   if (!text) return false;
-  const hasKanji = /[\u4E00-\u9FFF]/.test(text.ja);
-  if (!hasKanji) return true;
-  return Array.isArray(text.jaRuby) && text.jaRuby.some((seg) => Boolean(seg.rt));
+  const kanjiPattern = /[\u4E00-\u9FFF]/;
+  if (!kanjiPattern.test(text.ja)) return true;
+  if (!Array.isArray(text.jaRuby)) return false;
+  return text.jaRuby.every((seg) => !kanjiPattern.test(seg.text) || Boolean(seg.rt));
 }
 
 function normalizeDurationLabel(durationName: string): string {

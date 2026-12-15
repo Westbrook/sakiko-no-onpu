@@ -24,6 +24,8 @@ export const MUSIC_RUBY = {
   tebyoushi: { text: '手拍子', rt: 'てびょうし' },
   hachibuKyuufu: { text: '八分休符', rt: 'はちぶきゅうふ' },
   shibuKyuufu: { text: '四分休符', rt: 'しぶきゅうふ' },
+  nibuKyuufu: { text: '二分休符', rt: 'にぶきゅうふ' },
+  hachibuOnpu: { text: '八分音符', rt: 'はちぶおんぷ' },
   futenshibuOnpu: { text: '付点四分音符', rt: 'ふてんしぶおんぷ' },
   futenNibuOnpu: { text: '付点二分音符', rt: 'ふてんにぶおんぷ' },
   unshi: { text: '運指', rt: 'うんし' },
