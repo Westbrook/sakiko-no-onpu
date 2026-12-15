@@ -1,12 +1,76 @@
 {
+  "id": "/",
   "name": "咲子の音符 — Prism Fanfare",
   "short_name": "咲子の音符",
   "description": "手拍子・読譜とB♭トランペットのための音楽れんしゅうアプリ (Music reading, rhythm clapping & B-flat trumpet practice).",
   "lang": "ja",
+  "dir": "ltr",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
   "orientation": "any",
-  "background_color": "#FFFDF8",
-  "theme_color": "#FFFDF8",
-  "categories": ["education", "music"]
+  "background_color": "#FFFBF4",
+  "theme_color": "#F7F1FF",
+  "categories": ["education", "music"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "ぼうけんマップ (Quest Map)",
+      "short_name": "マップ",
+      "description": "ステージとエピソードのぼうけんマップを開く",
+      "url": "/",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "English Mode",
+      "short_name": "English",
+      "description": "Launch Sakiko's Notes in English",
+      "url": "/?lang=en",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
 }

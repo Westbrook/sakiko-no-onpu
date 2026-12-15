@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="咲子の音符 — Sakiko's Notes Prism Fanfare Icon">
+  <defs>
+    <!-- Metallic gold bezel gradient -->
+    <linearGradient id="gold-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF0A8" />
+      <stop offset="22%" stop-color="#F2B729" />
+      <stop offset="52%" stop-color="#D49514" />
+      <stop offset="78%" stop-color="#FFE074" />
+      <stop offset="100%" stop-color="#B9790B" />
+    </linearGradient>
+
+    <!-- Prism Fanfare jewel gradient: coral-pink -> orchid -> sky-cyan -->
+    <linearGradient id="prism-jewel" x1="8%" y1="4%" x2="92%" y2="96%">
+      <stop offset="0%" stop-color="#F54EA2" />
+      <stop offset="50%" stop-color="#8E56F2" />
+      <stop offset="100%" stop-color="#16B8E5" />
+    </linearGradient>
+
+    <!-- Top jewel glossy sheen -->
+    <linearGradient id="prism-gloss" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.46" />
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.10" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Crisp porcelain white musical note fill -->
+    <linearGradient id="note-white" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#FFF5FC" />
+    </linearGradient>
+
+    <!-- Golden sparkle gradient -->
+    <linearGradient id="sparkle-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF7C2" />
+      <stop offset="45%" stop-color="#FFD24C" />
+      <stop offset="100%" stop-color="#F2B729" />
+    </linearGradient>
+
+    <!-- Subtle note elevation shadow -->
+    <filter id="note-shadow" x="-18%" y="-18%" width="136%" height="142%">
+      <feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#3B1066" flood-opacity="0.34" />
+    </filter>
+
+    <clipPath id="inner-badge-clip">
+      <rect x="44" y="44" width="424" height="424" rx="96" />
+    </clipPath>
+  </defs>
+
+  <!-- Metallic gold outer frame -->
+  <rect x="20" y="20" width="472" height="472" rx="116" fill="url(#gold-rim)" />
+  <rect
+    x="22"
+    y="22"
+    width="468"
+    height="468"
+    rx="114"
+    fill="none"
+    stroke="#966400"
+    stroke-opacity="0.42"
+    stroke-width="4"
+  />
+  <rect
+    x="28"
+    y="28"
+    width="456"
+    height="456"
+    rx="108"
+    fill="none"
+    stroke="#FFF6C4"
+    stroke-opacity="0.65"
+    stroke-width="3"
+  />
+
+  <!-- Prism Fanfare jewel interior -->
+  <rect x="44" y="44" width="424" height="424" rx="96" fill="url(#prism-jewel)" />
+
+  <!-- Subtle geometric prism facets & top gloss -->
+  <g clip-path="url(#inner-badge-clip)">
+    <polygon points="44,44 268,44 176,220 44,180" fill="#FFFFFF" fill-opacity="0.11" />
+    <polygon points="468,468 256,468 340,296 468,324" fill="#0A4B78" fill-opacity="0.12" />
+    <polygon points="468,44 468,210 318,162 368,44" fill="#FF9ED8" fill-opacity="0.14" />
+    <ellipse cx="256" cy="96" rx="224" ry="118" fill="url(#prism-gloss)" />
+  </g>
+
+  <!-- Crisp inner specular border -->
+  <rect
+    x="46"
+    y="46"
+    width="420"
+    height="420"
+    rx="94"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-opacity="0.48"
+    stroke-width="4"
+  />
+
+  <!-- Joyful white beamed eighth notes -->
+  <g filter="url(#note-shadow)" fill="url(#note-white)">
+    <!-- Primary angled beam with symmetrically rounded top corners -->
+    <path d="M 192 186 C 192 177 198 171 206 169 L 352 132 C 361 130 368 136 368 145 L 368 184 C 368 190 364 195 358 197 L 204 237 C 196 239 192 234 192 226 Z" />
+    <!-- Left stem -->
+    <rect x="192" y="182" width="28" height="162" rx="12" />
+    <!-- Right stem -->
+    <rect x="340" y="144" width="28" height="162" rx="12" />
+    <!-- Left notehead -->
+    <ellipse cx="171" cy="348" rx="49" ry="37" transform="rotate(-18 171 348)" />
+    <!-- Right notehead -->
+    <ellipse cx="319" cy="310" rx="49" ry="37" transform="rotate(-18 319 310)" />
+  </g>
+
+  <!-- Subtle gold accent bar along the beam for fanfare flair -->
+  <path
+    d="M 209 183 L 351 146"
+    stroke="#FFE57F"
+    stroke-width="7"
+    stroke-linecap="round"
+    stroke-opacity="0.88"
+  />
+
+  <!-- Golden 4-point Precure sparkle glints -->
+  <g>
+    <!-- Hero top-left 4-point sparkle -->
+    <path
+      d="M 122 92 C 125 120 132 127 160 130 C 132 133 125 140 122 168 C 119 140 112 133 84 130 C 112 127 119 120 122 92 Z"
+      fill="url(#sparkle-gold)"
+      stroke="#FFFFFF"
+      stroke-width="2.5"
+      stroke-linejoin="round"
+    />
+    <circle cx="122" cy="130" r="6" fill="#FFFFFF" />
+
+    <!-- Bottom-right 4-point sparkle -->
+    <path
+      d="M 392 352 C 394 373 400 379 421 381 C 400 383 394 389 392 410 C 390 389 384 383 363 381 C 384 379 390 373 392 352 Z"
+      fill="url(#sparkle-gold)"
+      stroke="#FFFFFF"
+      stroke-width="2"
+      stroke-linejoin="round"
+    />
+    <circle cx="392" cy="381" r="4.5" fill="#FFFFFF" />
+
+    <!-- Accent mini sparkle near upper right -->
+    <path
+      d="M 412 192 C 413 203 417 207 428 208 C 417 209 413 213 412 224 C 411 213 407 209 396 208 C 407 207 411 203 412 192 Z"
+      fill="#FFF5B8"
+    />
+
+    <!-- Tiny bright star dot near lower left -->
+    <circle cx="104" cy="252" r="7" fill="#FFF7C8" fill-opacity="0.92" />
+  </g>
+</svg>

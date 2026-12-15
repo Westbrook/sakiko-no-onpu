@@ -1172,4 +1172,108 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
   });
+
+  test('serves valid PWA manifest, Prism Fanfare favicons & icons (any + maskable), and activates /sw.js service worker with zero errors', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+
+    await page.goto('/');
+    await waitForHydratedScore(page, 'map-score-preview');
+
+    // Verify document head exposes favicon, Apple Touch Icon, and manifest links
+    await expect(page.locator('head link[rel="icon"][href="/favicon.ico"]')).toHaveCount(1);
+    await expect(page.locator('head link[rel="icon"][href="/favicon.svg"]')).toHaveCount(1);
+    await expect(
+      page.locator('head link[rel="apple-touch-icon"][href="/icons/apple-touch-icon.png"]'),
+    ).toHaveCount(1);
+    await expect(page.locator('head link[rel="manifest"][href="/manifest.json"]')).toHaveCount(1);
+
+    // Fetch and parse /manifest.json
+    const manifestResponse = await page.request.get('/manifest.json');
+    expect(manifestResponse.status()).toBe(200);
+
+    interface ManifestIcon {
+      src: string;
+      sizes?: string;
+      type?: string;
+      purpose?: string;
+    }
+
+    interface WebAppManifest {
+      id?: string;
+      name?: string;
+      short_name?: string;
+      start_url?: string;
+      scope?: string;
+      display?: string;
+      display_override?: string[];
+      icons?: ManifestIcon[];
+      shortcuts?: Array<{ name?: string; url?: string }>;
+    }
+
+    const manifest = (await manifestResponse.json()) as WebAppManifest;
+    expect(manifest.id).toBe('/');
+    expect(manifest.start_url).toBe('/');
+    expect(manifest.scope).toBe('/');
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.display_override).toContain('standalone');
+    expect(manifest.name).toContain('咲子の音符');
+    expect(manifest.short_name).toBe('咲子の音符');
+    expect(Array.isArray(manifest.icons)).toBe(true);
+
+    const icons = manifest.icons ?? [];
+    expect(
+      icons.some((icon) => icon.sizes === '192x192' && icon.purpose === 'any'),
+      'manifest should include 192x192 any icon',
+    ).toBe(true);
+    expect(
+      icons.some((icon) => icon.sizes === '512x512' && icon.purpose === 'any'),
+      'manifest should include 512x512 any icon',
+    ).toBe(true);
+    expect(
+      icons.some((icon) => icon.sizes === '192x192' && icon.purpose === 'maskable'),
+      'manifest should include 192x192 maskable icon',
+    ).toBe(true);
+    expect(
+      icons.some((icon) => icon.sizes === '512x512' && icon.purpose === 'maskable'),
+      'manifest should include 512x512 maskable icon',
+    ).toBe(true);
+
+    // Verify EVERY manifest icon URL plus favicon.ico, apple-touch-icon, and /sw.js resolve HTTP 200 with non-empty content
+    const assetUrls = new Set<string>([
+      ...icons.map((icon) => icon.src),
+      '/favicon.ico',
+      '/icons/apple-touch-icon.png',
+      '/sw.js',
+    ]);
+
+    for (const assetUrl of assetUrls) {
+      const res = await page.request.get(assetUrl);
+      expect(res.status(), `${assetUrl} should return HTTP 200`).toBe(200);
+      const body = await res.body();
+      expect(body.byteLength, `${assetUrl} should be non-empty`).toBeGreaterThan(0);
+    }
+
+    // Verify navigator.serviceWorker.ready resolves with an active worker registered on /sw.js
+    const swInfo = await page.evaluate(async () => {
+      if (!('serviceWorker' in navigator)) {
+        return { supported: false, state: null, scriptURL: null };
+      }
+      const registration = await navigator.serviceWorker.ready;
+      return {
+        supported: true,
+        state: registration.active?.state ?? null,
+        scriptURL: registration.active?.scriptURL ?? null,
+      };
+    });
+
+    expect(swInfo.supported).toBe(true);
+    expect(swInfo.state).toBe('activated');
+    expect(swInfo.scriptURL).toBeDefined();
+    expect(new URL(swInfo.scriptURL ?? 'http://invalid').pathname).toBe('/sw.js');
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
 });

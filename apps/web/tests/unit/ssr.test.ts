@@ -75,8 +75,56 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
 
     const themeMeta = metaEls.find((m) => getAttr(m, 'name') === 'theme-color');
     expect(themeMeta).toBeDefined();
+    expect(themeMeta ? getAttr(themeMeta, 'content') : undefined).toBe('#F7F1FF');
+
+    const appleCapableMeta = metaEls.find(
+      (m) => getAttr(m, 'name') === 'apple-mobile-web-app-capable',
+    );
+    expect(appleCapableMeta).toBeDefined();
+    expect(appleCapableMeta ? getAttr(appleCapableMeta, 'content') : undefined).toBe('yes');
+
+    const appleStatusBarMeta = metaEls.find(
+      (m) => getAttr(m, 'name') === 'apple-mobile-web-app-status-bar-style',
+    );
+    expect(appleStatusBarMeta).toBeDefined();
+    expect(appleStatusBarMeta ? getAttr(appleStatusBarMeta, 'content') : undefined).toBe('default');
+
+    const appleTitleMeta = metaEls.find((m) => getAttr(m, 'name') === 'apple-mobile-web-app-title');
+    expect(appleTitleMeta).toBeDefined();
+    expect(appleTitleMeta ? getAttr(appleTitleMeta, 'content') : undefined).toBe('咲子の音符');
+
+    const mobileCapableMeta = metaEls.find((m) => getAttr(m, 'name') === 'mobile-web-app-capable');
+    expect(mobileCapableMeta).toBeDefined();
+    expect(mobileCapableMeta ? getAttr(mobileCapableMeta, 'content') : undefined).toBe('yes');
+
+    const appNameMeta = metaEls.find((m) => getAttr(m, 'name') === 'application-name');
+    expect(appNameMeta).toBeDefined();
+    expect(appNameMeta ? getAttr(appNameMeta, 'content') : undefined).toBe('咲子の音符');
 
     const linkEls = findElements(doc, 'link');
+    const faviconIcoLink = linkEls.find(
+      (el) => getAttr(el, 'rel') === 'icon' && getAttr(el, 'href') === '/favicon.ico',
+    );
+    expect(faviconIcoLink).toBeDefined();
+    expect(faviconIcoLink ? getAttr(faviconIcoLink, 'sizes') : undefined).toBe('32x32');
+
+    const faviconSvgLink = linkEls.find(
+      (el) => getAttr(el, 'rel') === 'icon' && getAttr(el, 'href') === '/favicon.svg',
+    );
+    expect(faviconSvgLink).toBeDefined();
+    expect(faviconSvgLink ? getAttr(faviconSvgLink, 'type') : undefined).toBe('image/svg+xml');
+
+    const appleTouchIconLink = linkEls.find((el) => getAttr(el, 'rel') === 'apple-touch-icon');
+    expect(appleTouchIconLink).toBeDefined();
+    expect(appleTouchIconLink ? getAttr(appleTouchIconLink, 'sizes') : undefined).toBe('180x180');
+    expect(appleTouchIconLink ? getAttr(appleTouchIconLink, 'href') : undefined).toBe(
+      '/icons/apple-touch-icon.png',
+    );
+
+    const manifestLink = linkEls.find((el) => getAttr(el, 'rel') === 'manifest');
+    expect(manifestLink).toBeDefined();
+    expect(manifestLink ? getAttr(manifestLink, 'href') : undefined).toBe('/manifest.json');
+
     const fontStylesheet = linkEls.find(
       (el) =>
         getAttr(el, 'rel') === 'stylesheet' &&
