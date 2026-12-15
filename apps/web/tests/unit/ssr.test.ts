@@ -5,6 +5,7 @@ import {
   handleSsrRequest,
   renderPage,
   resolveLocaleFromRequest,
+  resolveRouteFromRequest,
 } from '../../src/ssr/render-page.ts';
 
 interface AstAttr {
@@ -257,6 +258,28 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     const doc = parse(await response.text()) as unknown as AstNode;
     const htmlEl = findElements(doc, 'html')[0];
     expect(htmlEl ? getAttr(htmlEl, 'lang') : undefined).toBe('en');
+  });
+
+  it('resolves /admin route and renders <onpu-admin-page> + <onpu-admin-review> with DSD in ja and en', async () => {
+    expect(resolveRouteFromRequest(new Request('https://example.com/'))).toBe('app');
+    expect(resolveRouteFromRequest(new Request('https://example.com/admin'))).toBe('admin');
+    expect(resolveRouteFromRequest(new Request('https://example.com/admin/?lang=en'))).toBe(
+      'admin',
+    );
+
+    const response = await handleSsrRequest(new Request('https://example.com/admin?lang=en'));
+    expect(response.status).toBe(200);
+    const doc = parse(await response.text()) as unknown as AstNode;
+    const adminPages = findElements(doc, 'onpu-admin-page');
+    expect(adminPages).toHaveLength(1);
+    const adminReviews = findElements(doc, 'onpu-admin-review');
+    expect(adminReviews).toHaveLength(1);
+
+    const reviewText = collectText(adminReviews[0] as AstNode);
+    expect(reviewText).toContain('Curriculum Content, Quality & Difficulty Review');
+    expect(reviewText).toContain('Sparkling Prism March');
+    expect(reviewText).toContain('Duet with Pipon');
+    expect(reviewText).toContain('Starlight Ribbon Waltz');
   });
 
   it('persists UUIDv7 events and round-trips .onpu.json v2 stars, XP, streak, and settings', async () => {

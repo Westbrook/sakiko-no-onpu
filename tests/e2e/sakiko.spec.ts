@@ -1332,4 +1332,91 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
   });
+
+  test('renders /admin curriculum review page with all worlds, stages, progression chart, filters, audio preview, zero overflow, and zero axe violations', async ({
+    page,
+  }) => {
+    test.slow();
+    const errors = attachErrorCollectors(page);
+
+    // 1. Discover and open /admin from the Settings dialog link
+    await page.goto('/?lang=en');
+    await waitForHydratedScore(page, 'map-score-preview');
+    await page.locator('[data-testid="settings-button"]').click();
+    const adminLink = page.locator('[data-testid="settings-admin-link"]');
+    await expect(adminLink).toBeVisible();
+    await expect(adminLink).toHaveAttribute('href', '/admin?lang=en');
+    await adminLink.click();
+
+    await page.waitForURL('**/admin?lang=en');
+    await expect(page.locator('[data-testid="admin-review-main"]')).toBeVisible();
+
+    // 2. Verify KPIs, progression chart, and comparison matrix render all 3 worlds x 5 stages
+    await expect(page.locator('[data-testid="admin-kpi-scope"]')).toContainText('3W · 15S');
+    await expect(page.locator('[data-testid="admin-kpi-validation"]')).toContainText('Valid');
+    await expect(page.locator('[data-testid="admin-progression-chart"]')).toBeVisible();
+    await expect(page.locator('[data-testid="admin-progression-matrix"]')).toBeVisible();
+
+    await expect(page.locator('[data-testid^="admin-world-"]')).toHaveCount(3);
+    await expect(page.locator('[data-testid^="admin-stage-"]')).toHaveCount(15);
+    await expect(page.locator('[data-testid="admin-etudes-section"]')).toBeVisible();
+
+    // Verify matrix cell jump target exists and is clickable
+    await page.locator('[data-testid="matrix-cell-duet-courage-fanfare-3"]').click();
+    await expect(page.locator('[data-testid="admin-stage-duet-courage-fanfare-3"]')).toBeVisible();
+
+    // 3. Verify filters: World filter -> World 1 only (5 stages, 0 etudes)
+    await page.locator('[data-testid="filter-world-sparkling-prism-march"]').click();
+    await expect(page.locator('[data-testid^="admin-world-"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid^="admin-stage-"]')).toHaveCount(5);
+    await expect(page.locator('[data-testid="admin-etudes-section"]')).toHaveCount(0);
+
+    // Pillar filter -> Trumpet only (1 exercise per stage = 5 total)
+    await page.locator('[data-testid="filter-pillar"] en-segmented-item[value="trumpet"]').click();
+    await expect(page.locator('[data-testid^="admin-exercise-"]')).toHaveCount(5);
+
+    // Fingerings preview toggle OFF removes (open 0) / (1-2) from Stage 1 trumpet coach tip
+    const s1Trumpet = page.locator('[data-testid="admin-exercise-march-s1-trumpet"]');
+    await expect(s1Trumpet).toContainText('(open 0)');
+    await page.locator('[data-testid="preview-fingerings-toggle"]').click();
+    await expect(s1Trumpet).not.toContainText('(open 0)');
+    await page.locator('[data-testid="preview-fingerings-toggle"]').click();
+    await expect(s1Trumpet).toContainText('(open 0)');
+
+    // Audio Listen <-> Stop toggle works cleanly
+    const listenBtn = page.locator('[data-testid="admin-listen-march-s1-trumpet"]');
+    await listenBtn.click();
+    await expect(listenBtn).toContainText('Stop');
+    await listenBtn.click();
+    await expect(listenBtn).toContainText('Listen');
+
+    // Reset filters to All + Both and verify full 15-stage view has zero horizontal overflow
+    const filterPillar = page.locator('[data-testid="filter-pillar"]');
+    await filterPillar.scrollIntoViewIfNeeded();
+    await filterPillar.getByText('Both', { exact: true }).click();
+    await page.locator('[data-testid="filter-world-all"]').click();
+    await expect(page.locator('[data-testid^="admin-stage-"]')).toHaveCount(15);
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2,
+    );
+    expect(overflow, '/admin should have zero horizontal viewport overflow').toBe(true);
+
+    // Filter to World 1 (keeps header, KPIs, 3-world chart, 3x5 matrix, filters, and all 5 stages x 2 scores) for fast axe-core scans in ja & en
+    await page.locator('[data-testid="filter-world-sparkling-prism-march"]').click();
+    await expect(page.locator('[data-testid^="admin-stage-"]')).toHaveCount(5);
+
+    const localeToggle = page.locator('[data-testid="admin-locale-toggle"]');
+    await localeToggle.scrollIntoViewIfNeeded();
+    await localeToggle.getByText('日本語', { exact: true }).click();
+    await expect(page.locator('[data-testid="admin-back-link"]')).toContainText('アプリへもどる');
+    await expectNoBlockingAxeViolations(page, '/admin (ja)');
+
+    await localeToggle.scrollIntoViewIfNeeded();
+    await localeToggle.getByText('EN', { exact: true }).click();
+    await expectNoBlockingAxeViolations(page, '/admin (en)');
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
 });

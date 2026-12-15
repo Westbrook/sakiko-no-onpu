@@ -27,7 +27,9 @@ import '@en-reve/elements/define/toggle-group.js';
 import '@en-reve/elements/define/tooltip.js';
 
 import { registerOnpuElements } from '@sakiko/ui';
+import { defineOnpuAdminPage } from './admin-page.ts';
 import { defineOnpuAppShell } from './app-shell.ts';
 
 registerOnpuElements();
 defineOnpuAppShell();
+defineOnpuAdminPage();

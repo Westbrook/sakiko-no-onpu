@@ -1,3 +1,4 @@
+export * from './audit';
 export * from './coach';
 export * from './dag';
 export * from './fsrs';

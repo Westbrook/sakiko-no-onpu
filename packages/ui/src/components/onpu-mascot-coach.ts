@@ -270,9 +270,9 @@ export class OnpuMascotCoach extends LitElement {
       padding-block: 2px;
       padding-inline: 9px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: var(--onpu-lace-pink, #ffe8f3);
-      border: 1px solid rgba(245, 78, 162, 0.35);
-      color: var(--onpu-pink-strong, #c41d72);
+      background: #fff4fa;
+      border: 1px solid rgba(157, 23, 77, 0.3);
+      color: #9d174d;
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.74rem;
       font-weight: 800;

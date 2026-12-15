@@ -8,14 +8,26 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '../..');
 
 interface RenderPageModule {
-  renderPage: (options?: { locale?: 'ja' | 'en'; clientEntryUrl?: string }) => Promise<string>;
+  renderPage: (options?: {
+    locale?: 'ja' | 'en';
+    route?: 'app' | 'admin';
+    clientEntryUrl?: string;
+  }) => Promise<string>;
   resolveLocaleFromRequest: (request: Request) => 'ja' | 'en';
+  resolveRouteFromRequest: (request: Request) => 'app' | 'admin';
 }
 
 function isHtmlPageRequest(req: IncomingMessage): boolean {
   const url = req.url ?? '/';
   const pathname = url.split('?')[0] ?? '/';
-  if (pathname !== '/' && pathname !== '/index.html') return false;
+  if (
+    pathname !== '/' &&
+    pathname !== '/index.html' &&
+    pathname !== '/admin' &&
+    pathname !== '/admin/'
+  ) {
+    return false;
+  }
   const accept = req.headers.accept ?? '';
   return accept.includes('text/html') || accept.includes('*/*') || accept === '';
 }
@@ -65,8 +77,10 @@ function sakikoSsrPlugin(): Plugin {
           const mod = (await server.ssrLoadModule('/src/ssr/render-page.ts')) as RenderPageModule;
           const fetchReq = toFetchRequest(req);
           const locale = mod.resolveLocaleFromRequest(fetchReq);
+          const route = mod.resolveRouteFromRequest(fetchReq);
           const rawHtml = await mod.renderPage({
             locale,
+            route,
             clientEntryUrl: '/src/client.ts',
           });
           const html = await server.transformIndexHtml(req.url ?? '/', rawHtml);
@@ -97,8 +111,10 @@ function sakikoSsrPlugin(): Plugin {
           }
           const fetchReq = toFetchRequest(req);
           const locale = cachedMod.resolveLocaleFromRequest(fetchReq);
+          const route = cachedMod.resolveRouteFromRequest(fetchReq);
           const html = await cachedMod.renderPage({
             locale,
+            route,
             clientEntryUrl: readBuiltClientEntry(),
           });
           res.statusCode = 200;

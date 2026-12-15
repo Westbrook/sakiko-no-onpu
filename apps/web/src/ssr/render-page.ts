@@ -2,8 +2,11 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Locale } from '@sakiko/pedagogy';
 
+export type AppRoute = 'app' | 'admin';
+
 export interface RenderPageOptions {
   readonly locale?: Locale;
+  readonly route?: AppRoute;
   readonly clientEntryUrl?: string;
   readonly additionalHeadHtml?: string;
 }
@@ -83,6 +86,20 @@ export function resolveLocaleFromRequest(request: Request): Locale {
   return 'ja';
 }
 
+/**
+ * Resolve SSR route (`app` or `admin`) from the incoming request URL path.
+ */
+export function resolveRouteFromRequest(request: Request): AppRoute {
+  try {
+    const url = new URL(request.url);
+    const pathname = url.pathname.replace(/\/+$/, '') || '/';
+    if (pathname === '/admin') return 'admin';
+  } catch {
+    // ignore malformed URL
+  }
+  return 'app';
+}
+
 const BASE_DOCUMENT_CSS = `
 html {
   scroll-padding-top: 108px;
@@ -106,21 +123,29 @@ const ZEN_MARU_FONT_HEAD_HTML = [
 ].join('\n');
 
 /**
- * Render the complete SSR HTML document with Declarative Shadow DOM for `<onpu-app-shell>`.
+ * Render the complete SSR HTML document with Declarative Shadow DOM for
+ * `<onpu-app-shell>` (default) or `<onpu-admin-page>` (`route: 'admin'`).
  */
 export async function renderPage(options: RenderPageOptions = {}): Promise<string> {
   const locale: Locale = options.locale === 'en' ? 'en' : 'ja';
+  const route: AppRoute = options.route === 'admin' ? 'admin' : 'app';
   const clientEntryUrl = options.clientEntryUrl ?? '/src/client.ts';
   const runtime = await getSsrRuntime();
 
   const bodyHtml = await runtime.renderToString(
-    runtime.html`<onpu-app-shell initial-locale=${locale}></onpu-app-shell>`,
+    route === 'admin'
+      ? runtime.html`<onpu-admin-page initial-locale=${locale}></onpu-admin-page>`
+      : runtime.html`<onpu-app-shell initial-locale=${locale}></onpu-app-shell>`,
   );
 
   const pageTitle =
-    locale === 'ja'
-      ? '咲子の音符 — ぼうけんマップ＆B♭トランペット音楽クエスト'
-      : "Sakiko's Notes — Rhythm Quest & B♭ Trumpet Adventure";
+    route === 'admin'
+      ? locale === 'ja'
+        ? '咲子の音符 — カリキュラム品質・難易度レビュー (Admin)'
+        : "Sakiko's Notes — Curriculum & Difficulty Review (Admin)"
+      : locale === 'ja'
+        ? '咲子の音符 — ぼうけんマップ＆B♭トランペット音楽クエスト'
+        : "Sakiko's Notes — Rhythm Quest & B♭ Trumpet Adventure";
 
   return [
     '<!doctype html>',
@@ -159,10 +184,11 @@ export async function renderPage(options: RenderPageOptions = {}): Promise<strin
  */
 export async function handleSsrRequest(
   request: Request,
-  options: Omit<RenderPageOptions, 'locale'> = {},
+  options: Omit<RenderPageOptions, 'locale' | 'route'> = {},
 ): Promise<Response> {
   const locale = resolveLocaleFromRequest(request);
-  const documentHtml = await renderPage({ ...options, locale });
+  const route = resolveRouteFromRequest(request);
+  const documentHtml = await renderPage({ ...options, locale, route });
   return new Response(documentHtml, {
     status: 200,
     headers: {

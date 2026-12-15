@@ -2381,6 +2381,34 @@ export class OnpuAppShell extends LitElement {
       overflow-wrap: anywhere;
     }
 
+    .admin-settings-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1.5px solid var(--onpu-border, #f2d8e6);
+      background: var(--onpu-surface, #ffffff);
+      color: var(--onpu-orchid-strong, #6930c3);
+      font-size: 0.84rem;
+      font-weight: 800;
+      text-decoration: none;
+      white-space: nowrap;
+      transition:
+        border-color var(--onpu-duration-fast, 160ms) var(--onpu-ease-out, ease-out),
+        background-color var(--onpu-duration-fast, 160ms) var(--onpu-ease-out, ease-out);
+    }
+
+    .admin-settings-link:hover {
+      border-color: var(--onpu-orchid-strong, #6930c3);
+      background: var(--onpu-brick-lavender, #f7f1ff);
+    }
+
+    .admin-settings-link:focus-visible {
+      outline: 3px solid var(--onpu-orchid-strong, #6930c3);
+      outline-offset: 2px;
+    }
+
     /* Floating Pipon Coach Overlay (never takes vertical layout flow) */
     .pipon-float-layer {
       position: fixed;
@@ -5268,6 +5296,30 @@ export class OnpuAppShell extends LitElement {
               <en-button variant="secondary" @click=${this.handleImportTrigger}>
                 ${locale === 'ja' ? '読み込み' : 'Import'}
               </en-button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-label">
+                ${locale === 'ja' ? 'カリキュラム品質レビュー (Admin)' : 'Curriculum Quality Review (Admin)'}
+              </div>
+              <div class="setting-desc">
+                ${
+                  locale === 'ja'
+                    ? '全ワールド・全ステージの楽譜・品質・難易度推移を一括確認'
+                    : 'Inspect every world and stage for content, quality, and difficulty progression'
+                }
+              </div>
+            </div>
+            <div class="setting-control">
+              <a
+                class="admin-settings-link"
+                data-testid="settings-admin-link"
+                href=${locale === 'en' ? '/admin?lang=en' : '/admin'}
+              >
+                ${locale === 'ja' ? 'レビューを開く' : 'Open Review'}
+              </a>
             </div>
           </div>
 

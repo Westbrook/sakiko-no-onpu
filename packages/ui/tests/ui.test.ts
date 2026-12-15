@@ -332,12 +332,12 @@ describe('@sakiko/ui theme & store contracts', () => {
 });
 
 describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
-  it('renders all 10 custom <onpu-*> elements and en-reve elements via @en-reve/ssr with DSD and zero browser globals', async () => {
+  it('renders all 11 custom <onpu-*> elements and en-reve elements via @en-reve/ssr with DSD and zero browser globals', async () => {
     const { html } = await import('lit');
     const { renderToString } = await import('@en-reve/ssr');
     const { ONPU_ELEMENT_TAGS } = await import('../src/define.ts');
 
-    expect(ONPU_ELEMENT_TAGS).toHaveLength(10);
+    expect(ONPU_ELEMENT_TAGS).toHaveLength(11);
 
     const pack = createFixturePack();
     const sampleRuby: RubyText = {
@@ -528,12 +528,16 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
           accuracy-percent="84"
           ?has-recording=${true}
         ></onpu-take-review-bar>
+        <onpu-admin-review
+          locale="en"
+          .pack=${pack}
+        ></onpu-admin-review>
       </div>
     `);
 
     const doc = parseFragment(rendered) as unknown as AstNode;
 
-    // Verify Declarative Shadow DOM emitted for en-reve and all 10 onpu-* components
+    // Verify Declarative Shadow DOM emitted for en-reve and all 11 onpu-* components
     expect(hasDeclarativeShadowRoot(doc, 'en-button')).toBe(true);
     for (const tag of ONPU_ELEMENT_TAGS) {
       expect(hasDeclarativeShadowRoot(doc, tag)).toBe(true);

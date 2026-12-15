@@ -1,4 +1,10 @@
 export {
+  defineOnpuAdminReview,
+  type OnpuAdminListenDetail,
+  type OnpuAdminLocaleChangeDetail,
+  OnpuAdminReview,
+} from './components/onpu-admin-review.ts';
+export {
   defineOnpuMascotCoach,
   type MascotMood,
   type OnpuCoachDismissDetail,
@@ -86,6 +92,7 @@ export {
   PRISM_FANFARE_PALETTE,
 } from './theme.ts';
 
+import { defineOnpuAdminReview } from './components/onpu-admin-review.ts';
 import { defineOnpuMascotCoach } from './components/onpu-mascot-coach.ts';
 import { defineOnpuPitchRibbon } from './components/onpu-pitch-ribbon.ts';
 import { defineOnpuPrismEmblem } from './components/onpu-prism-emblem.ts';
@@ -108,6 +115,7 @@ export const ONPU_ELEMENT_TAGS = [
   'onpu-quest-map',
   'onpu-victory-curtain',
   'onpu-take-review-bar',
+  'onpu-admin-review',
 ] as const;
 
 /**
@@ -125,4 +133,5 @@ export function registerOnpuElements(): void {
   defineOnpuQuestMap();
   defineOnpuVictoryCurtain();
   defineOnpuTakeReviewBar();
+  defineOnpuAdminReview();
 }
