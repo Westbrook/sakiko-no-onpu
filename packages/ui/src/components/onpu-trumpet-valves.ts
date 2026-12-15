@@ -48,6 +48,7 @@ export class OnpuTrumpetValves extends LitElement {
     targetMidi: { type: Number, attribute: 'target-midi' },
     partialIndex: { type: Number, attribute: 'partial-index' },
     showConcertBadge: { type: Boolean, attribute: 'show-concert-badge' },
+    showFingerings: { type: Boolean, attribute: 'show-fingerings' },
     concertPitchHz: { type: Number, attribute: 'concert-pitch-hz' },
     disabled: { type: Boolean, reflect: true },
   };
@@ -57,6 +58,7 @@ export class OnpuTrumpetValves extends LitElement {
   declare targetMidi: number | null;
   declare partialIndex: number;
   declare showConcertBadge: boolean;
+  declare showFingerings: boolean;
   declare concertPitchHz: 442 | 440;
   declare disabled: boolean;
 
@@ -69,6 +71,7 @@ export class OnpuTrumpetValves extends LitElement {
     this.targetMidi = null;
     this.partialIndex = 0;
     this.showConcertBadge = true;
+    this.showFingerings = true;
     this.concertPitchHz = 442;
     this.disabled = false;
   }
@@ -491,9 +494,15 @@ export class OnpuTrumpetValves extends LitElement {
                   : '—'
               }
             </span>
-            <span class="combo-badge" data-match=${matchesTarget ? 'true' : 'false'}>
-              ${isJa ? `運指 ${label}` : `Valves ${label}`}
-            </span>
+            ${
+              this.showFingerings
+                ? html`
+                  <span class="combo-badge" data-match=${matchesTarget ? 'true' : 'false'}>
+                    ${isJa ? `運指 ${label}` : `Valves ${label}`}
+                  </span>
+                `
+                : null
+            }
           </div>
 
           ${
@@ -511,7 +520,8 @@ export class OnpuTrumpetValves extends LitElement {
         <div class="pistons">
           ${pistons.map(({ valve, keys }) => {
             const isPressed = this.pressedValves.includes(valve);
-            const isTarget = targetFingering?.valves.includes(valve) ?? false;
+            const isTarget =
+              this.showFingerings && (targetFingering?.valves.includes(valve) ?? false);
             return html`
               <button
                 type="button"

@@ -1,5 +1,6 @@
 import { PRISM_FANFARE_PACK, PRISM_RHYTHM_ETUDES } from '@sakiko/content-prism-fanfare';
 import {
+  buildDeterministicCoaching,
   buildScoreTimeline,
   type ExerciseSpec,
   type FsrsRating,
@@ -7,6 +8,8 @@ import {
   type Locale,
   type PracticeModality,
   type RubyText,
+  resolveExerciseCoachTip,
+  resolveStageStoryBeat,
   type ScoreTimelineEvent,
   summarizeTakeBreakdown,
   type ThroughLineStage,
@@ -2979,6 +2982,7 @@ export class OnpuAppShell extends LitElement {
       retryCount: this.retryCount,
       usedSubdivisionAssist: this.store.showRhythmSyllables.get(),
       useMic: modality === 'trumpet-mic' || (modality === 'clap-read' && this.useMicInClapMode),
+      showFingerings: this.store.showFingerings.get(),
     });
   }
 
@@ -3692,7 +3696,10 @@ export class OnpuAppShell extends LitElement {
     `;
   }
 
-  private resolveLiveMascotState(exercise: ExerciseSpec | null): {
+  private resolveLiveMascotState(
+    exercise: ExerciseSpec | null,
+    showFingerings: boolean,
+  ): {
     mood: MascotMood;
     message: RubyText | string;
     badgeJa: string;
@@ -3732,7 +3739,7 @@ export class OnpuAppShell extends LitElement {
     }
     return {
       mood: 'idle',
-      message: exercise?.coachTip ?? PLAYING_PIP_MSG_RUBY,
+      message: exercise ? resolveExerciseCoachTip(exercise, showFingerings) : PLAYING_PIP_MSG_RUBY,
       badgeJa: 'ピポンのヒント',
       badgeEn: 'Pipon Tip',
     };
@@ -3991,11 +3998,12 @@ export class OnpuAppShell extends LitElement {
                 .evaluations=${this.lastTake?.diagnostics.evaluations ?? []}
                 .selectedEventIndex=${reviewTake ? this.selectedReviewEventIndex : null}
                 .highlightMeasureIndex=${reviewHighlightMeasureIndex}
-                .accessibleSummary=${
-                  locale === 'ja'
-                    ? `${exercise.title.ja}、${exercise.meter.beats}/${exercise.meter.beatType}拍子、テンポ${effectiveBpm}。${exercise.coachTip.ja}`
-                    : `${exercise.title.en}, ${exercise.meter.beats}/${exercise.meter.beatType} meter, ${effectiveBpm} BPM. ${exercise.coachTip.en}`
-                }
+                .accessibleSummary=${(() => {
+                  const coachTip = resolveExerciseCoachTip(exercise, showFingerings);
+                  return locale === 'ja'
+                    ? `${exercise.title.ja}、${exercise.meter.beats}/${exercise.meter.beatType}拍子、テンポ${effectiveBpm}。${coachTip.ja}`
+                    : `${exercise.title.en}, ${exercise.meter.beats}/${exercise.meter.beatType} meter, ${effectiveBpm} BPM. ${coachTip.en}`;
+                })()}
                 @onpu-event-select=${(e: CustomEvent<OnpuEventSelectDetail>) => {
                   this.selectedReviewEventIndex = e.detail.eventIndex;
                   this.playUiPop();
@@ -4173,7 +4181,12 @@ export class OnpuAppShell extends LitElement {
         <!-- Interactive Modality Performance Surface / In-Stage Record Review Deck -->
         <section
           class="modality-deck"
-          data-split=${!showReviewBar && (modality === 'trumpet-mic' || modality === 'silent-valve') ? 'true' : 'false'}
+          data-split=${
+            !showReviewBar &&
+            ((modality === 'trumpet-mic' && showFingerings) || modality === 'silent-valve')
+              ? 'true'
+              : 'false'
+          }
         >
           ${
             showReviewBar && reviewTake
@@ -4182,6 +4195,7 @@ export class OnpuAppShell extends LitElement {
                   data-testid="take-review-bar"
                   .locale=${locale}
                   .furigana=${furigana}
+                  .showFingerings=${showFingerings}
                   .evaluations=${reviewTake.diagnostics.evaluations}
                   .selectedEventIndex=${this.selectedReviewEventIndex}
                   .stars=${this.lastTakeReward?.stars ?? 0}
@@ -4232,18 +4246,26 @@ export class OnpuAppShell extends LitElement {
                       .stabilityProgress=${this.telemetry.stabilityProgress}
                       .concertPitchHz=${concertPitchHz}
                       .showConcertBadge=${showConcertBadge}
+                      .showFingerings=${showFingerings}
                       .toleranceCents=${stageNum <= 3 ? 35 : 20}
                     ></onpu-pitch-ribbon>
 
-                    <onpu-trumpet-valves
-                      data-testid="trumpet-valves"
-                      .locale=${locale}
-                      .pressedValves=${this.pressedValves}
-                      .targetMidi=${this.telemetry.targetWrittenMidi}
-                      .showConcertBadge=${showConcertBadge}
-                      .concertPitchHz=${concertPitchHz}
-                      @onpu-valves-change=${this.handleValvesChange}
-                    ></onpu-trumpet-valves>
+                    ${
+                      showFingerings
+                        ? html`
+                          <onpu-trumpet-valves
+                            data-testid="trumpet-valves"
+                            .locale=${locale}
+                            .pressedValves=${this.pressedValves}
+                            .targetMidi=${this.telemetry.targetWrittenMidi}
+                            .showConcertBadge=${showConcertBadge}
+                            .showFingerings=${showFingerings}
+                            .concertPitchHz=${concertPitchHz}
+                            @onpu-valves-change=${this.handleValvesChange}
+                          ></onpu-trumpet-valves>
+                        `
+                        : nothing
+                    }
                   `
                   : html`
                     <onpu-trumpet-valves
@@ -4252,6 +4274,7 @@ export class OnpuAppShell extends LitElement {
                       .pressedValves=${this.pressedValves}
                       .targetMidi=${this.telemetry.targetWrittenMidi}
                       .showConcertBadge=${showConcertBadge}
+                      .showFingerings=${showFingerings}
                       .concertPitchHz=${concertPitchHz}
                       @onpu-valves-change=${this.handleValvesChange}
                     ></onpu-trumpet-valves>
@@ -4304,6 +4327,7 @@ export class OnpuAppShell extends LitElement {
                     canAdvance,
                     locale,
                     furigana,
+                    showFingerings,
                   )}
                 </div>
               </div>
@@ -4320,10 +4344,15 @@ export class OnpuAppShell extends LitElement {
     canAdvanceStage: boolean,
     locale: Locale,
     furigana: boolean,
+    showFingerings: boolean,
   ) {
     const diag = result.diagnostics;
     const badge = ratingBadgeInfo(diag.suggestedRating, locale);
     const pct = Math.round(diag.accuracyScore * 100);
+    const coaching =
+      !showFingerings || result.coaching.source === 'deterministic'
+        ? buildDeterministicCoaching(diag, { showFingerings })
+        : result.coaching;
 
     return html`
       <onpu-victory-curtain
@@ -4338,12 +4367,12 @@ export class OnpuAppShell extends LitElement {
         .meanCentsOffset=${diag.meanCentsOffset}
         .ratingLabel=${badge.label}
         .ratingVariant=${badge.variant}
-        .headline=${result.coaching.headline}
-        .advice=${result.coaching.advice}
-        .nextStep=${result.coaching.nextStep}
+        .headline=${coaching.headline}
+        .advice=${coaching.advice}
+        .nextStep=${coaching.nextStep}
         .needsMicroRepair=${diag.needsMicroRepair}
         .canAdvanceStage=${canAdvanceStage}
-        .aiPowered=${result.coaching.source === 'browser-ai'}
+        .aiPowered=${coaching.source === 'browser-ai'}
         .isNewBest=${reward?.isNewBestStars ?? false}
         .evaluations=${diag.evaluations}
         @onpu-victory-review=${this.handleDismissVictory}
@@ -4885,8 +4914,8 @@ export class OnpuAppShell extends LitElement {
               <div class="setting-desc">
                 ${
                   locale === 'ja'
-                    ? '音符の上にピストン番号（0 / 1 / 1-2）を表示'
-                    : 'Valve numbers above notes on the staff'
+                    ? '譜面・チューナー・ピポンのヒントに運指番号を表示'
+                    : 'Valve numbers on the staff, tuner, and Pipon tips'
                 }
               </div>
             </div>
@@ -5177,13 +5206,14 @@ export class OnpuAppShell extends LitElement {
       activeExercise: exercise,
       songStarsMap,
       dismissedTipIds,
+      showFingerings,
     } = this.storeView.value;
 
     if (this.inStage) {
       if (!exercise) return nothing;
       const tipId = `stage-${exercise.id}`;
       if (dismissedTipIds.includes(tipId)) return nothing;
-      const mascot = this.resolveLiveMascotState(exercise);
+      const mascot = this.resolveLiveMascotState(exercise, showFingerings);
       return html`
         <div class="pipon-float-layer" data-testid="pipon-float-layer">
           <onpu-mascot-coach
@@ -5218,7 +5248,13 @@ export class OnpuAppShell extends LitElement {
             mood=${currentStageStars.best >= 3 ? 'celebrating' : 'cheering'}
             .locale=${locale}
             .furigana=${furigana}
-            .message=${stageSpec?.storyBeat ?? (locale === 'ja' ? 'ステージをタップして音楽の旅に出発しよう！' : 'Tap a stage stone to jump into the music!')}
+            .message=${
+              stageSpec
+                ? resolveStageStoryBeat(stageSpec, showFingerings)
+                : locale === 'ja'
+                  ? 'ステージをタップして音楽の旅に出発しよう！'
+                  : 'Tap a stage stone to jump into the music!'
+            }
             badge-text=${locale === 'ja' ? `ステージ ${stageNum}` : `Stage ${stageNum}`}
             @onpu-coach-dismiss=${this.handleDismissTip}
           ></onpu-mascot-coach>

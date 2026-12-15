@@ -1084,4 +1084,92 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
   });
+
+  test('hides and restores all fingering hints (Pipon tip, pitch ribbon valve chip, trumpet valves panel, and score lane) via Show Fingerings across desktop, tablet, and mobile', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+    const viewports = [
+      { label: 'desktop', width: 1440, height: 900 },
+      { label: 'tablet', width: 820, height: 1180 },
+      { label: 'mobile', width: 390, height: 844 },
+    ] as const;
+
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/?lang=en');
+      await waitForHydratedScore(page, 'map-score-preview');
+
+      // Launch Stage 1 into Focused Game Arena and switch Practice Mode to Trumpet (trumpet-mic)
+      await page.locator('[data-testid="map-play-cta"]').click();
+      await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
+      await waitForHydratedScore(page, 'score-stage');
+
+      const modalitySwitch = page.locator('[data-testid="modality-switch"]');
+      await modalitySwitch.scrollIntoViewIfNeeded();
+      await modalitySwitch.locator('en-segmented-item[value="trumpet-mic"]').click();
+      await waitForHydratedScore(page, 'score-stage');
+
+      const piponText = page.locator(
+        'onpu-mascot-coach[floating] .message-text onpu-ruby-text span',
+      );
+      const pitchRibbon = page.locator('[data-testid="pitch-ribbon"]');
+      const valveChip = pitchRibbon.locator('.valve-chip');
+      const trumpetValves = page.locator('[data-testid="trumpet-valves"]');
+      const fingeringLane = page.locator(
+        'onpu-score-stage[data-testid="score-stage"] .lane-fingering',
+      );
+      const modalityDeck = page.locator('section.modality-deck');
+
+      // Default (Show Fingerings ON): Pipon tip includes (open 0) and (1-2), tuner shows valve chip, valves panel & score lane visible
+      await expect(piponText).toContainText('(open 0)');
+      await expect(piponText).toContainText('(1-2)');
+      await expect(valveChip).toBeVisible();
+      await expect(trumpetValves).toBeVisible();
+      await expect(modalityDeck).toHaveAttribute('data-split', 'true');
+      expect(
+        await fingeringLane.count(),
+        `${vp.label}: score stage should show fingering lane labels when Show Fingerings is ON`,
+      ).toBeGreaterThan(0);
+
+      // Open Settings, toggle Show Fingerings OFF, close Settings
+      await page.locator('[data-testid="settings-button"]').click();
+      const dialog = page.locator('[data-testid="settings-dialog"]');
+      await expect(dialog).toHaveAttribute('open', '');
+      const fingeringsSwitch = dialog.locator('[data-testid="setting-fingerings"]');
+      await fingeringsSwitch.scrollIntoViewIfNeeded();
+      await fingeringsSwitch.click();
+      await dialog.locator('en-button[variant="primary"]', { hasText: 'Close' }).click();
+      await expect(dialog.locator('dialog')).not.toBeVisible();
+
+      // Immediately after toggling OFF: Pipon tip omits (open 0)/(1-2), pitch ribbon hides .valve-chip, valves panel hidden & deck collapses, score hides lane labels
+      await expect(piponText).toHaveText(
+        'Just two friendly notes—written C4 and E4. Blow a warm, steady airstream!',
+      );
+      await expect(piponText).not.toContainText('(open 0)');
+      await expect(piponText).not.toContainText('(1-2)');
+      await expect(valveChip).toHaveCount(0);
+      await expect(trumpetValves).toHaveCount(0);
+      await expect(modalityDeck).toHaveAttribute('data-split', 'false');
+      await expect(fingeringLane).toHaveCount(0);
+
+      // Toggle Show Fingerings back ON and confirm all fingering hints reappear cleanly
+      await page.locator('[data-testid="settings-button"]').click();
+      await expect(dialog).toHaveAttribute('open', '');
+      await fingeringsSwitch.scrollIntoViewIfNeeded();
+      await fingeringsSwitch.click();
+      await dialog.locator('en-button[variant="primary"]', { hasText: 'Close' }).click();
+      await expect(dialog.locator('dialog')).not.toBeVisible();
+
+      await expect(piponText).toContainText('(open 0)');
+      await expect(piponText).toContainText('(1-2)');
+      await expect(valveChip).toBeVisible();
+      await expect(trumpetValves).toBeVisible();
+      await expect(modalityDeck).toHaveAttribute('data-split', 'true');
+      await expect.poll(async () => fingeringLane.count()).toBeGreaterThan(0);
+    }
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
 });

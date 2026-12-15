@@ -136,6 +136,10 @@ export const SPARKLING_PRISM_MARCH: ThroughLineSong = {
           ],
           'Ride the march pulse using just C4 (0) and E4 (1-2)',
         ),
+        subtitleNoFingerings: rubyText(
+          [{ text: 'ドとミの2' }, { text: '音', rt: 'おん' }, { text: 'だけでマーチにのろう' }],
+          'Ride the march pulse using just C4 and E4',
+        ),
         pillar: 'trumpet-pitch',
         runner: 'trumpet-play',
         modalities: ['trumpet-mic', 'silent-valve'],
@@ -160,6 +164,20 @@ export const SPARKLING_PRISM_MARCH: ThroughLineSong = {
             { text: 'B♭・開放0）とミ（1-2）だけ！まっすぐあたたかい息で吹いてみよう。' },
           ],
           'Just two friendly notes—written C4 (open 0) and E4 (1-2). Blow a warm, steady airstream!',
+        ),
+        coachTipNoFingerings: rubyText(
+          [
+            { text: 'まずは' },
+            MUSIC_RUBY.kifu,
+            { text: 'のド（' },
+            MUSIC_RUBY.jitsuon,
+            { text: 'B♭）とミだけ！まっすぐあたたかい' },
+            { text: '息', rt: 'いき' },
+            { text: 'で' },
+            { text: '吹', rt: 'ふ' },
+            { text: 'いてみよう。' },
+          ],
+          'Just two friendly notes—written C4 and E4. Blow a warm, steady airstream!',
         ),
         scoreHtml: `<music-staff instrument="trumpet" clef="treble" key="C" meter="4/4">
   <music-measure meter="4/4">
@@ -281,6 +299,20 @@ export const SPARKLING_PRISM_MARCH: ThroughLineSong = {
             { text: ' 1-3）は少し高めになりやすいよ。口元をリラックスしてあたたかい音にしよう！' },
           ],
           'Written D4 (valves 1-3) likes to run slightly sharp—keep your embouchure relaxed and warm!',
+        ),
+        coachTipNoFingerings: rubyText(
+          [
+            { text: 'レ（D4）は' },
+            { text: '少', rt: 'すこ' },
+            { text: 'し' },
+            { text: '高', rt: 'たか' },
+            { text: 'めになりやすいよ。' },
+            { text: '口元', rt: 'くちもと' },
+            { text: 'をリラックスしてあたたかい' },
+            { text: '音', rt: 'おと' },
+            { text: 'にしよう！' },
+          ],
+          'Written D4 likes to run slightly sharp—keep your embouchure relaxed and blow warm, steady air!',
         ),
         scoreHtml: `<music-staff instrument="trumpet" clef="treble" key="C" meter="4/4">
   <music-measure meter="4/4">
@@ -408,6 +440,24 @@ export const SPARKLING_PRISM_MARCH: ThroughLineSong = {
             },
           ],
           'Climb one step at a time from C4 to G4—valve 1 for F4, then open (0) for a bright G4!',
+        ),
+        coachTipNoFingerings: rubyText(
+          [
+            { text: 'ド→レ→ミ→ファ→ソと1' },
+            { text: '音', rt: 'おん' },
+            { text: 'ずつ' },
+            { text: '階段', rt: 'かいだん' },
+            { text: 'をのぼろう！' },
+            { text: '息', rt: 'いき' },
+            { text: 'のスピードをなめらかに' },
+            { text: '上', rt: 'あ' },
+            { text: 'げて、ソまで' },
+            { text: '明', rt: 'あか' },
+            { text: 'るく' },
+            { text: '響', rt: 'ひび' },
+            { text: 'かせよう。' },
+          ],
+          'Climb one smooth step at a time from C4 to G4—guide your airstream gently upward for a bright G4!',
         ),
         scoreHtml: `<music-staff instrument="trumpet" clef="treble" key="C" meter="4/4">
   <music-measure meter="4/4">

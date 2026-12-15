@@ -5,6 +5,9 @@ import {
   parsePitchName,
   parseScoreHtml,
   type RubyText,
+  resolveExerciseCoachTip,
+  resolveExerciseSubtitle,
+  resolveStageStoryBeat,
   validateContentPack,
 } from '@sakiko/pedagogy';
 import { describe, expect, it } from 'vitest';
@@ -176,6 +179,12 @@ describe('@sakiko/content-prism-fanfare pack validation', () => {
       for (const stage of song.stages) {
         assertBilingualRubyText(stage.name, `${song.id}.s${stage.stage}.name`);
         assertBilingualRubyText(stage.storyBeat, `${song.id}.s${stage.stage}.storyBeat`);
+        if (stage.storyBeatNoFingerings) {
+          assertBilingualRubyText(
+            stage.storyBeatNoFingerings,
+            `${song.id}.s${stage.stage}.storyBeatNoFingerings`,
+          );
+        }
       }
     }
 
@@ -189,8 +198,90 @@ describe('@sakiko/content-prism-fanfare pack validation', () => {
       if (ex.subtitle) {
         assertBilingualRubyText(ex.subtitle, `${ex.id}.subtitle`);
       }
+      if (ex.subtitleNoFingerings) {
+        assertBilingualRubyText(ex.subtitleNoFingerings, `${ex.id}.subtitleNoFingerings`);
+      }
       assertBilingualRubyText(ex.coachTip, `${ex.id}.coachTip`);
+      if (ex.coachTipNoFingerings) {
+        assertBilingualRubyText(ex.coachTipNoFingerings, `${ex.id}.coachTipNoFingerings`);
+      }
     }
+  });
+
+  it('never leaks trumpet valve numbers or fingering terms in resolved copy when showFingerings is false', () => {
+    const forbiddenJa = [
+      '1-2',
+      '1-3',
+      '2-3',
+      '1-2-3',
+      '（0）',
+      '（1）',
+      '（2）',
+      '(0)',
+      '(1)',
+      '(2)',
+      '開放',
+      '運指',
+      'ピストン',
+      '1番、',
+      '・1番',
+    ] as const;
+
+    const forbiddenEn = [
+      '1-2',
+      '1-3',
+      '2-3',
+      '1-2-3',
+      '(0)',
+      '(1)',
+      '(2)',
+      'open 0',
+      'open (0)',
+      'open-valve',
+      'open high',
+      'valves',
+      'valve',
+      'fingering',
+    ] as const;
+
+    const assertNoValveLeak = (value: RubyText, label: string): void => {
+      assertBilingualRubyText(value, label);
+      for (const token of forbiddenJa) {
+        expect(value.ja, `${label}.ja should not contain "${token}"`).not.toContain(token);
+      }
+      const lowerEn = value.en.toLowerCase();
+      for (const token of forbiddenEn) {
+        expect(lowerEn, `${label}.en should not contain "${token}"`).not.toContain(token);
+      }
+    };
+
+    for (const song of PRISM_THROUGH_LINES) {
+      for (const stage of song.stages) {
+        assertNoValveLeak(
+          resolveStageStoryBeat(stage, false),
+          `${song.id}.s${stage.stage}.storyBeat`,
+        );
+      }
+    }
+
+    for (const ex of getAllPackExercises(PRISM_FANFARE_PACK)) {
+      assertNoValveLeak(resolveExerciseCoachTip(ex, false), `${ex.id}.coachTip`);
+      const resolvedSubtitle = resolveExerciseSubtitle(ex, false);
+      if (resolvedSubtitle) {
+        assertNoValveLeak(resolvedSubtitle, `${ex.id}.subtitle`);
+      }
+    }
+
+    // Spot-check Stage 1 trumpet in Sparkling Prism March
+    const marchStage1Trumpet = PRISM_THROUGH_LINES[0].stages[0].trumpetExercise;
+    expect(resolveExerciseCoachTip(marchStage1Trumpet, true).en).toContain('(open 0)');
+    expect(resolveExerciseCoachTip(marchStage1Trumpet, true).en).toContain('(1-2)');
+    expect(resolveExerciseCoachTip(marchStage1Trumpet, false).en).toBe(
+      'Just two friendly notes—written C4 and E4. Blow a warm, steady airstream!',
+    );
+    expect(resolveExerciseSubtitle(marchStage1Trumpet, false)?.en).toBe(
+      'Ride the march pulse using just C4 and E4',
+    );
   });
 
   it('exports a cohesive light-mode-first Prism theme palette with @en-reve token mappings', () => {

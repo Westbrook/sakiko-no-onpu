@@ -99,6 +99,7 @@ export interface ExerciseSpec {
   readonly id: string;
   readonly title: RubyText;
   readonly subtitle?: RubyText;
+  readonly subtitleNoFingerings?: RubyText;
   readonly pillar: SkillPillar;
   readonly runner: ExerciseRunnerKind;
   readonly modalities: readonly PracticeModality[];
@@ -118,6 +119,7 @@ export interface ExerciseSpec {
   readonly rhythmCountsEn?: readonly string[];
   readonly disappearingMetronome?: DisappearingMetronomeConfig;
   readonly coachTip: RubyText;
+  readonly coachTipNoFingerings?: RubyText;
   readonly minWrittenPitch?: string;
   readonly maxWrittenPitch?: string;
 }
@@ -126,6 +128,7 @@ export interface ThroughLineStageSpec {
   readonly stage: ThroughLineStage;
   readonly name: RubyText;
   readonly storyBeat: RubyText;
+  readonly storyBeatNoFingerings?: RubyText;
   /** Mandatory horn-free rhythm-clapping / score-reading exercise for this stage. */
   readonly rhythmExercise: ExerciseSpec;
   /** Pitched trumpet / silent-valve exercise for this stage. */

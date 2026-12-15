@@ -5,13 +5,49 @@ import {
 } from './transposition';
 import type {
   DiagnosticTag,
+  ExerciseSpec,
   Locale,
   NoteEvaluation,
   NoteEvaluationStatus,
   RubySegment,
   RubyText,
   SessionDiagnostics,
+  ThroughLineStageSpec,
 } from './types';
+
+export interface CoachingOptions {
+  /** Whether trumpet valve numbers and fingering guidance may appear in coaching text and badges. Defaults to `true`. */
+  readonly showFingerings?: boolean;
+}
+
+/**
+ * Resolve an exercise's coach tip respecting the learner's `showFingerings` preference.
+ */
+export function resolveExerciseCoachTip(exercise: ExerciseSpec, showFingerings: boolean): RubyText {
+  return showFingerings ? exercise.coachTip : (exercise.coachTipNoFingerings ?? exercise.coachTip);
+}
+
+/**
+ * Resolve an exercise's optional subtitle respecting the learner's `showFingerings` preference.
+ */
+export function resolveExerciseSubtitle(
+  exercise: ExerciseSpec,
+  showFingerings: boolean,
+): RubyText | undefined {
+  return showFingerings ? exercise.subtitle : (exercise.subtitleNoFingerings ?? exercise.subtitle);
+}
+
+/**
+ * Resolve a Through-Line stage story beat respecting the learner's `showFingerings` preference.
+ */
+export function resolveStageStoryBeat(
+  stageSpec: ThroughLineStageSpec,
+  showFingerings: boolean,
+): RubyText {
+  return showFingerings
+    ? stageSpec.storyBeat
+    : (stageSpec.storyBeatNoFingerings ?? stageSpec.storyBeat);
+}
 
 export interface CoachingMessage {
   readonly headline: RubyText;
@@ -840,11 +876,167 @@ const DIAGNOSTIC_COPY: Readonly<Record<DiagnosticTag, TagCopyEntry>> = {
   },
 };
 
+const DIAGNOSTIC_COPY_NO_FINGERINGS: Readonly<Partial<Record<DiagnosticTag, TagCopyEntry>>> = {
+  'wrong-harmonic-partial': {
+    headline: {
+      ja: '息のスピードで狙った倍音に合わせよう！',
+      jaRuby: [
+        { text: '息', rt: 'いき' },
+        { text: 'のスピードで' },
+        { text: '狙', rt: 'ねら' },
+        { text: 'った' },
+        { text: '倍音', rt: 'ばいおん' },
+        { text: 'に' },
+        { text: '合', rt: 'あ' },
+        { text: 'わせよう！' },
+      ],
+      en: 'Aim your airstream right into the target partial!',
+    },
+    advice: {
+      ja: '上か下の倍音（ドとソ、ミとラなど）に入ったよ。吹く前に頭の中で音の高さを歌って、息のスピードで高さをねらってみよう！',
+      jaRuby: [
+        { text: '上', rt: 'うえ' },
+        { text: 'か' },
+        { text: '下', rt: 'した' },
+        { text: 'の' },
+        { text: '倍音', rt: 'ばいおん' },
+        { text: '（ドとソ、ミとラなど）に' },
+        { text: '入', rt: 'はい' },
+        { text: 'ったよ。' },
+        { text: '吹', rt: 'ふ' },
+        { text: 'く' },
+        { text: '前', rt: 'まえ' },
+        { text: 'に' },
+        { text: '頭', rt: 'あたま' },
+        { text: 'の' },
+        { text: '中', rt: 'なか' },
+        { text: 'で' },
+        { text: '音', rt: 'おと' },
+        { text: 'の' },
+        { text: '高', rt: 'たか' },
+        { text: 'さを' },
+        { text: '歌', rt: 'うた' },
+        { text: 'って、' },
+        { text: '息', rt: 'いき' },
+        { text: 'のスピードで' },
+        { text: '高', rt: 'たか' },
+        { text: 'さをねらってみよう！' },
+      ],
+      en: 'The horn slotted into a neighboring partial (like C4 vs G4). Hear the exact pitch in your head and shape your airstream before blowing!',
+    },
+    nextStep: DIAGNOSTIC_COPY['wrong-harmonic-partial'].nextStep,
+  },
+  'd4-1-3-sharp-tendency': {
+    headline: {
+      ja: 'レ（D4）をゆったり息で真ん中に！',
+      jaRuby: [
+        { text: 'レ（D4）をゆったり' },
+        { text: '息', rt: 'いき' },
+        { text: 'で' },
+        { text: '真', rt: 'ま' },
+        { text: 'ん' },
+        { text: '中', rt: 'なか' },
+        { text: 'に！' },
+      ],
+      en: 'Relax D4 down into the sweet spot!',
+    },
+    advice: {
+      ja: 'トランペットの低いレ（D4）は楽器のしくみで少し高くなりやすいんだ。口元をリラックスして温かい息で響かせると、キラキラ澄んだ音程になるよ！',
+      jaRuby: [
+        { text: 'トランペットの' },
+        { text: '低', rt: 'ひく' },
+        { text: 'いレ（D4）は' },
+        { text: '楽器', rt: 'がっき' },
+        { text: 'のしくみで' },
+        { text: '少', rt: 'すこ' },
+        { text: 'し' },
+        { text: '高', rt: 'たか' },
+        { text: 'くなりやすいんだ。' },
+        { text: '口元', rt: 'くちもと' },
+        { text: 'をリラックスして' },
+        { text: '温', rt: 'あたた' },
+        { text: 'かい' },
+        { text: '息', rt: 'いき' },
+        { text: 'で' },
+        { text: '響', rt: 'ひび' },
+        { text: 'かせると、キラキラ' },
+        { text: '澄', rt: 'す' },
+        { text: 'んだ' },
+        { text: '音程', rt: 'おんてい' },
+        { text: 'になるよ！' },
+      ],
+      en: 'Written D4 naturally runs slightly sharp on B-flat trumpet. Keep your embouchure relaxed and blow warm, steady air to settle right into tune!',
+    },
+    nextStep: DIAGNOSTIC_COPY['d4-1-3-sharp-tendency'].nextStep,
+  },
+  'in-bar-accidental-slip': {
+    headline: DIAGNOSTIC_COPY['in-bar-accidental-slip'].headline,
+    advice: {
+      ja: '♯や♭がついた音は、その小節の終わりまでずっと有効だよ。お手本の響きを耳で確かめて、半音の高さに気をつけて吹いてみよう！',
+      jaRuby: [
+        { text: '♯や♭がついた' },
+        { text: '音', rt: 'おと' },
+        { text: 'は、その' },
+        { text: '小節', rt: 'しょうせつ' },
+        { text: 'の' },
+        { text: '終', rt: 'お' },
+        { text: 'わりまでずっと' },
+        { text: '有効', rt: 'ゆうこう' },
+        { text: 'だよ。お' },
+        { text: '手本', rt: 'てほん' },
+        { text: 'の' },
+        { text: '響', rt: 'ひび' },
+        { text: 'きを' },
+        { text: '耳', rt: 'みみ' },
+        { text: 'で' },
+        { text: '確', rt: 'たし' },
+        { text: 'かめて、' },
+        { text: '半音', rt: 'はんおん' },
+        { text: 'の' },
+        { text: '高', rt: 'たか' },
+        { text: 'さに' },
+        { text: '気', rt: 'き' },
+        { text: 'をつけて' },
+        { text: '吹', rt: 'ふ' },
+        { text: 'いてみよう！' },
+      ],
+      en: 'An accidental stays active until the barline. Listen closely to the reference pitch so you hear that half-step shift clearly!',
+    },
+    nextStep: {
+      ja: 'その小節のお手本を1回聞いて、頭の中で音程を歌ってからもう1回吹いてみよう！',
+      jaRuby: [
+        { text: 'その' },
+        { text: '小節', rt: 'しょうせつ' },
+        { text: 'のお' },
+        { text: '手本', rt: 'てほん' },
+        { text: 'を1' },
+        { text: '回聞', rt: 'かいき' },
+        { text: 'いて、' },
+        { text: '頭', rt: 'あたま' },
+        { text: 'の' },
+        { text: '中', rt: 'なか' },
+        { text: 'で' },
+        { text: '音程', rt: 'おんてい' },
+        { text: 'を' },
+        { text: '歌', rt: 'うた' },
+        { text: 'ってからもう1' },
+        { text: '回吹', rt: 'かいふ' },
+        { text: 'いてみよう！' },
+      ],
+      en: 'Hear this bar once, sing the pitch inside your head, and play it again!',
+    },
+  },
+};
+
 /**
  * Deterministic, zero-AI bilingual encouraging senpai coach.
  * Always produces warm, Grade-6-friendly feedback keyed to structured diagnostic tags.
  */
-export function buildDeterministicCoaching(diagnostics: SessionDiagnostics): CoachingMessage {
+export function buildDeterministicCoaching(
+  diagnostics: SessionDiagnostics,
+  options?: CoachingOptions,
+): CoachingMessage {
+  const showFingerings = options?.showFingerings ?? true;
   const keyTag: DiagnosticTag =
     diagnostics.primaryIssue ??
     (diagnostics.tags.includes('centered-pitch')
@@ -853,7 +1045,9 @@ export function buildDeterministicCoaching(diagnostics: SessionDiagnostics): Coa
         ? 'clean-rests'
         : 'steady-pulse');
 
-  const entry = DIAGNOSTIC_COPY[keyTag];
+  const entry =
+    (!showFingerings ? DIAGNOSTIC_COPY_NO_FINGERINGS[keyTag] : undefined) ??
+    DIAGNOSTIC_COPY[keyTag];
   return {
     headline: entry.headline,
     advice: entry.advice,
@@ -875,16 +1069,45 @@ export interface BuiltInAiCoachAdapter {
   ): Promise<string | null>;
 }
 
+function isBuiltInAiCoachAdapter(
+  value: BuiltInAiCoachAdapter | CoachingOptions | undefined,
+): value is BuiltInAiCoachAdapter {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'isAvailable' in value &&
+    typeof value.isAvailable === 'function'
+  );
+}
+
 /**
  * Resolve coaching message with strict deterministic fallback.
+ * Supports `(diagnostics, locale, options?)` and `(diagnostics, locale, aiAdapter?, options?)`.
  * If no browser Built-in AI adapter is present or if it fails/times out, returns the authored deterministic copy.
  */
 export async function generateCoachingMessage(
   diagnostics: SessionDiagnostics,
   locale: Locale,
+  options?: CoachingOptions,
+): Promise<CoachingMessage>;
+export async function generateCoachingMessage(
+  diagnostics: SessionDiagnostics,
+  locale: Locale,
   aiAdapter?: BuiltInAiCoachAdapter,
+  options?: CoachingOptions,
+): Promise<CoachingMessage>;
+export async function generateCoachingMessage(
+  diagnostics: SessionDiagnostics,
+  locale: Locale,
+  aiAdapterOrOptions?: BuiltInAiCoachAdapter | CoachingOptions,
+  maybeOptions?: CoachingOptions,
 ): Promise<CoachingMessage> {
-  const fallback = buildDeterministicCoaching(diagnostics);
+  const aiAdapter = isBuiltInAiCoachAdapter(aiAdapterOrOptions) ? aiAdapterOrOptions : undefined;
+  const options: CoachingOptions | undefined = isBuiltInAiCoachAdapter(aiAdapterOrOptions)
+    ? maybeOptions
+    : (aiAdapterOrOptions ?? maybeOptions);
+
+  const fallback = buildDeterministicCoaching(diagnostics, options);
   if (!aiAdapter) return fallback;
 
   try {
@@ -906,6 +1129,19 @@ export async function generateCoachingMessage(
   } catch {
     return fallback;
   }
+}
+
+/**
+ * Explicit adapter-enhanced coaching helper delegating to `generateCoachingMessage`
+ * with strict deterministic fallback and `CoachingOptions` support.
+ */
+export async function generateEnhancedCoachingMessage(
+  diagnostics: SessionDiagnostics,
+  locale: Locale,
+  aiAdapter?: BuiltInAiCoachAdapter,
+  options?: CoachingOptions,
+): Promise<CoachingMessage> {
+  return generateCoachingMessage(diagnostics, locale, aiAdapter, options);
 }
 
 export interface TakeBreakdownSummary {
@@ -1100,7 +1336,9 @@ export function summarizeTakeBreakdown(
 export function explainNoteEvaluation(
   evaluation: NoteEvaluation,
   locale: Locale = 'ja',
+  options?: CoachingOptions,
 ): NoteReviewExplanation {
+  const showFingerings = options?.showFingerings ?? true;
   const { expected, status, onsetDeltaMs, centsMean, durationRatio, detectedConcertMidi, tags } =
     evaluation;
   const hasTag = (tag: DiagnosticTag): boolean => tags.includes(tag);
@@ -1108,7 +1346,7 @@ export function explainNoteEvaluation(
   const locationLabel = formatLocationLabel(expected.measureIndex, expected.beatInMeasure);
   const timingBadge = formatTimingBadge(status, onsetDeltaMs, locale);
   const pitchBadge = formatPitchBadge(centsMean, locale);
-  const valveBadge = formatValveBadge(evaluation);
+  const valveBadge = showFingerings ? formatValveBadge(evaluation) : null;
 
   const transposeOffset =
     expected.concertMidi !== undefined && expected.writtenMidi !== undefined
@@ -1125,7 +1363,7 @@ export function explainNoteEvaluation(
       ? getValveFingering(expected.writtenMidi, transposeOffset)
       : null;
   const writtenPitchName = expected.writtenPitch ?? pitchLabels?.writtenEn ?? '';
-  const valveLabel = fingering?.label ?? null;
+  const valveLabel = showFingerings ? (fingering?.label ?? null) : null;
 
   const noteNameSegments: readonly RubySegment[] = pitchLabels
     ? [...solfegeRubySegments(pitchLabels.writtenJa), { text: `（${writtenPitchName}）` }]
@@ -1274,19 +1512,40 @@ export function explainNoteEvaluation(
           ],
           `${writtenPitchName}${valveLabel ? ` (valves ${valveLabel})` : ''} slipped past without being caught.`,
         ),
-        fixTip: rubyText(
-          [
-            { text: 'まずは75%のゆっくりテンポで' },
-            { text: '運指', rt: 'うんし' },
-            ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
-            { text: 'を' },
-            { text: '確', rt: 'たし' },
-            { text: 'かめながら' },
-            { text: '吹', rt: 'ふ' },
-            { text: 'いてみよう！' },
-          ],
-          `Practice this bar at 75% tempo and preview valves${valveLabel ? ` (${valveLabel})` : ''} before playing.`,
-        ),
+        fixTip: showFingerings
+          ? rubyText(
+              [
+                { text: 'まずは75%のゆっくりテンポで' },
+                { text: '運指', rt: 'うんし' },
+                ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
+                { text: 'を' },
+                { text: '確', rt: 'たし' },
+                { text: 'かめながら' },
+                { text: '吹', rt: 'ふ' },
+                { text: 'いてみよう！' },
+              ],
+              `Practice this bar at 75% tempo and preview valves${valveLabel ? ` (${valveLabel})` : ''} before playing.`,
+            )
+          : rubyText(
+              [
+                { text: 'まずは75%のゆっくりテンポでお' },
+                { text: '手本', rt: 'てほん' },
+                { text: 'の' },
+                { text: '音', rt: 'おと' },
+                { text: 'を' },
+                { text: '聞', rt: 'き' },
+                { text: 'きながら、' },
+                { text: '頭', rt: 'あたま' },
+                { text: 'の' },
+                { text: '中', rt: 'なか' },
+                { text: 'で' },
+                { text: '歌', rt: 'うた' },
+                { text: 'って' },
+                { text: '吹', rt: 'ふ' },
+                { text: 'いてみよう！' },
+              ],
+              'Practice this bar at 75% tempo—hear the reference tone and sing the note inside before playing.',
+            ),
         timingBadge,
         pitchBadge,
         valveBadge,
@@ -1357,46 +1616,84 @@ export function explainNoteEvaluation(
           'Too Sharp',
         ),
         locationLabel,
-        detailText: rubyText(
-          [
-            { text: 'レ（D4・' },
-            { text: '運指', rt: 'うんし' },
-            { text: '1-3）の' },
-            { text: '音程', rt: 'おんてい' },
-            { text: 'が' },
-            ...centsJaSegments,
-            { text: '高', rt: 'たか' },
-            { text: 'めになったよ。' },
-            { text: '楽器', rt: 'がっき' },
-            { text: 'のしくみで' },
-            { text: '高', rt: 'たか' },
-            { text: 'くなりやすい' },
-            { text: '音', rt: 'おと' },
-            { text: 'なんだ。' },
-          ],
-          `Written D4 (valves 1-3) ran ${centsEn}sharp—low D naturally leans sharp on B-flat trumpet.`,
-        ),
-        fixTip: rubyText(
-          [
-            { text: '温', rt: 'あたた' },
-            { text: 'かい' },
-            { text: '息', rt: 'いき' },
-            { text: 'でリラックスして、3' },
-            { text: '番抜差管', rt: 'ばんぬきさしかん' },
-            { text: 'を' },
-            { text: '少', rt: 'すこ' },
-            { text: 'し' },
-            { text: '伸', rt: 'の' },
-            { text: 'ばすと' },
-            { text: '真', rt: 'ま' },
-            { text: 'ん' },
-            { text: '中', rt: 'なか' },
-            { text: 'にピタッと' },
-            { text: '合', rt: 'あ' },
-            { text: 'うよ！' },
-          ],
-          'Use warm, relaxed air and nudge the 3rd valve slide out slightly to bring D4 right into tune.',
-        ),
+        detailText: showFingerings
+          ? rubyText(
+              [
+                { text: 'レ（D4・' },
+                { text: '運指', rt: 'うんし' },
+                { text: '1-3）の' },
+                { text: '音程', rt: 'おんてい' },
+                { text: 'が' },
+                ...centsJaSegments,
+                { text: '高', rt: 'たか' },
+                { text: 'めになったよ。' },
+                { text: '楽器', rt: 'がっき' },
+                { text: 'のしくみで' },
+                { text: '高', rt: 'たか' },
+                { text: 'くなりやすい' },
+                { text: '音', rt: 'おと' },
+                { text: 'なんだ。' },
+              ],
+              `Written D4 (valves 1-3) ran ${centsEn}sharp—low D naturally leans sharp on B-flat trumpet.`,
+            )
+          : rubyText(
+              [
+                { text: 'レ（D4）の' },
+                { text: '音程', rt: 'おんてい' },
+                { text: 'が' },
+                ...centsJaSegments,
+                { text: '高', rt: 'たか' },
+                { text: 'めになったよ。' },
+                { text: '楽器', rt: 'がっき' },
+                { text: 'のしくみで' },
+                { text: '高', rt: 'たか' },
+                { text: 'くなりやすい' },
+                { text: '音', rt: 'おと' },
+                { text: 'なんだ。' },
+              ],
+              `Written D4 ran ${centsEn}sharp—low D naturally leans sharp on B-flat trumpet.`,
+            ),
+        fixTip: showFingerings
+          ? rubyText(
+              [
+                { text: '温', rt: 'あたた' },
+                { text: 'かい' },
+                { text: '息', rt: 'いき' },
+                { text: 'でリラックスして、3' },
+                { text: '番抜差管', rt: 'ばんぬきさしかん' },
+                { text: 'を' },
+                { text: '少', rt: 'すこ' },
+                { text: 'し' },
+                { text: '伸', rt: 'の' },
+                { text: 'ばすと' },
+                { text: '真', rt: 'ま' },
+                { text: 'ん' },
+                { text: '中', rt: 'なか' },
+                { text: 'にピタッと' },
+                { text: '合', rt: 'あ' },
+                { text: 'うよ！' },
+              ],
+              'Use warm, relaxed air and nudge the 3rd valve slide out slightly to bring D4 right into tune.',
+            )
+          : rubyText(
+              [
+                { text: '口元', rt: 'くちもと' },
+                { text: 'をリラックスして、' },
+                { text: '温', rt: 'あたた' },
+                { text: 'かい' },
+                { text: '息', rt: 'いき' },
+                { text: 'でゆったり' },
+                { text: '吹', rt: 'ふ' },
+                { text: 'くと' },
+                { text: '真', rt: 'ま' },
+                { text: 'ん' },
+                { text: '中', rt: 'なか' },
+                { text: 'にピタッと' },
+                { text: '合', rt: 'あ' },
+                { text: 'うよ！' },
+              ],
+              'Keep your embouchure relaxed and blow warm, steady air to settle D4 right into tune.',
+            ),
         timingBadge,
         pitchBadge,
         valveBadge,
@@ -1447,26 +1744,42 @@ export function explainNoteEvaluation(
           'Wrong Partial',
         ),
         locationLabel,
-        detailText: rubyText(
-          [
-            { text: '運指', rt: 'うんし' },
-            ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
-            { text: 'は' },
-            { text: '合', rt: 'あ' },
-            { text: 'っていたけれど、' },
-            { text: '同', rt: 'おな' },
-            { text: 'じ' },
-            { text: '指', rt: 'ゆび' },
-            { text: 'の' },
-            ...dirJaSegments,
-            { text: '倍音', rt: 'ばいおん' },
-            ...detectedNoteSegments,
-            { text: 'に' },
-            { text: '入', rt: 'はい' },
-            { text: 'ったよ。' },
-          ],
-          `Right valves${valveLabel ? ` (${valveLabel})` : ''}, but the horn slotted into a ${dirEn}harmonic partial${detectedEnSuffix}.`,
-        ),
+        detailText: showFingerings
+          ? rubyText(
+              [
+                { text: '運指', rt: 'うんし' },
+                ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
+                { text: 'は' },
+                { text: '合', rt: 'あ' },
+                { text: 'っていたけれど、' },
+                { text: '同', rt: 'おな' },
+                { text: 'じ' },
+                { text: '指', rt: 'ゆび' },
+                { text: 'の' },
+                ...dirJaSegments,
+                { text: '倍音', rt: 'ばいおん' },
+                ...detectedNoteSegments,
+                { text: 'に' },
+                { text: '入', rt: 'はい' },
+                { text: 'ったよ。' },
+              ],
+              `Right valves${valveLabel ? ` (${valveLabel})` : ''}, but the horn slotted into a ${dirEn}harmonic partial${detectedEnSuffix}.`,
+            )
+          : rubyText(
+              [
+                ...noteNameSegments,
+                { text: 'を' },
+                { text: '狙', rt: 'ねら' },
+                { text: 'ったけれど、' },
+                ...dirJaSegments,
+                { text: '倍音', rt: 'ばいおん' },
+                ...detectedNoteSegments,
+                { text: 'に' },
+                { text: '入', rt: 'はい' },
+                { text: 'ったよ。' },
+              ],
+              `Aimed for ${writtenPitchName || 'this note'}, but the horn slotted into a ${dirEn}harmonic partial${detectedEnSuffix}.`,
+            ),
         fixTip: isHigherPartial
           ? rubyText(
               [
@@ -1570,26 +1883,50 @@ export function explainNoteEvaluation(
           ],
           `Missed the in-bar accidental on ${writtenPitchName || 'this note'} and landed a half-step off.`,
         ),
-        fixTip: rubyText(
-          [
-            { text: '小節', rt: 'しょうせつ' },
-            { text: 'の' },
-            { text: '終', rt: 'お' },
-            { text: 'わりまで' },
-            { text: '臨時記号', rt: 'りんじきごう' },
-            { text: 'が' },
-            { text: '続', rt: 'つづ' },
-            { text: 'くよ！' },
-            { text: '運指', rt: 'うんし' },
-            ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
-            { text: 'を' },
-            { text: '確', rt: 'たし' },
-            { text: 'かめてもう1' },
-            { text: '回吹', rt: 'かいふ' },
-            { text: 'こう。' },
-          ],
-          `Accidentals stay active until the barline—check valves${valveLabel ? ` (${valveLabel})` : ''} and play this bar once more.`,
-        ),
+        fixTip: showFingerings
+          ? rubyText(
+              [
+                { text: '小節', rt: 'しょうせつ' },
+                { text: 'の' },
+                { text: '終', rt: 'お' },
+                { text: 'わりまで' },
+                { text: '臨時記号', rt: 'りんじきごう' },
+                { text: 'が' },
+                { text: '続', rt: 'つづ' },
+                { text: 'くよ！' },
+                { text: '運指', rt: 'うんし' },
+                ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
+                { text: 'を' },
+                { text: '確', rt: 'たし' },
+                { text: 'かめてもう1' },
+                { text: '回吹', rt: 'かいふ' },
+                { text: 'こう。' },
+              ],
+              `Accidentals stay active until the barline—check valves${valveLabel ? ` (${valveLabel})` : ''} and play this bar once more.`,
+            )
+          : rubyText(
+              [
+                { text: '小節', rt: 'しょうせつ' },
+                { text: 'の' },
+                { text: '終', rt: 'お' },
+                { text: 'わりまで' },
+                { text: '臨時記号', rt: 'りんじきごう' },
+                { text: 'が' },
+                { text: '続', rt: 'つづ' },
+                { text: 'くよ！お' },
+                { text: '手本', rt: 'てほん' },
+                { text: 'の' },
+                { text: '音程', rt: 'おんてい' },
+                { text: 'を' },
+                { text: '耳', rt: 'みみ' },
+                { text: 'で' },
+                { text: '確', rt: 'たし' },
+                { text: 'かめてもう1' },
+                { text: '回吹', rt: 'かいふ' },
+                { text: 'こう。' },
+              ],
+              'Accidentals stay active until the barline—hear the reference pitch clearly and play this bar once more.',
+            ),
         timingBadge,
         pitchBadge,
         valveBadge,
@@ -1632,28 +1969,52 @@ export function explainNoteEvaluation(
           ],
           `Aimed for ${writtenPitchName || 'this note'}, but the pitch landed ${centsEn}too sharp.`,
         ),
-        fixTip: rubyText(
-          [
-            { text: '運指', rt: 'うんし' },
-            ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
-            { text: 'を' },
-            { text: '確', rt: 'たし' },
-            { text: 'かめて、' },
-            { text: '口元', rt: 'くちもと' },
-            { text: 'をゆるめた' },
-            { text: '温', rt: 'あたた' },
-            { text: 'かい' },
-            { text: '息', rt: 'いき' },
-            { text: 'で' },
-            { text: '少', rt: 'すこ' },
-            { text: 'し' },
-            { text: '低', rt: 'ひく' },
-            { text: 'めに' },
-            { text: '狙', rt: 'ねら' },
-            { text: 'ってみよう！' },
-          ],
-          `Double-check valves${valveLabel ? ` (${valveLabel})` : ''} and relax your embouchure with warmer air to bring the pitch down.`,
-        ),
+        fixTip: showFingerings
+          ? rubyText(
+              [
+                { text: '運指', rt: 'うんし' },
+                ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
+                { text: 'を' },
+                { text: '確', rt: 'たし' },
+                { text: 'かめて、' },
+                { text: '口元', rt: 'くちもと' },
+                { text: 'をゆるめた' },
+                { text: '温', rt: 'あたた' },
+                { text: 'かい' },
+                { text: '息', rt: 'いき' },
+                { text: 'で' },
+                { text: '少', rt: 'すこ' },
+                { text: 'し' },
+                { text: '低', rt: 'ひく' },
+                { text: 'めに' },
+                { text: '狙', rt: 'ねら' },
+                { text: 'ってみよう！' },
+              ],
+              `Double-check valves${valveLabel ? ` (${valveLabel})` : ''} and relax your embouchure with warmer air to bring the pitch down.`,
+            )
+          : rubyText(
+              [
+                { text: '口元', rt: 'くちもと' },
+                { text: 'をゆるめた' },
+                { text: '温', rt: 'あたた' },
+                { text: 'かい' },
+                { text: '息', rt: 'いき' },
+                { text: 'で、お' },
+                { text: '手本', rt: 'てほん' },
+                { text: 'の' },
+                { text: '音', rt: 'おと' },
+                { text: 'を' },
+                { text: '聴', rt: 'き' },
+                { text: 'きながら' },
+                { text: '少', rt: 'すこ' },
+                { text: 'し' },
+                { text: '低', rt: 'ひく' },
+                { text: 'めに' },
+                { text: '狙', rt: 'ねら' },
+                { text: 'ってみよう！' },
+              ],
+              'Relax your embouchure and blow warmer, steadier air to bring the pitch gently down into tune.',
+            ),
         timingBadge,
         pitchBadge,
         valveBadge,
@@ -1680,30 +2041,53 @@ export function explainNoteEvaluation(
           ],
           `Aimed for ${writtenPitchName || 'this note'}, but the pitch landed ${centsEn}too flat.`,
         ),
-        fixTip: rubyText(
-          [
-            { text: '運指', rt: 'うんし' },
-            ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
-            { text: 'を' },
-            { text: '確', rt: 'たし' },
-            { text: 'かめて、お' },
-            { text: '腹', rt: 'なか' },
-            { text: 'からまっすぐ' },
-            { text: '速', rt: 'はや' },
-            { text: 'めの' },
-            { text: '息', rt: 'いき' },
-            { text: 'を' },
-            { text: '送', rt: 'おく' },
-            { text: 'って' },
-            { text: '音', rt: 'おと' },
-            { text: 'を' },
-            { text: '立', rt: 'た' },
-            { text: 'ち' },
-            { text: '上', rt: 'あ' },
-            { text: 'げよう！' },
-          ],
-          `Double-check valves${valveLabel ? ` (${valveLabel})` : ''} and support with a firmer, faster airstream to lift the pitch.`,
-        ),
+        fixTip: showFingerings
+          ? rubyText(
+              [
+                { text: '運指', rt: 'うんし' },
+                ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
+                { text: 'を' },
+                { text: '確', rt: 'たし' },
+                { text: 'かめて、お' },
+                { text: '腹', rt: 'なか' },
+                { text: 'からまっすぐ' },
+                { text: '速', rt: 'はや' },
+                { text: 'めの' },
+                { text: '息', rt: 'いき' },
+                { text: 'を' },
+                { text: '送', rt: 'おく' },
+                { text: 'って' },
+                { text: '音', rt: 'おと' },
+                { text: 'を' },
+                { text: '立', rt: 'た' },
+                { text: 'ち' },
+                { text: '上', rt: 'あ' },
+                { text: 'げよう！' },
+              ],
+              `Double-check valves${valveLabel ? ` (${valveLabel})` : ''} and support with a firmer, faster airstream to lift the pitch.`,
+            )
+          : rubyText(
+              [
+                { text: 'お' },
+                { text: '腹', rt: 'なか' },
+                { text: 'からまっすぐ' },
+                { text: '速', rt: 'はや' },
+                { text: 'めの' },
+                { text: '息', rt: 'いき' },
+                { text: 'を' },
+                { text: '送', rt: 'おく' },
+                { text: 'って、' },
+                { text: '音', rt: 'おと' },
+                { text: 'の' },
+                { text: '芯', rt: 'しん' },
+                { text: 'を' },
+                { text: '立', rt: 'た' },
+                { text: 'ち' },
+                { text: '上', rt: 'あ' },
+                { text: 'げよう！' },
+              ],
+              'Support from your core with a firmer, faster airstream to lift the pitch right into the center.',
+            ),
         timingBadge,
         pitchBadge,
         valveBadge,
@@ -1725,22 +2109,39 @@ export function explainNoteEvaluation(
         ],
         `The mic couldn't lock onto a steady pitch for ${writtenPitchName || 'this note'}.`,
       ),
-      fixTip: rubyText(
-        [
-          { text: '運指', rt: 'うんし' },
-          ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
-          { text: 'を' },
-          { text: '押', rt: 'お' },
-          { text: 'さえて、まっすぐはっきりした' },
-          { text: '息', rt: 'いき' },
-          { text: 'で1' },
-          { text: '音', rt: 'おん' },
-          { text: 'ずつ' },
-          { text: '鳴', rt: 'な' },
-          { text: 'らしてみよう！' },
-        ],
-        `Set valves${valveLabel ? ` (${valveLabel})` : ''} firmly and blow a clear, steady tone toward the mic.`,
-      ),
+      fixTip: showFingerings
+        ? rubyText(
+            [
+              { text: '運指', rt: 'うんし' },
+              ...(valveLabel ? [{ text: `（${valveLabel}）` }] : []),
+              { text: 'を' },
+              { text: '押', rt: 'お' },
+              { text: 'さえて、まっすぐはっきりした' },
+              { text: '息', rt: 'いき' },
+              { text: 'で1' },
+              { text: '音', rt: 'おん' },
+              { text: 'ずつ' },
+              { text: '鳴', rt: 'な' },
+              { text: 'らしてみよう！' },
+            ],
+            `Set valves${valveLabel ? ` (${valveLabel})` : ''} firmly and blow a clear, steady tone toward the mic.`,
+          )
+        : rubyText(
+            [
+              { text: 'まっすぐはっきりした' },
+              { text: '息', rt: 'いき' },
+              { text: 'で、' },
+              { text: '音', rt: 'おと' },
+              { text: 'の' },
+              { text: '高', rt: 'たか' },
+              { text: 'さをイメージしながら1' },
+              { text: '音', rt: 'おん' },
+              { text: 'ずつ' },
+              { text: '鳴', rt: 'な' },
+              { text: 'らしてみよう！' },
+            ],
+            'Hear the target pitch inside and blow a clear, steady tone toward the mic.',
+          ),
       timingBadge,
       pitchBadge,
       valveBadge,
@@ -1967,29 +2368,57 @@ export function explainNoteEvaluation(
               ],
               `Pre-set your valves (${valveLabel}) a beat early so you can attack right on the click.`,
             )
-          : rubyText(
-              [
-                { text: '次', rt: 'つぎ' },
-                { text: 'の' },
-                { text: '音符', rt: 'おんぷ' },
-                { text: 'を' },
-                { text: '少', rt: 'すこ' },
-                { text: 'し' },
-                { text: '先', rt: 'さき' },
-                { text: 'の' },
-                { text: '目', rt: 'め' },
-                { text: 'で' },
-                { text: '見', rt: 'み' },
-                { text: 'ておくと、' },
-                { text: '拍', rt: 'はく' },
-                { text: 'にピタッと' },
-                { text: '間', rt: 'ま' },
-                { text: 'に' },
-                { text: '合', rt: 'あ' },
-                { text: 'うよ！' },
-              ],
-              'Look one beat ahead with your eyes so your hands are ready right on the click.',
-            ),
+          : isPitchedNote
+            ? rubyText(
+                [
+                  { text: '次', rt: 'つぎ' },
+                  { text: 'の' },
+                  { text: '音符', rt: 'おんぷ' },
+                  { text: 'を' },
+                  { text: '少', rt: 'すこ' },
+                  { text: 'し' },
+                  { text: '先', rt: 'さき' },
+                  { text: 'の' },
+                  { text: '目', rt: 'め' },
+                  { text: 'で' },
+                  { text: '見', rt: 'み' },
+                  { text: 'て' },
+                  { text: '息', rt: 'いき' },
+                  { text: 'を' },
+                  { text: '準備', rt: 'じゅんび' },
+                  { text: 'しておくと、' },
+                  { text: '拍', rt: 'はく' },
+                  { text: 'にピタッと' },
+                  { text: '間', rt: 'ま' },
+                  { text: 'に' },
+                  { text: '合', rt: 'あ' },
+                  { text: 'うよ！' },
+                ],
+                'Read one beat ahead with your eyes and prep your breath early so your entrance lands right on the click.',
+              )
+            : rubyText(
+                [
+                  { text: '次', rt: 'つぎ' },
+                  { text: 'の' },
+                  { text: '音符', rt: 'おんぷ' },
+                  { text: 'を' },
+                  { text: '少', rt: 'すこ' },
+                  { text: 'し' },
+                  { text: '先', rt: 'さき' },
+                  { text: 'の' },
+                  { text: '目', rt: 'め' },
+                  { text: 'で' },
+                  { text: '見', rt: 'み' },
+                  { text: 'ておくと、' },
+                  { text: '拍', rt: 'はく' },
+                  { text: 'にピタッと' },
+                  { text: '間', rt: 'ま' },
+                  { text: 'に' },
+                  { text: '合', rt: 'あ' },
+                  { text: 'うよ！' },
+                ],
+                'Look one beat ahead with your eyes so your hands are ready right on the click.',
+              ),
       timingBadge,
       pitchBadge,
       valveBadge,
@@ -2016,40 +2445,72 @@ export function explainNoteEvaluation(
         'Good · Slightly Sharp',
       ),
       locationLabel,
-      detailText: rubyText(
-        [
-          { text: 'レ（D4・' },
-          { text: '運指', rt: 'うんし' },
-          { text: '1-3）のリズムはバッチリだけど、' },
-          { text: '音程', rt: 'おんてい' },
-          { text: 'が' },
-          ...centsJaSegments,
-          { text: '高', rt: 'たか' },
-          { text: 'めだったよ。' },
-        ],
-        `Timing on D4 (valves 1-3) was right on, though the pitch leaned ${centsEn}sharp.`,
-      ),
-      fixTip: rubyText(
-        [
-          { text: '温', rt: 'あたた' },
-          { text: 'かい' },
-          { text: '息', rt: 'いき' },
-          { text: 'でリラックスして、3' },
-          { text: '番抜差管', rt: 'ばんぬきさしかん' },
-          { text: 'を' },
-          { text: '少', rt: 'すこ' },
-          { text: 'し' },
-          { text: '伸', rt: 'の' },
-          { text: 'ばすと' },
-          { text: '真', rt: 'ま' },
-          { text: 'ん' },
-          { text: '中', rt: 'なか' },
-          { text: 'にピタッと' },
-          { text: '合', rt: 'あ' },
-          { text: 'うよ！' },
-        ],
-        'Use warm, relaxed air and nudge the 3rd valve slide out slightly to center D4.',
-      ),
+      detailText: showFingerings
+        ? rubyText(
+            [
+              { text: 'レ（D4・' },
+              { text: '運指', rt: 'うんし' },
+              { text: '1-3）のリズムはバッチリだけど、' },
+              { text: '音程', rt: 'おんてい' },
+              { text: 'が' },
+              ...centsJaSegments,
+              { text: '高', rt: 'たか' },
+              { text: 'めだったよ。' },
+            ],
+            `Timing on D4 (valves 1-3) was right on, though the pitch leaned ${centsEn}sharp.`,
+          )
+        : rubyText(
+            [
+              { text: 'レ（D4）のリズムはバッチリだけど、' },
+              { text: '音程', rt: 'おんてい' },
+              { text: 'が' },
+              ...centsJaSegments,
+              { text: '高', rt: 'たか' },
+              { text: 'めだったよ。' },
+            ],
+            `Timing on D4 was right on, though the pitch leaned ${centsEn}sharp.`,
+          ),
+      fixTip: showFingerings
+        ? rubyText(
+            [
+              { text: '温', rt: 'あたた' },
+              { text: 'かい' },
+              { text: '息', rt: 'いき' },
+              { text: 'でリラックスして、3' },
+              { text: '番抜差管', rt: 'ばんぬきさしかん' },
+              { text: 'を' },
+              { text: '少', rt: 'すこ' },
+              { text: 'し' },
+              { text: '伸', rt: 'の' },
+              { text: 'ばすと' },
+              { text: '真', rt: 'ま' },
+              { text: 'ん' },
+              { text: '中', rt: 'なか' },
+              { text: 'にピタッと' },
+              { text: '合', rt: 'あ' },
+              { text: 'うよ！' },
+            ],
+            'Use warm, relaxed air and nudge the 3rd valve slide out slightly to center D4.',
+          )
+        : rubyText(
+            [
+              { text: '口元', rt: 'くちもと' },
+              { text: 'をリラックスして、' },
+              { text: '温', rt: 'あたた' },
+              { text: 'かい' },
+              { text: '息', rt: 'いき' },
+              { text: 'でゆったり' },
+              { text: '吹', rt: 'ふ' },
+              { text: 'くと' },
+              { text: '真', rt: 'ま' },
+              { text: 'ん' },
+              { text: '中', rt: 'なか' },
+              { text: 'にピタッと' },
+              { text: '合', rt: 'あ' },
+              { text: 'うよ！' },
+            ],
+            'Keep your embouchure relaxed and blow warm, steady air to center D4 right in tune.',
+          ),
       timingBadge,
       pitchBadge,
       valveBadge,

@@ -61,6 +61,7 @@ export class OnpuTakeReviewBar extends LitElement {
   static override properties = {
     locale: { type: String, reflect: true },
     furigana: { type: Boolean, reflect: true },
+    showFingerings: { type: Boolean, attribute: 'show-fingerings' },
     evaluations: { attribute: false },
     selectedEventIndex: { attribute: 'selected-event-index', converter: nullableNumberConverter },
     stars: { type: Number },
@@ -72,6 +73,7 @@ export class OnpuTakeReviewBar extends LitElement {
 
   declare locale: Locale;
   declare furigana: boolean;
+  declare showFingerings: boolean;
   declare evaluations: readonly NoteEvaluation[];
   declare selectedEventIndex: number | null;
   declare stars: StarCount;
@@ -84,6 +86,7 @@ export class OnpuTakeReviewBar extends LitElement {
     super();
     this.locale = 'ja';
     this.furigana = true;
+    this.showFingerings = true;
     this.evaluations = [];
     this.selectedEventIndex = null;
     this.stars = 0;
@@ -584,7 +587,9 @@ export class OnpuTakeReviewBar extends LitElement {
     const { evaluation: activeEval, eventIndex: activeEventIndex } = this.resolveActiveEvaluation(
       breakdown.issueEventIndices,
     );
-    const explanation = activeEval ? explainNoteEvaluation(activeEval, this.locale) : null;
+    const explanation = activeEval
+      ? explainNoteEvaluation(activeEval, this.locale, { showFingerings: this.showFingerings })
+      : null;
     const activeStatus = activeEval?.status ?? null;
 
     return html`

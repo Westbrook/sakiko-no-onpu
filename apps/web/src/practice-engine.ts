@@ -24,7 +24,7 @@ import {
   type DetectedPitchFrame,
   type ExerciseSpec,
   evaluateTake,
-  generateCoachingMessage,
+  generateEnhancedCoachingMessage,
   type Locale,
   type PracticeModality,
   type ScoreTimelineEvent,
@@ -78,6 +78,7 @@ export interface StartTakeOptions {
   readonly retryCount: number;
   readonly usedSubdivisionAssist: boolean;
   readonly useMic: boolean;
+  readonly showFingerings?: boolean;
 }
 
 interface BuiltInLanguageModelSession {
@@ -94,7 +95,7 @@ interface BuiltInLanguageModelGlobal {
  * Optional progressive-enhancement adapter for Chromium's on-device `LanguageModel`.
  * Never used for grading or scoring; falls back deterministically if unavailable.
  */
-function createChromiumBuiltInAiAdapter(): BuiltInAiCoachAdapter {
+function createChromiumBuiltInAiAdapter(showFingerings = true): BuiltInAiCoachAdapter {
   const getApi = (): BuiltInLanguageModelGlobal | null => {
     const g = globalThis as unknown as { LanguageModel?: BuiltInLanguageModelGlobal };
     return g.LanguageModel ?? null;
@@ -124,17 +125,25 @@ function createChromiumBuiltInAiAdapter(): BuiltInAiCoachAdapter {
 
       let session: BuiltInLanguageModelSession | null = null;
       try {
-        session = await api.create({
-          systemPrompt:
-            locale === 'ja'
+        const systemPrompt =
+          locale === 'ja'
+            ? showFingerings
               ? 'あなたは小学校6年生の金管バンドのやさしい先輩です。1〜2文で短くあたたかく励ましてください。採点結果の数字や音楽用語は変えないでください。'
-              : 'You are a warm, encouraging band senpai coaching a 6th-grade music student. Reply in 1-2 short, upbeat sentences without changing any facts.',
-        });
+              : 'あなたは小学校6年生の金管バンドのやさしい先輩です。1〜2文で短くあたたかく励ましてください。採点結果の数字や音楽用語は変えず、運指番号やピストン番号（0、1-2、1-3、開放、運指、ピストンなど）は絶対に書かないでください。'
+            : showFingerings
+              ? 'You are a warm, encouraging band senpai coaching a 6th-grade music student. Reply in 1-2 short, upbeat sentences without changing any facts.'
+              : 'You are a warm, encouraging band senpai coaching a 6th-grade music student. Reply in 1-2 short, upbeat sentences without changing any facts. Never mention trumpet valve numbers, fingerings, or pistons (such as 0, 1-2, 1-3, open, or valves).';
+
+        session = await api.create({ systemPrompt });
 
         const prompt =
           locale === 'ja'
-            ? `精度${Math.round(diagnostics.accuracyScore * 100)}%、主なポイント: ${diagnostics.primaryIssue ?? 'steady-pulse'}。元のアドバイス「${fallback.advice.ja}」を自然に言い換えてください。`
-            : `Accuracy ${Math.round(diagnostics.accuracyScore * 100)}%, focus: ${diagnostics.primaryIssue ?? 'steady-pulse'}. Warmly rephrase: "${fallback.advice.en}"`;
+            ? showFingerings
+              ? `精度${Math.round(diagnostics.accuracyScore * 100)}%、主なポイント: ${diagnostics.primaryIssue ?? 'steady-pulse'}。元のアドバイス「${fallback.advice.ja}」を自然に言い換えてください。`
+              : `精度${Math.round(diagnostics.accuracyScore * 100)}%、主なポイント: ${diagnostics.primaryIssue ?? 'steady-pulse'}。運指番号やピストン番号には触れずに、元のアドバイス「${fallback.advice.ja}」を自然に言い換えてください。`
+            : showFingerings
+              ? `Accuracy ${Math.round(diagnostics.accuracyScore * 100)}%, focus: ${diagnostics.primaryIssue ?? 'steady-pulse'}. Warmly rephrase: "${fallback.advice.en}"`
+              : `Accuracy ${Math.round(diagnostics.accuracyScore * 100)}%, focus: ${diagnostics.primaryIssue ?? 'steady-pulse'}. Warmly rephrase without mentioning any valve numbers or fingerings: "${fallback.advice.en}"`;
 
         const result = await Promise.race<string | null>([
           session.prompt(prompt),
@@ -170,7 +179,6 @@ export class PracticeSessionEngine {
   private audioCtx: AudioContext | null = null;
   private synth: OnpuSynth | null = null;
   private takeStoragePromise: Promise<TakeStorage> | null = null;
-  private readonly aiAdapter = createChromiumBuiltInAiAdapter();
 
   private micHandle: MicStreamHandle | null = null;
   private micSourceNode: MediaStreamAudioSourceNode | null = null;
@@ -900,7 +908,13 @@ export class PracticeSessionEngine {
       },
     );
 
-    const coaching = await generateCoachingMessage(diagnostics, options.locale, this.aiAdapter);
+    const showFingerings = options.showFingerings ?? true;
+    const coaching = await generateEnhancedCoachingMessage(
+      diagnostics,
+      options.locale,
+      createChromiumBuiltInAiAdapter(showFingerings),
+      { showFingerings },
+    );
     return { diagnostics, coaching, recordingId, maxCombo: finalMaxCombo };
   }
 

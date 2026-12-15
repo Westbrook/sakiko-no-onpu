@@ -23,6 +23,7 @@ export class OnpuPitchRibbon extends LitElement {
     stabilityProgress: { type: Number, attribute: 'stability-progress' },
     concertPitchHz: { type: Number, attribute: 'concert-pitch-hz' },
     showConcertBadge: { type: Boolean, attribute: 'show-concert-badge' },
+    showFingerings: { type: Boolean, attribute: 'show-fingerings' },
     toleranceCents: { type: Number, attribute: 'tolerance-cents' },
   };
 
@@ -34,6 +35,7 @@ export class OnpuPitchRibbon extends LitElement {
   declare stabilityProgress: number;
   declare concertPitchHz: 442 | 440;
   declare showConcertBadge: boolean;
+  declare showFingerings: boolean;
   declare toleranceCents: number;
 
   constructor() {
@@ -46,6 +48,7 @@ export class OnpuPitchRibbon extends LitElement {
     this.stabilityProgress = 0;
     this.concertPitchHz = 442;
     this.showConcertBadge = true;
+    this.showFingerings = true;
     this.toleranceCents = 25;
   }
 
@@ -344,7 +347,7 @@ export class OnpuPitchRibbon extends LitElement {
               ${isJa ? `${info.writtenJa} (${info.writtenEn})` : info.writtenEn}
             </span>
             ${
-              info.valveLabel
+              this.showFingerings && info.valveLabel
                 ? html`<span class="valve-chip"
                   >${isJa ? `運指 ${info.valveLabel}` : `Valves ${info.valveLabel}`}</span
                 >`

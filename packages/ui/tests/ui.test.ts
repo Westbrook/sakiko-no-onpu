@@ -1361,4 +1361,199 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     const enVictoryText = collectText(victories[1]);
     expect(enVictoryText.includes('Review on Score')).toBe(true);
   });
+
+  it('hides valve chips, target piston highlights, and review valve badges/numbers when showFingerings is false', async () => {
+    const { html } = await import('lit');
+    const { renderToString } = await import('@en-reve/ssr');
+    await import('../src/define.ts');
+
+    const d4WrongPitchEval: readonly NoteEvaluation[] = [
+      {
+        eventId: 'ev-d4-pitch',
+        expected: {
+          id: 'ev-d4-pitch',
+          measureIndex: 0,
+          expandedMeasureIndex: 0,
+          eventIndexInMeasure: 0,
+          printedEventIndex: 0,
+          beatInMeasure: 0,
+          onsetBeats: 0,
+          durationBeats: 1,
+          onsetMs: 0,
+          durationMs: 500,
+          kind: 'note',
+          writtenPitch: 'D4',
+          writtenMidi: 62,
+          concertMidi: 60,
+          tie: 'none',
+          isTiedContinuation: false,
+          dotted: false,
+          isSilentMetronomeBar: false,
+        },
+        status: 'wrong-pitch',
+        onsetDeltaMs: 4,
+        centsMean: 24,
+        detectedConcertMidi: 62,
+        tags: ['d4-1-3-sharp-tendency'],
+      },
+    ];
+
+    const rendered = await renderToString(html`
+      <div>
+        <onpu-pitch-ribbon
+          id="ribbon-shown"
+          locale="ja"
+          target-written-midi="62"
+          .showFingerings=${true}
+        ></onpu-pitch-ribbon>
+        <onpu-pitch-ribbon
+          id="ribbon-hidden-ja"
+          locale="ja"
+          target-written-midi="62"
+          .showFingerings=${false}
+        ></onpu-pitch-ribbon>
+        <onpu-pitch-ribbon
+          id="ribbon-hidden-en"
+          locale="en"
+          target-written-midi="62"
+          .showFingerings=${false}
+        ></onpu-pitch-ribbon>
+
+        <onpu-trumpet-valves
+          id="valves-shown"
+          locale="ja"
+          .pressedValves=${[1, 3]}
+          target-midi="62"
+          .showFingerings=${true}
+        ></onpu-trumpet-valves>
+        <onpu-trumpet-valves
+          id="valves-hidden-ja"
+          locale="ja"
+          .pressedValves=${[1, 3]}
+          target-midi="62"
+          .showFingerings=${false}
+        ></onpu-trumpet-valves>
+        <onpu-trumpet-valves
+          id="valves-hidden-en"
+          locale="en"
+          .pressedValves=${[1, 3]}
+          target-midi="62"
+          .showFingerings=${false}
+        ></onpu-trumpet-valves>
+
+        <onpu-take-review-bar
+          id="review-shown-ja"
+          locale="ja"
+          .evaluations=${d4WrongPitchEval}
+          selected-event-index="0"
+          stars="1"
+          accuracy-percent="50"
+          .showFingerings=${true}
+        ></onpu-take-review-bar>
+        <onpu-take-review-bar
+          id="review-hidden-ja"
+          locale="ja"
+          .evaluations=${d4WrongPitchEval}
+          selected-event-index="0"
+          stars="1"
+          accuracy-percent="50"
+          .showFingerings=${false}
+        ></onpu-take-review-bar>
+        <onpu-take-review-bar
+          id="review-hidden-en"
+          locale="en"
+          .evaluations=${d4WrongPitchEval}
+          selected-event-index="0"
+          stars="1"
+          accuracy-percent="50"
+          .showFingerings=${false}
+        ></onpu-take-review-bar>
+      </div>
+    `);
+
+    const doc = parseFragment(rendered) as unknown as AstNode;
+
+    // 1. <onpu-pitch-ribbon>
+    const ribbons = findElements(doc, 'onpu-pitch-ribbon');
+    expect(ribbons).toHaveLength(3);
+    const shownChips = findElements(ribbons[0], 'span').filter(
+      (s) => getAttr(s, 'class') === 'valve-chip',
+    );
+    expect(shownChips).toHaveLength(1);
+    expect(collectText(shownChips[0]).includes('運指 1-3')).toBe(true);
+
+    const hiddenJaChips = findElements(ribbons[1], 'span').filter(
+      (s) => getAttr(s, 'class') === 'valve-chip',
+    );
+    expect(hiddenJaChips).toHaveLength(0);
+    expect(collectText(ribbons[1]).includes('運指')).toBe(false);
+    expect(collectText(ribbons[1]).includes('1-3')).toBe(false);
+    expect(collectText(ribbons[1]).includes('D4')).toBe(true);
+
+    const hiddenEnChips = findElements(ribbons[2], 'span').filter(
+      (s) => getAttr(s, 'class') === 'valve-chip',
+    );
+    expect(hiddenEnChips).toHaveLength(0);
+    expect(collectText(ribbons[2]).includes('Valves')).toBe(false);
+    expect(collectText(ribbons[2]).includes('1-3')).toBe(false);
+    expect(collectText(ribbons[2]).includes('D4')).toBe(true);
+
+    // 2. <onpu-trumpet-valves>
+    const valves = findElements(doc, 'onpu-trumpet-valves');
+    expect(valves).toHaveLength(3);
+    const shownComboBadges = findElements(valves[0], 'span').filter(
+      (s) => getAttr(s, 'class') === 'combo-badge',
+    );
+    expect(shownComboBadges).toHaveLength(1);
+    expect(collectText(shownComboBadges[0]).includes('運指 1-3')).toBe(true);
+    const shownPistons = findElements(valves[0], 'button').filter(
+      (b) => getAttr(b, 'class') === 'piston-btn',
+    );
+    expect(shownPistons.map((b) => getAttr(b, 'data-target'))).toEqual(['true', 'false', 'true']);
+
+    for (const hiddenValves of [valves[1], valves[2]]) {
+      const comboBadges = findElements(hiddenValves, 'span').filter(
+        (s) => getAttr(s, 'class') === 'combo-badge',
+      );
+      expect(comboBadges).toHaveLength(0);
+      const hiddenText = collectText(hiddenValves);
+      expect(hiddenText.includes('運指')).toBe(false);
+      expect(hiddenText.includes('Valves')).toBe(false);
+      expect(hiddenText.includes('1-3')).toBe(false);
+
+      const pistons = findElements(hiddenValves, 'button').filter(
+        (b) => getAttr(b, 'class') === 'piston-btn',
+      );
+      expect(pistons).toHaveLength(3);
+      for (const piston of pistons) {
+        expect(getAttr(piston, 'data-target')).toBe('false');
+        expect(getAttr(piston, 'disabled')).toBeUndefined();
+      }
+    }
+
+    // 3. <onpu-take-review-bar>
+    const reviews = findElements(doc, 'onpu-take-review-bar');
+    expect(reviews).toHaveLength(3);
+    const shownValveBadges = findElements(reviews[0], 'span').filter((s) =>
+      (getAttr(s, 'class') ?? '').includes('meta-valve'),
+    );
+    expect(shownValveBadges).toHaveLength(1);
+    expect(collectText(reviews[0]).includes('1-3')).toBe(true);
+
+    const hiddenJaValveBadges = findElements(reviews[1], 'span').filter((s) =>
+      (getAttr(s, 'class') ?? '').includes('meta-valve'),
+    );
+    expect(hiddenJaValveBadges).toHaveLength(0);
+    const hiddenJaReviewText = collectText(reviews[1]);
+    expect(hiddenJaReviewText.includes('1-3')).toBe(false);
+    expect(hiddenJaReviewText.includes('運指')).toBe(false);
+
+    const hiddenEnValveBadges = findElements(reviews[2], 'span').filter((s) =>
+      (getAttr(s, 'class') ?? '').includes('meta-valve'),
+    );
+    expect(hiddenEnValveBadges).toHaveLength(0);
+    const hiddenEnReviewText = collectText(reviews[2]);
+    expect(hiddenEnReviewText.includes('1-3')).toBe(false);
+    expect(hiddenEnReviewText.includes('Valves')).toBe(false);
+  });
 });

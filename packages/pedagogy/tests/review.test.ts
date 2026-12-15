@@ -1,13 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildDeterministicCoaching,
   buildScoreTimeline,
+  type DiagnosticTag,
+  type ExerciseSpec,
   evaluateTake,
   explainNoteEvaluation,
+  generateCoachingMessage,
+  generateEnhancedCoachingMessage,
   type NoteEvaluation,
   type NoteReviewExplanation,
   type RubyText,
+  resolveExerciseCoachTip,
+  resolveExerciseSubtitle,
+  resolveStageStoryBeat,
   type ScoreTimelineEvent,
+  type SessionDiagnostics,
   summarizeTakeBreakdown,
+  type ThroughLineStageSpec,
   writtenMidiToSoundingFrequency,
 } from '../src/index';
 import type { DetectedOnset, DetectedPitchFrame } from '../src/types';
@@ -561,5 +571,313 @@ describe('explainNoteEvaluation', () => {
     expect(d4Exp.pitchBadge).toBe('+32¢ (高め)');
     expect(d4Exp.fixTip.ja).toContain('3番抜差管');
     expectValidExplanation(d4Exp);
+  });
+});
+
+const FORBIDDEN_FINGERING_TOKENS_JA = [
+  '1-2',
+  '1-3',
+  '2-3',
+  '1-2-3',
+  '（0）',
+  '(0)',
+  '開放',
+  '運指',
+  'ピストン',
+  '3番抜差管',
+  '同じ指',
+  '指使い',
+] as const;
+
+const FORBIDDEN_FINGERING_TOKENS_EN = [
+  '1-2',
+  '1-3',
+  '2-3',
+  '1-2-3',
+  '(0)',
+  'open 0',
+  'open (0)',
+  'valves',
+  'valve',
+  'fingering',
+  'finger ',
+] as const;
+
+function expectNoFingeringLeak(rt: RubyText, context: string): void {
+  expectValidRubyText(rt);
+  for (const token of FORBIDDEN_FINGERING_TOKENS_JA) {
+    expect(rt.ja, `${context}.ja should not contain "${token}"`).not.toContain(token);
+  }
+  const lowerEn = rt.en.toLowerCase();
+  for (const token of FORBIDDEN_FINGERING_TOKENS_EN) {
+    expect(lowerEn, `${context}.en should not contain "${token}"`).not.toContain(token);
+  }
+}
+
+function makeDiagnostics(primaryIssue: DiagnosticTag | null): SessionDiagnostics {
+  return {
+    exerciseId: 'fingering-test',
+    modality: 'trumpet-mic',
+    stage: 2,
+    tempoRatio: 1,
+    accuracyScore: primaryIssue ? 0.6 : 0.98,
+    rhythmAccuracy: 0.9,
+    pitchAccuracy: primaryIssue ? 0.5 : 0.98,
+    restViolations: 0,
+    tieViolations: 0,
+    meanAbsOnsetErrorMs: 12,
+    meanCentsOffset: primaryIssue === 'd4-1-3-sharp-tendency' ? 28 : 4,
+    evaluations: [],
+    falseAttacks: [],
+    tags: primaryIssue ? [primaryIssue] : ['centered-pitch'],
+    primaryIssue,
+    suggestedRating: primaryIssue ? 2 : 4,
+    needsMicroRepair: primaryIssue !== null,
+    repairMeasureIndex: primaryIssue ? 0 : null,
+  };
+}
+
+describe('showFingerings setting consistency', () => {
+  it('resolves coachTip, subtitle, and storyBeat according to showFingerings with clean fallback', () => {
+    const exerciseWithAlt: ExerciseSpec = {
+      id: 'ex-with-alt',
+      title: { ja: 'テスト', en: 'Test' },
+      subtitle: { ja: 'ド（運指 0）とミ（1-2）', en: 'C4 (0) and E4 (1-2)' },
+      subtitleNoFingerings: { ja: 'ドとミの2音', en: 'C4 and E4' },
+      pillar: 'trumpet-pitch',
+      runner: 'trumpet-play',
+      modalities: ['trumpet-mic'],
+      stage: 1,
+      meter: { beats: 4, beatType: 4 },
+      tempoBpm: 92,
+      writtenKey: 'C',
+      transposeSemitones: -2,
+      staffNotation: 'treble',
+      scoreHtml: '<music-staff></music-staff>',
+      skillAtomIds: ['pitch:c4-open'],
+      coachTip: { ja: 'ド（開放0）とミ（1-2）', en: 'C4 (open 0) and E4 (1-2)' },
+      coachTipNoFingerings: { ja: 'ドとミだけ', en: 'Just C4 and E4' },
+    };
+
+    const exerciseWithoutAlt: ExerciseSpec = {
+      ...exerciseWithAlt,
+      id: 'ex-no-alt',
+      subtitleNoFingerings: undefined,
+      coachTipNoFingerings: undefined,
+    };
+
+    const stageWithAlt: ThroughLineStageSpec = {
+      stage: 2,
+      name: { ja: 'ステージ2', en: 'Stage 2' },
+      storyBeat: { ja: '開放倍音ジャンプ', en: 'Open-valve harmonic leap' },
+      storyBeatNoFingerings: { ja: '倍音ジャンプ', en: 'Harmonic leap' },
+      rhythmExercise: exerciseWithoutAlt,
+      trumpetExercise: exerciseWithAlt,
+      targetAtoms: [],
+    };
+
+    const stageWithoutAlt: ThroughLineStageSpec = {
+      ...stageWithAlt,
+      storyBeatNoFingerings: undefined,
+    };
+
+    expect(resolveExerciseCoachTip(exerciseWithAlt, true)).toBe(exerciseWithAlt.coachTip);
+    expect(resolveExerciseCoachTip(exerciseWithAlt, false)).toBe(
+      exerciseWithAlt.coachTipNoFingerings,
+    );
+    expect(resolveExerciseCoachTip(exerciseWithoutAlt, false)).toBe(exerciseWithoutAlt.coachTip);
+
+    expect(resolveExerciseSubtitle(exerciseWithAlt, true)).toBe(exerciseWithAlt.subtitle);
+    expect(resolveExerciseSubtitle(exerciseWithAlt, false)).toBe(
+      exerciseWithAlt.subtitleNoFingerings,
+    );
+    expect(resolveExerciseSubtitle(exerciseWithoutAlt, false)).toBe(exerciseWithoutAlt.subtitle);
+
+    expect(resolveStageStoryBeat(stageWithAlt, true)).toBe(stageWithAlt.storyBeat);
+    expect(resolveStageStoryBeat(stageWithAlt, false)).toBe(stageWithAlt.storyBeatNoFingerings);
+    expect(resolveStageStoryBeat(stageWithoutAlt, false)).toBe(stageWithoutAlt.storyBeat);
+  });
+
+  it('omits all valve numbers and fingering hints across every diagnostic tag when showFingerings is false', async () => {
+    const allTags: readonly DiagnosticTag[] = [
+      'clapped-during-rest',
+      'reclapped-tied-note',
+      'compressed-dotted-rhythm',
+      'rushing-silent-bar',
+      'dragging-silent-bar',
+      'flat-dynamic-contrast',
+      'hold-duration-short',
+      'hold-duration-long',
+      'missed-note',
+      'wrong-harmonic-partial',
+      'd4-1-3-sharp-tendency',
+      'in-bar-accidental-slip',
+      'early-breath-cut',
+      'steady-pulse',
+      'clean-rests',
+      'centered-pitch',
+    ];
+
+    const unavailableAdapter = {
+      isAvailable: async () => false,
+      rewriteSummary: async () => null,
+    };
+
+    for (const tag of allTags) {
+      const diag = makeDiagnostics(tag);
+
+      const deterministic = buildDeterministicCoaching(diag, { showFingerings: false });
+      expectNoFingeringLeak(deterministic.headline, `deterministic(${tag}).headline`);
+      expectNoFingeringLeak(deterministic.advice, `deterministic(${tag}).advice`);
+      expectNoFingeringLeak(deterministic.nextStep, `deterministic(${tag}).nextStep`);
+
+      const directAsync = await generateCoachingMessage(diag, 'en', { showFingerings: false });
+      expect(directAsync).toEqual(deterministic);
+
+      const adapterAsync = await generateCoachingMessage(diag, 'ja', unavailableAdapter, {
+        showFingerings: false,
+      });
+      expect(adapterAsync).toEqual(deterministic);
+
+      const enhanced = await generateEnhancedCoachingMessage(diag, 'en', unavailableAdapter, {
+        showFingerings: false,
+      });
+      expect(enhanced).toEqual(deterministic);
+    }
+
+    // Confirm showFingerings: true (default) still keeps valve tips for trumpet tags
+    const d4Default = await generateCoachingMessage(makeDiagnostics('d4-1-3-sharp-tendency'), 'en');
+    expect(d4Default.headline.en).toContain('1-3');
+    expect(d4Default.advice.ja).toContain('3番抜差管');
+
+    const partialDefault = await generateCoachingMessage(
+      makeDiagnostics('wrong-harmonic-partial'),
+      'ja',
+    );
+    expect(partialDefault.headline.ja).toContain('運指');
+    expect(partialDefault.headline.en).toContain('valves');
+  });
+
+  it('sets valveBadge to null and emits valve-free detailText & fixTip in explainNoteEvaluation when showFingerings is false', () => {
+    const scenarios: ReadonlyArray<{
+      readonly label: string;
+      readonly evaluation: NoteEvaluation;
+    }> = [
+      {
+        label: 'missed pitched note',
+        evaluation: makeEvaluation(
+          { status: 'missed', tags: ['missed-note'] },
+          { kind: 'note', writtenPitch: 'G4', writtenMidi: 67, concertMidi: 65 },
+        ),
+      },
+      {
+        label: 'wrong-pitch D4 sharp tendency',
+        evaluation: makeEvaluation(
+          { status: 'wrong-pitch', centsMean: 30, tags: ['d4-1-3-sharp-tendency'] },
+          { kind: 'note', writtenPitch: 'D4', writtenMidi: 62, concertMidi: 60 },
+        ),
+      },
+      {
+        label: 'wrong-pitch higher harmonic partial',
+        evaluation: makeEvaluation(
+          {
+            status: 'wrong-pitch',
+            detectedConcertMidi: 65,
+            centsMean: 700,
+            tags: ['wrong-harmonic-partial'],
+          },
+          { kind: 'note', writtenPitch: 'C4', writtenMidi: 60, concertMidi: 58 },
+        ),
+      },
+      {
+        label: 'wrong-pitch lower harmonic partial',
+        evaluation: makeEvaluation(
+          {
+            status: 'wrong-pitch',
+            detectedConcertMidi: 58,
+            centsMean: -700,
+            tags: ['wrong-harmonic-partial'],
+          },
+          { kind: 'note', writtenPitch: 'G4', writtenMidi: 67, concertMidi: 65 },
+        ),
+      },
+      {
+        label: 'wrong-pitch accidental slip',
+        evaluation: makeEvaluation(
+          {
+            status: 'wrong-pitch',
+            detectedConcertMidi: 63,
+            centsMean: -100,
+            tags: ['in-bar-accidental-slip'],
+          },
+          {
+            kind: 'note',
+            writtenPitch: 'F#4',
+            writtenMidi: 66,
+            concertMidi: 64,
+            inBarAccidental: 'sharp',
+          },
+        ),
+      },
+      {
+        label: 'wrong-pitch sharp',
+        evaluation: makeEvaluation(
+          { status: 'wrong-pitch', centsMean: 46, detectedConcertMidi: 63 },
+          { kind: 'note', writtenPitch: 'E4', writtenMidi: 64, concertMidi: 62 },
+        ),
+      },
+      {
+        label: 'wrong-pitch flat',
+        evaluation: makeEvaluation(
+          { status: 'wrong-pitch', centsMean: -42, detectedConcertMidi: 61 },
+          { kind: 'note', writtenPitch: 'E4', writtenMidi: 64, concertMidi: 62 },
+        ),
+      },
+      {
+        label: 'wrong-pitch unclear',
+        evaluation: makeEvaluation(
+          { status: 'wrong-pitch' },
+          { kind: 'note', writtenPitch: 'F4', writtenMidi: 65, concertMidi: 63 },
+        ),
+      },
+      {
+        label: 'late pitched note',
+        evaluation: makeEvaluation(
+          { status: 'late', onsetDeltaMs: 52 },
+          { kind: 'note', writtenPitch: 'E4', writtenMidi: 64, concertMidi: 62 },
+        ),
+      },
+      {
+        label: 'early pitched note',
+        evaluation: makeEvaluation(
+          { status: 'early', onsetDeltaMs: -50 },
+          { kind: 'note', writtenPitch: 'C4', writtenMidi: 60, concertMidi: 58 },
+        ),
+      },
+      {
+        label: 'correct D4 sharp tendency',
+        evaluation: makeEvaluation(
+          { status: 'correct', centsMean: 28, tags: ['d4-1-3-sharp-tendency'] },
+          { kind: 'note', writtenPitch: 'D4', writtenMidi: 62, concertMidi: 60 },
+        ),
+      },
+      {
+        label: 'correct spotless pitched note',
+        evaluation: makeEvaluation(
+          { status: 'correct', onsetDeltaMs: 4, centsMean: -3 },
+          { kind: 'note', writtenPitch: 'C4', writtenMidi: 60, concertMidi: 58 },
+        ),
+      },
+    ];
+
+    for (const { label, evaluation } of scenarios) {
+      for (const locale of ['ja', 'en'] as const) {
+        const exp = explainNoteEvaluation(evaluation, locale, { showFingerings: false });
+        expect(exp.valveBadge, `${label} (${locale}) valveBadge should be null`).toBeNull();
+        expectValidExplanation(exp);
+        expectNoFingeringLeak(exp.detailText, `${label} (${locale}).detailText`);
+        expectNoFingeringLeak(exp.fixTip, `${label} (${locale}).fixTip`);
+      }
+    }
   });
 });

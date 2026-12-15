@@ -53,7 +53,13 @@ function validateExercise(
     });
   }
   checkRubyText(exercise.title, `${path}.title`, issues);
+  if (exercise.subtitleNoFingerings) {
+    checkRubyText(exercise.subtitleNoFingerings, `${path}.subtitleNoFingerings`, issues);
+  }
   checkRubyText(exercise.coachTip, `${path}.coachTip`, issues);
+  if (exercise.coachTipNoFingerings) {
+    checkRubyText(exercise.coachTipNoFingerings, `${path}.coachTipNoFingerings`, issues);
+  }
 
   if (exercise.tempoBpm < 40 || exercise.tempoBpm > 220) {
     issues.push({
@@ -230,6 +236,13 @@ export function validateContentPack(pack: ContentPack): PackValidationResult {
       }
       checkRubyText(stageSpec.name, `${stagePath}.name`, issues);
       checkRubyText(stageSpec.storyBeat, `${stagePath}.storyBeat`, issues);
+      if (stageSpec.storyBeatNoFingerings) {
+        checkRubyText(
+          stageSpec.storyBeatNoFingerings,
+          `${stagePath}.storyBeatNoFingerings`,
+          issues,
+        );
+      }
 
       if (stageSpec.rhythmExercise.pillar !== 'rhythm-reading') {
         issues.push({

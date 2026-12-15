@@ -321,4 +321,57 @@ describe('PracticeSessionEngine combo, fever & SFX controls', () => {
       URL.revokeObjectURL = origRevokeObjectURL;
     }
   });
+
+  it('respects showFingerings: false when scoring a take and guards Chromium Built-in AI prompts against valve numbers', async () => {
+    const engine = new PracticeSessionEngine(() => {});
+    const trumpetExercise = PRISM_FANFARE_PACK.throughLines[0]?.stages[0]?.trumpetExercise;
+    expect(trumpetExercise).toBeDefined();
+    if (!trumpetExercise) return;
+
+    const capturedSystemPrompts: string[] = [];
+    const capturedPrompts: string[] = [];
+    const origLanguageModel = (globalThis as unknown as { LanguageModel?: unknown }).LanguageModel;
+
+    (globalThis as unknown as { LanguageModel?: unknown }).LanguageModel = {
+      availability: async () => 'available',
+      create: async (opts?: { systemPrompt?: string }) => {
+        if (opts?.systemPrompt) capturedSystemPrompts.push(opts.systemPrompt);
+        return {
+          prompt: async (input: string) => {
+            capturedPrompts.push(input);
+            return 'Keep a warm, steady airstream and listen closely for a centered tone!';
+          },
+          destroy: () => {},
+        };
+      },
+    };
+
+    try {
+      await engine.startTake({
+        exercise: trumpetExercise,
+        modality: 'trumpet-mic',
+        tempoScale: 1,
+        concertPitchHz: 442,
+        metronomeEnabled: false,
+        disappearingMetronome: false,
+        locale: 'en',
+        calibratedLatencyMs: 0,
+        retryCount: 0,
+        usedSubdivisionAssist: true,
+        useMic: false,
+        showFingerings: false,
+      });
+
+      const result = await engine.stopAndScoreTake();
+      expect(result).not.toBeNull();
+      expect(capturedSystemPrompts).toHaveLength(1);
+      expect(capturedPrompts).toHaveLength(1);
+      expect(capturedSystemPrompts[0]).toContain('Never mention trumpet valve numbers');
+      expect(capturedPrompts[0]).toContain('without mentioning any valve numbers or fingerings');
+      expect(result?.coaching.source).toBe('browser-ai');
+      expect(result?.coaching.advice.en).toContain('warm, steady airstream');
+    } finally {
+      (globalThis as unknown as { LanguageModel?: unknown }).LanguageModel = origLanguageModel;
+    }
+  });
 });

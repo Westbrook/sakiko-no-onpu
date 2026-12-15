@@ -557,6 +557,21 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
           ],
           'Let low A3 resonate warmly on mf, then bloom into a radiant f in the 2nd ending up to C5!',
         ),
+        coachTipNoFingerings: rubyText(
+          [
+            { text: '低', rt: 'ひく' },
+            { text: 'いラ（A3）をあたたかく' },
+            { text: '響', rt: 'ひび' },
+            { text: 'かせて、2番カッコの f では' },
+            { text: '高', rt: 'たか' },
+            { text: 'いド（C5）まで' },
+            { text: '堂々', rt: 'どうどう' },
+            { text: 'と' },
+            { text: '広', rt: 'ひろ' },
+            { text: 'げよう！' },
+          ],
+          'Let low A3 resonate warmly on mf, then bloom into a radiant f in the 2nd ending up to C5!',
+        ),
         scoreHtml: `<music-staff instrument="trumpet" clef="treble" key="C" meter="3/4">
   <music-measure meter="3/4" repeat-start>
     <music-tempo bpm="102" beat="quarter"></music-tempo>
@@ -715,6 +730,28 @@ export const STARLIGHT_RIBBON_WALTZ: ThroughLineSong = {
             {
               text: 'コーダで迎える高いレ（D5・1番）は星がキラッと光るみたいに軽やかに！最後は高いドで優雅にしめくくろう。',
             },
+          ],
+          'Let the shining D5 peak in the Coda sparkle with steady breath, then settle gracefully onto the final C5!',
+        ),
+        coachTipNoFingerings: rubyText(
+          [
+            { text: 'コーダで' },
+            { text: '迎', rt: 'むか' },
+            { text: 'える' },
+            { text: '高', rt: 'たか' },
+            { text: 'いレ（D5）は' },
+            { text: '星', rt: 'ほし' },
+            { text: 'がキラッと' },
+            { text: '光', rt: 'ひか' },
+            { text: 'るみたいに' },
+            { text: '軽', rt: 'かろ' },
+            { text: 'やかに！' },
+            { text: '最後', rt: 'さいご' },
+            { text: 'は' },
+            { text: '高', rt: 'たか' },
+            { text: 'いドで' },
+            { text: '優雅', rt: 'ゆうが' },
+            { text: 'にしめくくろう。' },
           ],
           'Let the shining D5 peak in the Coda sparkle with steady breath, then settle gracefully onto the final C5!',
         ),

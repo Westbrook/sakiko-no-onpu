@@ -159,6 +159,28 @@ export const DUET_COURAGE_FANFARE: ThroughLineSong = {
           ],
           'Both C4 and G4 are open (0)—shift your airstream smoothly to trade calls with Pipon!',
         ),
+        coachTipNoFingerings: rubyText(
+          [
+            { text: 'ドとソは' },
+            { text: '同', rt: 'おな' },
+            { text: 'じ' },
+            { text: '響', rt: 'ひび' },
+            { text: 'きの' },
+            MUSIC_RUBY.baion,
+            { text: 'ペア！ピポンの' },
+            { text: '合図', rt: 'あいず' },
+            { text: 'に' },
+            { text: '合', rt: 'あ' },
+            { text: 'わせて' },
+            { text: '息', rt: 'いき' },
+            { text: 'のスピードで' },
+            { text: '切', rt: 'き' },
+            { text: 'り' },
+            { text: '替', rt: 'か' },
+            { text: 'えよう。' },
+          ],
+          'C4 and G4 share a bright harmonic leap—shift your airstream smoothly to trade calls with Pipon!',
+        ),
         scoreHtml: `<music-staff instrument="trumpet" clef="treble" key="C" meter="4/4">
   <music-measure meter="4/4">
     <music-tempo bpm="96" beat="quarter"></music-tempo>
@@ -197,6 +219,20 @@ export const DUET_COURAGE_FANFARE: ThroughLineSong = {
           { text: 'ジャンプを気持ちよく決めよう。' },
         ],
         'Trade crisp eighth-note calls with Pipon and master the open-valve C4 ↔ G4 harmonic leap!',
+      ),
+      storyBeatNoFingerings: rubyText(
+        [
+          { text: 'ピポンのファンファーレに「タタ・タン」で' },
+          { text: '応答', rt: 'おうとう' },
+          { text: '！ド↔ソの' },
+          MUSIC_RUBY.baion,
+          { text: 'ジャンプを' },
+          { text: '気持', rt: 'きも' },
+          { text: 'ちよく' },
+          { text: '決', rt: 'き' },
+          { text: 'めよう。' },
+        ],
+        'Trade crisp eighth-note calls with Pipon and master the C4 ↔ G4 harmonic leap!',
       ),
       targetAtoms: [
         'rhythm:beamed-eighths',
@@ -435,6 +471,26 @@ export const DUET_COURAGE_FANFARE: ThroughLineSong = {
             },
           ],
           'Step smoothly through A4 (1-2), B4 (2), and open high C5 (0) using faster air instead of mouthpiece pressure!',
+        ),
+        coachTipNoFingerings: rubyText(
+          [
+            { text: 'ラ→シ→' },
+            { text: '高', rt: 'たか' },
+            { text: 'いド（C5）へ、' },
+            { text: '口', rt: 'くち' },
+            { text: 'を' },
+            { text: '押', rt: 'お' },
+            { text: 'しつけず' },
+            { text: '息', rt: 'いき' },
+            { text: 'のスピードを' },
+            { text: '少', rt: 'すこ' },
+            { text: 'しだけ' },
+            { text: '速', rt: 'はや' },
+            { text: 'くして' },
+            { text: '登', rt: 'のぼ' },
+            { text: 'ろう！' },
+          ],
+          'Step smoothly through A4, B4, and high C5 using faster air instead of mouthpiece pressure!',
         ),
         scoreHtml: `<music-staff instrument="trumpet" clef="treble" key="C" meter="4/4">
   <music-measure meter="4/4">
