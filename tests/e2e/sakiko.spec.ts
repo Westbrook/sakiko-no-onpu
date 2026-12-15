@@ -153,6 +153,11 @@ async function expectNoBlockingAxeViolations(page: Page, contextLabel: string): 
 }
 
 test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('sakiko-onpu-intro-seen', 'true');
+    });
+  });
   test('hydrates Lit SSR + DSD Quest Map in ja (/) and en (/?lang=en) with stage locking, no English furigana toggle, and hidden score transcript', async ({
     page,
   }) => {
@@ -201,10 +206,13 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     expect(jaScore.svgHeight).toBeGreaterThan(20);
     await expectTranscriptHidden(page, 'map-score-preview');
 
-    // Switch Episode card on Quest Map and confirm selection updates cleanly
-    await worldCards.nth(1).click();
-    await expect(worldCards.nth(1)).toHaveAttribute('aria-pressed', 'true');
-    await waitForHydratedScore(page, 'map-score-preview');
+    // World 2 and World 3 are progressively locked until the previous world's Stage 5 is cleared
+    await expect(worldCards.nth(1)).toBeDisabled();
+    await expect(worldCards.nth(1)).toHaveAttribute('data-locked', 'true');
+    await expect(worldCards.nth(2)).toBeDisabled();
+    await expect(worldCards.nth(2)).toHaveAttribute('data-locked', 'true');
+    await worldCards.nth(1).click({ force: true });
+    await expect(worldCards.first()).toHaveAttribute('aria-pressed', 'true');
 
     // English SSR + DSD landing: no Furigana toggle, World 2 "Duet with Pipon", locked Stages 2-5
     await page.goto('/?lang=en');
@@ -392,12 +400,16 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await page.goto('/?lang=en');
     await waitForHydratedScore(page, 'map-score-preview');
 
-    // Select World 2 ("Duet with Pipon") and launch Stage 1 directly via Quest Map stage node
+    // World 2 is progressively locked until World 1 Stage 5 is cleared; launch World 1 Stage 1
     const questMap = page.locator('[data-testid="quest-map"]');
-    await questMap.locator('button.world-card').nth(1).click();
+    await expect(questMap.locator('button.world-card').nth(0)).toBeEnabled();
+    await expect(questMap.locator('button.world-card').nth(1)).toBeDisabled();
     await expect(questMap.locator('button.world-card').nth(1)).toHaveAttribute(
-      'aria-pressed',
+      'data-locked',
       'true',
+    );
+    await expect(questMap.locator('button.world-card').nth(1)).toContainText(
+      'Clear World 1 Stage 5',
     );
     await questMap.locator('button.node-btn').first().click();
 
@@ -1377,7 +1389,10 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(page.locator('[data-testid="admin-etudes-section"]')).toHaveCount(0);
 
     // Pillar filter -> Trumpet only (1 exercise per stage = 5 total)
-    await page.locator('[data-testid="filter-pillar"] en-segmented-item[value="trumpet"]').click();
+    await page
+      .locator('[data-testid="filter-pillar"]')
+      .getByText('Trumpet', { exact: true })
+      .click();
     await expect(page.locator('[data-testid^="admin-exercise-"]')).toHaveCount(5);
 
     // Fingerings preview toggle OFF removes (open 0) / (1-2) from Stage 1 trumpet coach tip
@@ -1615,6 +1630,119 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await page.locator('#tab-album').click();
     await expect(page.locator('[data-testid="keepsake-grid"]')).toBeVisible();
     await expect(page.locator('[data-testid="keepsake-card"]').first()).toBeVisible();
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
+
+  test('shows persistent HUD Next Stage button once Stage 2 unlocks and centers score stage', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+    await page.goto('/?lang=en');
+    await waitForHydratedScore(page, 'map-score-preview');
+
+    // Enter World 1 Stage 1
+    await page.locator('[data-testid="quest-map"] button.node-btn').first().click();
+    await waitForHydratedScore(page, 'score-stage');
+
+    // Stage 2 is not unlocked yet -> HUD Next Stage button is hidden
+    await expect(page.locator('[data-testid="hud-next-stage-button"]')).toHaveCount(0);
+
+    // Verify center/center container wraps the score stage
+    await expect(page.locator('[data-testid="arena-stage-center"]')).toBeVisible();
+
+    // Complete Stage 1 with accurate claps to unlock Stage 2
+    await page.locator('[data-testid="record-button"]').click();
+    await page.waitForTimeout(250);
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(160);
+    }
+    await page.locator('[data-testid="finish-score-button"]').click();
+
+    const victoryModal = page.locator('[data-testid="victory-modal"]');
+    await expect(victoryModal).toBeVisible();
+
+    // Dismiss the Victory Modal and verify HUD Next Stage button stays visible if Stage 2 unlocked
+    await page.keyboard.press('Escape');
+    await expect(victoryModal).toHaveCount(0);
+
+    // Ensure Stage 2 is unlocked via store if random timing didn't hit 100%, or verify if already unlocked
+    const hudNextVisible = await page.locator('[data-testid="hud-next-stage-button"]').isVisible();
+    if (!hudNextVisible) {
+      await page.evaluate(() => {
+        const shell = document.querySelector('onpu-app-shell') as
+          | (HTMLElement & {
+              store?: { markStageCompleted: (id: string, stage: number, pillar: string) => void };
+            })
+          | null;
+        shell?.store?.markStageCompleted('sparkling-prism-march', 1, 'rhythm-reading');
+      });
+    }
+
+    const hudNextBtn = page.locator('[data-testid="hud-next-stage-button"]');
+    await expect(hudNextBtn).toBeVisible();
+    await expect(hudNextBtn).toContainText('Next Stage');
+
+    // Clicking persistent HUD Next Stage button advances cleanly to Stage 2
+    await hudNextBtn.click();
+    await waitForHydratedScore(page, 'score-stage');
+    await expect(page.locator('[data-testid="stage-title-pill"]')).toContainText('Stage 2');
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
+});
+
+test.describe('First-run Introduction Modal', () => {
+  test('auto-opens on first visit, lets user pick instrument, persists across reload, passes axe-core, and retriggers from Settings', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+    await page.goto('/?lang=en');
+    await waitForHydratedScore(page, 'map-score-preview');
+
+    // 1. Intro modal auto-opens on fresh visit
+    const introModal = page.locator('[data-testid="intro-modal"]');
+    await expect(introModal).toBeVisible();
+    await expect(introModal).toContainText("Welcome to Sakiko's Music Notes!");
+
+    // 2. axe-core scan while intro modal is open
+    const axeResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(axeResults.violations).toEqual([]);
+
+    // 3. Pick Harp inside the intro modal and click Start Your Adventure
+    await introModal.locator('[data-testid="intro-instrument-harp"]').click();
+    await expect(introModal.locator('[data-testid="intro-instrument-harp"]')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await introModal.locator('[data-testid="intro-start-button"]').click();
+    await expect(introModal).toHaveCount(0);
+
+    // 4. Verify localStorage persisted seen state and stays closed on reload
+    const seenFlag = await page.evaluate(() =>
+      window.localStorage.getItem('sakiko-onpu-intro-seen'),
+    );
+    expect(seenFlag).toBe('true');
+
+    await page.reload();
+    await waitForHydratedScore(page, 'map-score-preview');
+    await expect(page.locator('[data-testid="intro-modal"]')).toHaveCount(0);
+
+    // 5. Retrigger intro modal from Settings -> Show Guide
+    await page.locator('[data-testid="settings-button"]').click();
+    const replayIntroBtn = page.locator('[data-testid="replay-intro-button"]');
+    await replayIntroBtn.scrollIntoViewIfNeeded();
+    await expect(replayIntroBtn).toBeVisible();
+    await replayIntroBtn.click();
+
+    await expect(page.locator('[data-testid="intro-modal"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-testid="intro-modal"]')).toHaveCount(0);
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);

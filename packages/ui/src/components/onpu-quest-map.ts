@@ -54,6 +54,7 @@ export class OnpuQuestMap extends LitElement {
     furigana: { type: Boolean, reflect: true },
     songStarsMap: { attribute: false },
     unlockedStages: { attribute: false },
+    unlockedWorlds: { attribute: false },
     activeRoute: { type: String, attribute: 'active-route', reflect: true },
   };
 
@@ -65,6 +66,7 @@ export class OnpuQuestMap extends LitElement {
   declare furigana: boolean;
   declare songStarsMap: Readonly<Record<string, SongStarsSummary>>;
   declare unlockedStages: Readonly<Record<string, ThroughLineStage>>;
+  declare unlockedWorlds: Readonly<Record<string, boolean>>;
   declare activeRoute: ScopeFilter;
 
   constructor() {
@@ -77,6 +79,7 @@ export class OnpuQuestMap extends LitElement {
     this.furigana = true;
     this.songStarsMap = {};
     this.unlockedStages = {};
+    this.unlockedWorlds = {};
     this.activeRoute = 'through-line';
   }
 
@@ -164,17 +167,57 @@ export class OnpuQuestMap extends LitElement {
     }
 
     @media (hover: hover) and (pointer: fine) {
-      .world-card:hover {
+      .world-card:not(:disabled):hover {
         transform: translateY(-2px);
         border-color: var(--onpu-pink, #f54ea2);
       }
     }
 
-    .world-card:active {
+    .world-card:not(:disabled):active {
       transform: translateY(3px) scale(0.97);
       box-shadow:
         0 2px 0 rgba(212, 149, 20, 0.35),
         var(--onpu-shadow-sm, 0 2px 4px rgba(61, 38, 56, 0.06));
+    }
+
+    .world-card[data-locked='true'],
+    .world-card:disabled {
+      cursor: not-allowed;
+      border-color: #dfd4ea;
+      background: linear-gradient(180deg, #f7f3fb 0%, #eee7f6 100%);
+      box-shadow: 0 3px 0 rgba(130, 108, 155, 0.16);
+      opacity: 0.86;
+    }
+
+    .world-card[data-locked='true']::before,
+    .world-card:disabled::before {
+      background: linear-gradient(90deg, #d7c9e6 0%, #c8b8da 100%);
+    }
+
+    .world-card[data-locked='true'] onpu-prism-emblem {
+      filter: grayscale(0.75) opacity(0.65);
+    }
+
+    .world-lock-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 7px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: #e6dcf0;
+      color: #5d4772;
+      font-size: 0.7rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .world-unlock-hint {
+      font-size: 0.69rem;
+      font-weight: 700;
+      color: #6a537f;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .world-card:focus-visible {
@@ -475,17 +518,36 @@ export class OnpuQuestMap extends LitElement {
       height: 76px;
     }
 
-    /* Gloss sheen on top half of jewel button */
+    /* Spherical jewel dome sheen + top-left catchlight (distinct from pill buttons) */
     .node-btn::before {
       content: '';
       position: absolute;
-      top: 5px;
-      left: 13%;
-      width: 74%;
-      height: 36%;
-      border-radius: 9999px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.02) 100%);
+      inset: 3px;
+      border-radius: 50%;
+      background:
+        radial-gradient(
+          circle 7px at 31% 25%,
+          rgba(255, 255, 255, 0.82) 0%,
+          rgba(255, 255, 255, 0.25) 55%,
+          rgba(255, 255, 255, 0) 100%
+        ),
+        radial-gradient(
+          ellipse 78% 46% at 50% 10%,
+          rgba(255, 255, 255, 0.44) 0%,
+          rgba(255, 255, 255, 0.08) 65%,
+          rgba(255, 255, 255, 0) 100%
+        ),
+        radial-gradient(
+          ellipse 66% 24% at 50% 94%,
+          rgba(255, 255, 255, 0.22) 0%,
+          rgba(255, 255, 255, 0) 100%
+        );
       pointer-events: none;
+    }
+
+    .node-btn[data-state='locked']::before,
+    .node-btn:disabled::before {
+      opacity: 0.38;
     }
 
     .node-btn[data-state='active'] {
@@ -716,7 +778,17 @@ export class OnpuQuestMap extends LitElement {
     return this.unlockedStages?.[songId] ?? 1;
   }
 
+  private isWorldUnlocked(songId: string): boolean {
+    if (!this.unlockedWorlds || !(songId in this.unlockedWorlds)) {
+      return true;
+    }
+    return this.unlockedWorlds[songId] !== false;
+  }
+
   private selectSong(songId: string): void {
+    if (!this.isWorldUnlocked(songId)) {
+      return;
+    }
     this.dispatchEvent(
       new CustomEvent<OnpuMapSelectSongDetail>('onpu-map-select-song', {
         detail: { songId },
@@ -764,6 +836,15 @@ export class OnpuQuestMap extends LitElement {
         composed: true,
       }),
     );
+  }
+
+  private renderLockSvg(size = 12) {
+    return svg`
+      <svg width=${size} height=${size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <rect x="4" y="9" width="12" height="8" rx="2.5" fill="currentColor" opacity="0.22" stroke="currentColor" stroke-width="1.8" />
+        <path d="M6.8 9V6.8a3.2 3.2 0 0 1 6.4 0V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+    `;
   }
 
   private renderStarIcon(filled: boolean, pos: 'left' | 'mid' | 'right') {
@@ -886,9 +967,12 @@ export class OnpuQuestMap extends LitElement {
         aria-label=${isJa ? 'エピソードとステージのクエストマップ' : 'Episode & Stage Quest Map'}
       >
         <div class="worlds-grid" role="group" aria-label=${isJa ? 'エピソード選択' : 'Episode World Selector'}>
-          ${this.songs.map((song) => {
+          ${this.songs.map((song, songIdx) => {
             const summary = this.getSongStars(song.id);
             const isSelected = song.id === activeSong.id;
+            const worldUnlocked = this.isWorldUnlocked(song.id);
+            const prevWorldNumber =
+              songIdx > 0 ? (this.songs[songIdx - 1]?.trackNumber ?? songIdx) : 1;
             const worldStage = this.getUnlockedStage(song.id);
             const rhythmClearedCount = ([1, 2, 3, 4, 5] as const).filter(
               (s) => summary.byStage[s].rhythm > 0,
@@ -901,7 +985,10 @@ export class OnpuQuestMap extends LitElement {
               <button
                 type="button"
                 class="world-card"
-                aria-pressed=${isSelected ? 'true' : 'false'}
+                data-world=${song.trackNumber}
+                data-locked=${worldUnlocked ? 'false' : 'true'}
+                ?disabled=${!worldUnlocked}
+                aria-pressed=${isSelected && worldUnlocked ? 'true' : 'false'}
                 style="--world-stripe: ${song.motifColor || '#F54EA2'};"
                 @click=${() => this.selectSong(song.id)}
               >
@@ -922,10 +1009,21 @@ export class OnpuQuestMap extends LitElement {
                     <span class="world-kicker">
                       ${isJa ? `ワールド ${song.trackNumber}` : `WORLD ${song.trackNumber}`}
                     </span>
-                    <span class="world-star-pill" aria-hidden="true">
-                      ${this.renderSmallStarSvg()}
-                      <span>${summary.earned}/${summary.max}</span>
-                    </span>
+                    ${
+                      worldUnlocked
+                        ? html`
+                          <span class="world-star-pill" aria-hidden="true">
+                            ${this.renderSmallStarSvg()}
+                            <span>${summary.earned}/${summary.max}</span>
+                          </span>
+                        `
+                        : html`
+                          <span class="world-lock-pill" aria-hidden="true">
+                            ${this.renderLockSvg(12)}
+                            <span>${isJa ? 'ロック中' : 'Locked'}</span>
+                          </span>
+                        `
+                    }
                   </span>
                   <span class="world-title">
                     <onpu-ruby-text
@@ -934,14 +1032,32 @@ export class OnpuQuestMap extends LitElement {
                       ?furigana=${this.furigana}
                     ></onpu-ruby-text>
                   </span>
-                  <span class="world-meta" aria-hidden="true">
-                    ♩=${song.tempoBpm} · ${song.meter.beats}/${song.meter.beatType}
-                  </span>
+                  ${
+                    worldUnlocked
+                      ? html`
+                        <span class="world-meta" aria-hidden="true">
+                          ♩=${song.tempoBpm} · ${song.meter.beats}/${song.meter.beatType}
+                        </span>
+                      `
+                      : html`
+                        <span class="world-unlock-hint">
+                          ${
+                            isJa
+                              ? `ワールド${prevWorldNumber} ステージ5で解放`
+                              : `Clear World ${prevWorldNumber} Stage 5`
+                          }
+                        </span>
+                      `
+                  }
                   <span class="sr-only">
                     ${
-                      isJa
-                        ? `（スター ${summary.earned}/${summary.max}）`
-                        : ` (${summary.earned} of ${summary.max} stars)`
+                      worldUnlocked
+                        ? isJa
+                          ? `（スター ${summary.earned}/${summary.max}）`
+                          : ` (${summary.earned} of ${summary.max} stars)`
+                        : isJa
+                          ? `（ロック中：ワールド${prevWorldNumber} ステージ5をクリアで解放）`
+                          : ` (Locked: Clear World ${prevWorldNumber} Stage 5 to unlock)`
                     }
                   </span>
                 </span>

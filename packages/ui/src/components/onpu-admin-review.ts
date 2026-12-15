@@ -33,10 +33,19 @@ interface CustomChangeEvent<T = unknown> extends Event {
 }
 
 function readEventString(e: Event): string {
-  const custom = e as CustomChangeEvent<string>;
-  if (typeof custom.detail?.value === 'string') return custom.detail.value;
-  const target = e.target as { value?: string } | null;
-  return typeof target?.value === 'string' ? target.value : '';
+  const custom = e as CustomChangeEvent<string | readonly string[]> & {
+    detail?: { proposed?: string | readonly string[] };
+  };
+  const proposed = custom.detail?.proposed;
+  if (typeof proposed === 'string') return proposed;
+  if (Array.isArray(proposed) && typeof proposed[0] === 'string') return proposed[0];
+  const val = custom.detail?.value;
+  if (typeof val === 'string') return val;
+  if (Array.isArray(val) && typeof val[0] === 'string') return val[0];
+  const target = e.currentTarget as { value?: unknown } | null;
+  if (typeof target?.value === 'string') return target.value;
+  if (Array.isArray(target?.value) && typeof target.value[0] === 'string') return target.value[0];
+  return '';
 }
 
 function readEventBoolean(e: Event, fallback: boolean): boolean {
@@ -318,7 +327,8 @@ export class OnpuAdminReview extends LitElement {
       min-width: 0;
     }
 
-    .filter-group en-segmented-control {
+    .filter-group en-segmented-control,
+    .filter-group en-toggle-group {
       max-width: 100%;
     }
 
@@ -1828,22 +1838,25 @@ export class OnpuAdminReview extends LitElement {
           </div>
 
           <div class="filter-group">
-            <en-segmented-control
+            <en-toggle-group
+              joined
               data-testid="filter-pillar"
               label=""
               aria-label=${isJa ? 'パート絞込' : 'Pillar filter'}
-              .value=${pillarFilter}
+              .allowEmpty=${false}
+              .items=${[
+                { value: 'both', label: isJa ? '両方' : 'Both' },
+                { value: 'rhythm', label: isJa ? '手拍子' : 'Rhythm' },
+                { value: 'trumpet', label: isJa ? 'ラッパ' : 'Trumpet' },
+              ]}
+              .value=${[pillarFilter]}
               @en-change=${(e: Event) => {
                 const v = readEventString(e);
                 if (v === 'both' || v === 'rhythm' || v === 'trumpet') {
                   this.pillarFilter.set(v);
                 }
               }}
-            >
-              <en-segmented-item value="both">${isJa ? '両方' : 'Both'}</en-segmented-item>
-              <en-segmented-item value="rhythm">${isJa ? '手拍子' : 'Rhythm'}</en-segmented-item>
-              <en-segmented-item value="trumpet">${isJa ? 'ラッパ' : 'Trumpet'}</en-segmented-item>
-            </en-segmented-control>
+            ></en-toggle-group>
 
             <en-switch
               data-testid="filter-attention-only"

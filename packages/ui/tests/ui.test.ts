@@ -337,7 +337,7 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     const { renderToString } = await import('@en-reve/ssr');
     const { ONPU_ELEMENT_TAGS } = await import('../src/define.ts');
 
-    expect(ONPU_ELEMENT_TAGS).toHaveLength(12);
+    expect(ONPU_ELEMENT_TAGS).toHaveLength(13);
 
     const pack = createFixturePack();
     const sampleRuby: RubyText = {
@@ -534,6 +534,10 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
           accuracy-percent="84"
           ?has-recording=${true}
         ></onpu-take-review-bar>
+        <onpu-intro-modal
+          locale="ja"
+          instrument="trumpet"
+        ></onpu-intro-modal>
         <onpu-admin-review
           locale="en"
           .pack=${pack}

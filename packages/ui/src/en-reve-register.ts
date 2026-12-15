@@ -7,6 +7,7 @@
 import '@en-reve/elements/define/alert.js';
 import '@en-reve/elements/define/badge.js';
 import '@en-reve/elements/define/button.js';
+import '@en-reve/elements/define/button-group.js';
 import '@en-reve/elements/define/card.js';
 import '@en-reve/elements/define/dialog.js';
 import '@en-reve/elements/define/popover.js';
@@ -32,6 +33,7 @@ export const EN_REVE_REGISTERED_ELEMENTS = [
   'en-alert',
   'en-badge',
   'en-button',
+  'en-button-group',
   'en-card',
   'en-dialog',
   'en-popover',

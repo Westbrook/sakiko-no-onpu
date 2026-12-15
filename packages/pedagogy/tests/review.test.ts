@@ -495,7 +495,9 @@ describe('explainNoteEvaluation', () => {
       }),
     );
     expect(shortHold.statusLabel.en).toBe('Good · Held Short');
-    expect(shortHold.detailText.ja).toContain('55%');
+    expect(shortHold.detailText.ja).toContain('すこし短め');
+    expect(shortHold.detailText.en).toContain('not quite long enough');
+    expect(shortHold.detailText.en).not.toContain('%');
     expectValidExplanation(shortHold);
 
     const longHold = explainNoteEvaluation(
@@ -507,7 +509,9 @@ describe('explainNoteEvaluation', () => {
       }),
     );
     expect(longHold.statusLabel.en).toBe('Good · Held Long');
-    expect(longHold.detailText.en).toContain('148%');
+    expect(longHold.detailText.ja).toContain('かなり長め');
+    expect(longHold.detailText.en).toContain('much longer than written');
+    expect(longHold.detailText.en).not.toContain('%');
     expectValidExplanation(longHold);
 
     const breathCut = explainNoteEvaluation(
@@ -523,6 +527,8 @@ describe('explainNoteEvaluation', () => {
     );
     expect(breathCut.statusLabel.en).toBe('Good · Short Breath');
     expect(breathCut.detailText.ja).toContain('息が途中で切れて');
+    expect(breathCut.detailText.en).toContain('not quite long enough');
+    expect(breathCut.detailText.en).not.toContain('%');
     expectValidExplanation(breathCut);
 
     const dottedCorrect = explainNoteEvaluation(

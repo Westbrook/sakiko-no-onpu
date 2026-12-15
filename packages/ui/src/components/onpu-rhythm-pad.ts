@@ -528,7 +528,21 @@ export class OnpuRhythmPad extends LitElement {
             }
             ${
               this._lastHoldMs !== null
-                ? html`<span>${isJa ? '長さ' : 'Hold'}: ${this._lastHoldMs} ms</span>`
+                ? html`<span>
+                    ${
+                      this._lastHoldMs < 240
+                        ? isJa
+                          ? 'ショートタップ'
+                          : 'Quick tap'
+                        : this._lastHoldMs < 750
+                          ? isJa
+                            ? 'しっかりホールド'
+                            : 'Steady hold'
+                          : isJa
+                            ? 'ロングホールド'
+                            : 'Long hold'
+                    }
+                  </span>`
                 : html`<span>${isJa ? 'Space / タッチ' : 'Space / Touch'}</span>`
             }
           </span>

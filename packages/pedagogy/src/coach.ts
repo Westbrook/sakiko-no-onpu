@@ -1434,7 +1434,6 @@ export function explainNoteEvaluation(
 
   const absMs = onsetDeltaMs !== undefined ? Math.round(Math.abs(onsetDeltaMs)) : null;
   const roundedCents = centsMean !== undefined ? Math.round(centsMean) : null;
-  const holdPercent = durationRatio !== undefined ? Math.round(durationRatio * 100) : null;
 
   // 1. False attack (rest vs tied continuation)
   if (status === 'false-attack') {
@@ -2594,10 +2593,41 @@ export function explainNoteEvaluation(
     };
   }
 
-  const holdLengthJaSegments: readonly RubySegment[] =
-    holdPercent !== null
-      ? [{ text: '（' }, { text: '長', rt: 'なが' }, { text: `さ ${holdPercent}%）` }]
+  const durationShortJaSegments: readonly RubySegment[] =
+    durationRatio !== undefined
+      ? durationRatio < 0.45
+        ? [{ text: '（かなり' }, { text: '短', rt: 'みじか' }, { text: 'め）' }]
+        : durationRatio < 0.72
+          ? [{ text: '（すこし' }, { text: '短', rt: 'みじか' }, { text: 'め）' }]
+          : [{ text: '（ほんのすこし' }, { text: '短', rt: 'みじか' }, { text: 'め）' }]
       : [];
+
+  const durationShortEn =
+    durationRatio !== undefined
+      ? durationRatio < 0.45
+        ? ' — much shorter than written'
+        : durationRatio < 0.72
+          ? ' — not quite long enough'
+          : ' — just a touch short'
+      : '';
+
+  const durationLongJaSegments: readonly RubySegment[] =
+    durationRatio !== undefined
+      ? durationRatio > 1.45
+        ? [{ text: '（かなり' }, { text: '長', rt: 'なが' }, { text: 'め）' }]
+        : durationRatio > 1.2
+          ? [{ text: '（すこし' }, { text: '長', rt: 'なが' }, { text: 'め）' }]
+          : [{ text: '（ほんのすこし' }, { text: '長', rt: 'なが' }, { text: 'め）' }]
+      : [];
+
+  const durationLongEn =
+    durationRatio !== undefined
+      ? durationRatio > 1.45
+        ? ' — much longer than written'
+        : durationRatio > 1.2
+          ? ' — a little too long'
+          : ' — just a touch long'
+      : '';
 
   if (hasTag('early-breath-cut')) {
     return {
@@ -2625,10 +2655,10 @@ export function explainNoteEvaluation(
           { text: 'れて' },
           { text: '短', rt: 'みじか' },
           { text: 'くなったよ' },
-          ...holdLengthJaSegments,
+          ...durationShortJaSegments,
           { text: '。' },
         ],
-        `Your entrance was right on, but the tone cut off early${holdPercent !== null ? ` (${holdPercent}% length)` : ''}.`,
+        `Your entrance was right on, but the tone cut off early${durationShortEn}.`,
       ),
       fixTip: rubyText(
         [
@@ -2687,10 +2717,10 @@ export function explainNoteEvaluation(
           { text: 'く' },
           { text: '離', rt: 'はな' },
           { text: 'してしまったよ' },
-          ...holdLengthJaSegments,
+          ...durationShortJaSegments,
           { text: '。' },
         ],
-        `Your attack was right on, but you released the note too early${holdPercent !== null ? ` (${holdPercent}% length)` : ''}.`,
+        `Your attack was right on, but you released the note too early${durationShortEn}.`,
       ),
       fixTip: rubyText(
         [
@@ -2746,10 +2776,10 @@ export function explainNoteEvaluation(
           { text: 'く' },
           { text: '伸', rt: 'の' },
           { text: 'ばしすぎたよ' },
-          ...holdLengthJaSegments,
+          ...durationLongJaSegments,
           { text: '。' },
         ],
-        `Your attack was right on, but you held past its written length${holdPercent !== null ? ` (${holdPercent}% length)` : ''}.`,
+        `Your attack was right on, but you held past its written length${durationLongEn}.`,
       ),
       fixTip: rubyText(
         [

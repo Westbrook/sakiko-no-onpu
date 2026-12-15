@@ -177,6 +177,8 @@ export interface PracticeStore {
   restoreAllTips(): void;
   isTipDismissed(tipId: string): boolean;
   isStageUnlocked(songId: string, stage: ThroughLineStage): boolean;
+  isWorldUnlocked(songId: string): boolean;
+  readonly unlockedWorlds: Signal.Computed<Record<string, boolean>>;
   recordAtomReview(atomId: string, rating: FsrsRating, nowIso?: string): FsrsCardState;
   markStageCompleted(
     songId: string,
@@ -387,6 +389,29 @@ export function createPracticeStore(
     return Math.min(5, highest + 1) as ThroughLineStage;
   }
 
+  function isWorldCleared(songId: string): boolean {
+    const completed = completedStages.get(songId) ?? [];
+    if (completed.includes(5)) return true;
+    const rhythmStars = stageStars.get(`${songId}:5:rhythm`) ?? 0;
+    const trumpetStars = stageStars.get(`${songId}:5:trumpet`) ?? 0;
+    return rhythmStars > 0 || trumpetStars > 0;
+  }
+
+  function checkWorldUnlocked(songId: string): boolean {
+    const idx = pack.throughLines.findIndex((s) => s.id === songId);
+    if (idx <= 0) return true;
+    const prevSong = pack.throughLines[idx - 1];
+    return prevSong ? isWorldCleared(prevSong.id) : true;
+  }
+
+  const unlockedWorlds = new Signal.Computed<Record<string, boolean>>(() => {
+    const map: Record<string, boolean> = {};
+    for (const song of pack.throughLines) {
+      map[song.id] = checkWorldUnlocked(song.id);
+    }
+    return map;
+  });
+
   const selectedSong = new Signal.Computed<ThroughLineSong | null>(() => {
     const id = selectedSongId.get();
     return pack.throughLines.find((song) => song.id === id) ?? pack.throughLines[0] ?? null;
@@ -535,6 +560,7 @@ export function createPracticeStore(
     maxStars,
     dailyGoalPercent,
     learnerRank,
+    unlockedWorlds,
 
     setLocale(next: Locale): void {
       locale.set(next);
@@ -560,6 +586,9 @@ export function createPracticeStore(
     },
 
     selectSong(songId: string, stage?: ThroughLineStage): void {
+      if (!checkWorldUnlocked(songId)) {
+        return;
+      }
       selectedEtudeId.set(null);
       selectedSongId.set(songId);
       const unlocked = getUnlockedStageForSong(songId);
@@ -628,7 +657,12 @@ export function createPracticeStore(
     },
 
     isStageUnlocked(songId: string, stage: ThroughLineStage): boolean {
+      if (!checkWorldUnlocked(songId)) return false;
       return stage === 1 || stage <= getUnlockedStageForSong(songId);
+    },
+
+    isWorldUnlocked(songId: string): boolean {
+      return checkWorldUnlocked(songId);
     },
 
     recordAtomReview(atomId: string, rating: FsrsRating, nowIso?: string): FsrsCardState {
