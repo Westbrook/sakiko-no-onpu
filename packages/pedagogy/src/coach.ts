@@ -678,11 +678,11 @@ const DIAGNOSTIC_COPY: Readonly<Record<DiagnosticTag, TagCopyEntry>> = {
       en: 'An accidental stays active until the barline. Check the valve guide on that note and try again!',
     },
     nextStep: {
-      ja: 'サイレント運指でその小節の指使いだけ2回なぞってみよう！',
+      ja: 'ふく前に、その小節の指使いだけ2回なぞってみよう！',
       jaRuby: [
-        { text: 'サイレント' },
-        { text: '運指', rt: 'うんし' },
-        { text: 'でその' },
+        { text: 'ふく' },
+        { text: '前', rt: 'まえ' },
+        { text: 'に、その' },
         { text: '小節', rt: 'しょうせつ' },
         { text: 'の' },
         { text: '指使', rt: 'ゆびづか' },
@@ -690,7 +690,7 @@ const DIAGNOSTIC_COPY: Readonly<Record<DiagnosticTag, TagCopyEntry>> = {
         { text: '回', rt: 'かい' },
         { text: 'なぞってみよう！' },
       ],
-      en: 'Finger that measure silently twice before blowing it again.',
+      en: 'Trace the fingering for that measure twice before blowing it again.',
     },
   },
   'early-breath-cut': {

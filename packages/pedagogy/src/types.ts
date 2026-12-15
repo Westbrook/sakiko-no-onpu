@@ -20,7 +20,7 @@ export interface RubyText {
   readonly en: string;
 }
 
-export type PracticeModality = 'clap-read' | 'trumpet-mic' | 'silent-valve';
+export type PracticeModality = 'clap-read' | 'trumpet-mic';
 
 export type InstrumentId = 'trumpet' | 'harp' | 'voice';
 
@@ -133,7 +133,7 @@ export interface ThroughLineStageSpec {
   readonly storyBeatNoFingerings?: RubyText;
   /** Mandatory horn-free rhythm-clapping / score-reading exercise for this stage. */
   readonly rhythmExercise: ExerciseSpec;
-  /** Pitched trumpet / silent-valve exercise for this stage. */
+  /** Pitched instrument (mic) exercise for this stage. */
   readonly trumpetExercise: ExerciseSpec;
   readonly targetAtoms: readonly string[];
 }
@@ -253,11 +253,7 @@ export interface DetectedOnset {
   /** Relative velocity normalized around 1.0 = calibrated normal clap (0.3 = soft p, 1.5 = strong f/accent). */
   readonly normalizedVelocity?: number;
   readonly spectralFlatness?: number;
-  /** Pressed trumpet piston valves at onset time (for scored Quiet Valve mode, ignoring harmonic partial). */
-  readonly pressedValves?: readonly ValveNumber[];
-  /** Tapped written MIDI note (for scored Harp string or Voice solfège Quiet Tap mode). */
-  readonly tappedWrittenMidi?: number;
-  readonly source: 'mic-clap' | 'sustain-pad' | 'trumpet-mic' | 'silent-valve';
+  readonly source: 'mic-clap' | 'sustain-pad' | 'trumpet-mic';
 }
 
 export interface DetectedPitchFrame {

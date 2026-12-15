@@ -4,7 +4,7 @@
  * Keepsake takes + the last 20 unpinned practice takes).
  */
 
-export type TakeModality = 'clap-read' | 'trumpet-mic' | 'silent-valve';
+export type TakeModality = 'clap-read' | 'trumpet-mic';
 
 export interface TakeMetadata {
   id: string;

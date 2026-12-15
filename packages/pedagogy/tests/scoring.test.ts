@@ -167,7 +167,7 @@ describe('DTW scoring & dual-pillar diagnostic rules', () => {
     expect(msg.source).toBe('deterministic');
   });
 
-  it('scales onset tolerance by tempo, grants voice vibrato tolerance, and scores Quiet Tap valve & note inputs', async () => {
+  it('scales onset tolerance by tempo, grants voice vibrato tolerance, and applies stage modality policy', async () => {
     const { getToleranceWindow, getStageModalityProfile } = await import('../src/index');
 
     // Tempo-relative scaling: slow tempo (66 BPM) is wider than fast tempo (124 BPM)
@@ -187,59 +187,5 @@ describe('DTW scoring & dual-pillar diagnostic rules', () => {
     expect(getStageModalityProfile(2).allowInstrument).toBe(true);
     expect(getStageModalityProfile(3).allowClap).toBe(true);
     expect(getStageModalityProfile(3).allowInstrument).toBe(true);
-
-    // Scored Quiet Tap Mode: Harp/Voice direct note tap scores right vs wrong written MIDI
-    const melodyHtml = `
-      <music-staff instrument="trumpet" clef="treble" key="C" time="4/4" tempo="120">
-        <music-measure>
-          <music-note pitch="C4" duration="half"></music-note>
-          <music-note pitch="D4" duration="half"></music-note>
-        </music-measure>
-      </music-staff>
-    `;
-    const harpTimeline = buildScoreTimeline(melodyHtml, { tempoBpm: 120, transposeSemitones: 0 });
-    const harpDiag = evaluateTake(
-      harpTimeline,
-      [
-        { onsetMs: 0, durationMs: 450, tappedWrittenMidi: 60, source: 'silent-valve' }, // C4 correct
-        { onsetMs: 1000, durationMs: 450, tappedWrittenMidi: 64, source: 'silent-valve' }, // E4 wrong (expected D4)
-      ],
-      [],
-      {
-        exerciseId: 'harp-quiet-test',
-        modality: 'silent-valve',
-        stage: 2,
-        tempoBpm: 120,
-        instrument: 'harp',
-        transposeSemitones: 0,
-      },
-    );
-    expect(harpDiag.evaluations[0]?.status).toBe('correct');
-    expect(harpDiag.evaluations[1]?.status).toBe('wrong-pitch');
-
-    // Scored Quiet Valve Mode: Trumpet scores valve combination (open 0 for C4, 1-3 for D4) ignoring partial
-    const trumpetTimeline = buildScoreTimeline(melodyHtml, {
-      tempoBpm: 120,
-      transposeSemitones: -2,
-    });
-    const trumpetDiag = evaluateTake(
-      trumpetTimeline,
-      [
-        { onsetMs: 0, durationMs: 450, pressedValves: [], source: 'silent-valve' }, // open 0 for C4 -> correct
-        { onsetMs: 1000, durationMs: 450, pressedValves: [1, 3], source: 'silent-valve' }, // 1-3 for D4 -> correct
-      ],
-      [],
-      {
-        exerciseId: 'trumpet-quiet-test',
-        modality: 'silent-valve',
-        stage: 2,
-        tempoBpm: 120,
-        instrument: 'trumpet',
-        transposeSemitones: -2,
-      },
-    );
-    expect(trumpetDiag.evaluations[0]?.status).toBe('correct');
-    expect(trumpetDiag.evaluations[1]?.status).toBe('correct');
-    expect(trumpetDiag.pitchAccuracy).toBe(1);
   });
 });

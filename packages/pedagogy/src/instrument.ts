@@ -15,11 +15,9 @@ export interface InstrumentProfile {
   readonly displayName: RubyText;
   readonly shortName: RubyText;
   readonly modePlayLabel: RubyText;
-  readonly modeSilentLabel: RubyText;
   readonly staffBadge: RubyText;
   readonly staffAriaDescription: RubyText;
   readonly playStartCta: RubyText;
-  readonly silentHint: RubyText;
   readonly tunerIdleHint: RubyText;
   readonly tunerFlatHint: RubyText;
   readonly tunerSharpHint: RubyText;
@@ -46,7 +44,6 @@ const INSTRUMENT_PROFILES: Readonly<Record<InstrumentId, InstrumentProfile>> = {
     },
     shortName: { ja: 'ラッパ', en: 'Trumpet' },
     modePlayLabel: { ja: 'ラッパ', en: 'Trumpet' },
-    modeSilentLabel: { ja: 'サイレント', en: 'Silent' },
     staffBadge: {
       ja: 'ト音記号 · 記譜C / 実音B♭',
       en: 'Treble · Written C / Concert B♭',
@@ -56,10 +53,6 @@ const INSTRUMENT_PROFILES: Readonly<Record<InstrumentId, InstrumentProfile>> = {
       en: '5-line treble staff (Written C / Concert B♭)',
     },
     playStartCta: { ja: 'スタート／ふく！', en: 'Start / Play!' },
-    silentHint: {
-      ja: 'サイレント運指：音を出さずにピストン（1/2/3）＋ホールドパッドで練習',
-      en: 'Silent Valves: Practice silently with pistons (1/2/3) + hold pad',
-    },
     tunerIdleHint: {
       ja: 'まっすぐな息でスターをキャッチ！',
       en: 'Blow steady air to catch the star!',
@@ -121,7 +114,6 @@ const INSTRUMENT_PROFILES: Readonly<Record<InstrumentId, InstrumentProfile>> = {
     },
     shortName: { ja: 'ハープ', en: 'Harp' },
     modePlayLabel: { ja: 'ハープ', en: 'Harp' },
-    modeSilentLabel: { ja: 'サイレント弦', en: 'Silent Strings' },
     staffBadge: {
       ja: 'ト音記号 · 実音C（ハープ）',
       en: 'Treble · Concert C (Harp)',
@@ -131,10 +123,6 @@ const INSTRUMENT_PROFILES: Readonly<Record<InstrumentId, InstrumentProfile>> = {
       en: '5-line treble staff (Harp · Concert C)',
     },
     playStartCta: { ja: 'スタート／ひく！', en: 'Start / Pluck!' },
-    silentHint: {
-      ja: 'サイレント弦：音を出さずに赤いド・青いファの弦ガイド＋ホールドパッドで練習',
-      en: 'Silent Strings: Practice silently with the Red-C / Blue-F string guide + hold pad',
-    },
     tunerIdleHint: {
       ja: 'きれいな音で弦をはじいてスターをキャッチ！',
       en: 'Pluck a clear string to catch the star!',
@@ -196,7 +184,6 @@ const INSTRUMENT_PROFILES: Readonly<Record<InstrumentId, InstrumentProfile>> = {
     },
     shortName: { ja: 'うた', en: 'Voice' },
     modePlayLabel: { ja: 'うた', en: 'Voice' },
-    modeSilentLabel: { ja: 'こころの歌', en: 'Silent Solfège' },
     staffBadge: {
       ja: 'ト音記号 · 実音C（うた）',
       en: 'Treble · Concert C (Voice)',
@@ -206,10 +193,6 @@ const INSTRUMENT_PROFILES: Readonly<Record<InstrumentId, InstrumentProfile>> = {
       en: '5-line treble staff (Voice · Concert C)',
     },
     playStartCta: { ja: 'スタート／うたう！', en: 'Start / Sing!' },
-    silentHint: {
-      ja: 'こころの歌：ドレミを心の中でうたいながら音名ガイド＋ホールドパッドで練習',
-      en: 'Silent Solfège: Audiate Do-Re-Mi silently with the pitch guide + hold pad',
-    },
     tunerIdleHint: {
       ja: 'のびやかな声でうたってスターをキャッチ！',
       en: 'Sing a clear, steady tone to catch the star!',

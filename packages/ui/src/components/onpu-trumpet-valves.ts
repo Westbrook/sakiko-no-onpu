@@ -37,8 +37,7 @@ const KEY_TO_VALVE: Readonly<Record<string, ValveNumber>> = {
  * `<onpu-trumpet-valves>`
  *
  * Interactive 3-piston B♭ trumpet valve component (`1`, `2`, `3` or `J`, `K`, `L`
- * keyboard + multi-touch pointer support) for Silent Valve & Rhythm Mode and
- * fingering reference. Shows active written note (ド / C4), sounding Concert B♭
+ * keyboard + multi-touch pointer support) as a live fingering reference. Shows active written note (ド / C4), sounding Concert B♭
  * note, valve combo glow, and harmonic partial selector.
  */
 export class OnpuTrumpetValves extends LitElement {

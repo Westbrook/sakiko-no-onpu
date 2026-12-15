@@ -306,8 +306,8 @@ export class OnpuIntroModal extends LitElement {
           <p class="intro-subtitle">
             ${
               isJa
-                ? '1曲ずつ5つのステージをクリアして、リズム読みと演奏を楽しくマスターしよう。ステージ5をクリアすると次のワールドが開くよ！'
-                : 'Clear 5 bite-sized stages in each world to master rhythm reading and playing. Clearing Stage 5 unlocks the next world!'
+                ? '1曲ずつ5つのステージをクリアして、リズム読みと演奏を楽しくマスターしよう。5つのステージをぜんぶクリアすると次のワールドが開くよ！'
+                : 'Clear 5 bite-sized stages in each world to master rhythm reading and playing. Clear every stage to unlock the next world!'
             }
           </p>
         </div>
@@ -335,8 +335,8 @@ export class OnpuIntroModal extends LitElement {
             <p class="step-body">
               ${
                 isJa
-                  ? 'マイク演奏でも、音を出せないときの「静かタップ」でもOK！'
-                  : 'Play live with your mic, or switch to Quiet Tap anytime.'
+                  ? 'マイクで楽器をライブ演奏！音程とリズムをピポンが聞きとるよ。'
+                  : 'Play live into your mic — Pipon listens for pitch and rhythm.'
               }
             </p>
           </div>

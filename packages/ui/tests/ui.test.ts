@@ -81,7 +81,7 @@ function makeExercise(
     title: { ja: `練習 ${id}`, en: `Exercise ${id}` },
     pillar,
     runner: pillar === 'rhythm-reading' ? 'mic-clap' : 'trumpet-play',
-    modalities: pillar === 'rhythm-reading' ? ['clap-read'] : ['trumpet-mic', 'silent-valve'],
+    modalities: pillar === 'rhythm-reading' ? ['clap-read'] : ['trumpet-mic'],
     stage,
     meter: { beats: 4, beatType: 4 },
     tempoBpm: 100,
@@ -332,12 +332,12 @@ describe('@sakiko/ui theme & store contracts', () => {
 });
 
 describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
-  it('renders all 12 custom <onpu-*> elements and en-reve elements via @en-reve/ssr with DSD and zero browser globals', async () => {
+  it('renders all custom <onpu-*> elements and en-reve elements via @en-reve/ssr with DSD and zero browser globals', async () => {
     const { html } = await import('lit');
     const { renderToString } = await import('@en-reve/ssr');
     const { ONPU_ELEMENT_TAGS } = await import('../src/define.ts');
 
-    expect(ONPU_ELEMENT_TAGS).toHaveLength(13);
+    expect(ONPU_ELEMENT_TAGS).toHaveLength(14);
 
     const pack = createFixturePack();
     const sampleRuby: RubyText = {
@@ -538,6 +538,24 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
           locale="ja"
           instrument="trumpet"
         ></onpu-intro-modal>
+        <onpu-stage-intro-modal
+          locale="ja"
+          ?furigana=${true}
+          world-number="1"
+          stage-number="1"
+          focus-label="リズムじゅうし"
+          .stageName=${{ ja: 'ステージ1', en: 'Stage 1' }}
+          .storyBeat=${{ ja: '光が集まるよ', en: 'The prism light gathers!' }}
+          .newConcepts=${[
+            {
+              id: 'rhythm:quarter-pulse',
+              pillar: 'rhythm-reading',
+              name: { ja: '四分音符の拍', en: 'Quarter-Note Pulse' },
+              description: { ja: 'タンと手をたたこう', en: 'Clap a steady pulse.' },
+            },
+          ]}
+          .reviewConcepts=${[]}
+        ></onpu-stage-intro-modal>
         <onpu-admin-review
           locale="en"
           .pack=${pack}
@@ -696,6 +714,43 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     expect(store.selectedStage.get()).toBe(2);
     store.selectStage(3);
     expect(store.selectedStage.get()).toBe(2);
+
+    // Completing a locked stage out of order is ignored (no skipping ahead)
+    store.markStageCompleted('prism-march', 4, 'both');
+    expect(store.completedStages.get('prism-march')).toEqual([1]);
+    expect(store.isStageUnlocked('prism-march', 5)).toBe(false);
+    expect(store.getUnlockedStage('prism-march')).toBe(2);
+
+    // Even hydrated (non-contiguous) progress only unlocks after the first gap
+    store.completedStages.set('prism-march', [1, 3, 4, 5]);
+    expect(store.getUnlockedStage('prism-march')).toBe(2);
+
+    // World chain: build a three-world pack from the fixture song
+    const baseSong = pack.throughLines[0];
+    expect(baseSong).toBeDefined();
+    if (!baseSong) return;
+    const chainStore = createPracticeStore({
+      ...pack,
+      throughLines: [
+        baseSong,
+        { ...baseSong, id: 'world-two' },
+        { ...baseSong, id: 'world-three' },
+      ],
+    });
+    chainStore.completedStages.set('prism-march', [1, 3, 4, 5]);
+    expect(chainStore.isWorldUnlocked('world-two')).toBe(false);
+    chainStore.selectSong('world-two', 1);
+    expect(chainStore.selectedSongId.get()).toBe('prism-march');
+
+    // Clearing every World 1 stage unlocks World 2, but World 3 stays locked
+    chainStore.completedStages.set('prism-march', [1, 2, 3, 4, 5]);
+    expect(chainStore.isWorldUnlocked('world-two')).toBe(true);
+    expect(chainStore.isWorldUnlocked('world-three')).toBe(false);
+    // World 3 progress cannot be recorded while World 2 is incomplete
+    chainStore.markStageCompleted('world-three', 1, 'rhythm-reading');
+    expect(chainStore.completedStages.get('world-three') ?? []).toEqual([]);
+    chainStore.completedStages.set('world-two', [1, 2, 3, 4, 5]);
+    expect(chainStore.isWorldUnlocked('world-three')).toBe(true);
   });
 
   it('renders dismiss button on <onpu-mascot-coach dismissable> in ja/en and omits it by default', async () => {
@@ -1703,5 +1758,64 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     }
     expect(collectText(stages[0]).includes('Concert C (Harp)')).toBe(true);
     expect(collectText(stages[1]).includes('Concert C (Voice)')).toBe(true);
+  });
+
+  it('renders <onpu-stage-intro-modal> with new concepts and review-only fallback in JA and EN', async () => {
+    const { html } = await import('lit');
+    const { renderToString } = await import('@en-reve/ssr');
+
+    const rendered = await renderToString(html`
+      <div>
+        <onpu-stage-intro-modal
+          locale="en"
+          world-number="1"
+          stage-number="1"
+          focus-label="Rhythm Focus"
+          .stageName=${{ ja: 'ステージ1', en: 'Stage 1: Sparkle Beat' }}
+          .storyBeat=${{ ja: '光が集まるよ', en: 'Awaken the prism pulse!' }}
+          .newConcepts=${[
+            {
+              id: 'rhythm:quarter-pulse',
+              pillar: 'rhythm-reading',
+              name: { ja: '四分音符', en: 'Quarter-Note Pulse' },
+              description: { ja: 'タンと手をたたこう', en: 'Feel each steady beat.' },
+            },
+          ]}
+          .reviewConcepts=${[]}
+        ></onpu-stage-intro-modal>
+        <onpu-stage-intro-modal
+          locale="ja"
+          ?furigana=${true}
+          world-number="2"
+          stage-number="2"
+          focus-label="メロディじゅうし"
+          .stageName=${{ ja: 'ステージ2', en: 'Stage 2' }}
+          .newConcepts=${[]}
+          .reviewConcepts=${[
+            {
+              id: 'pitch:c4-open',
+              pillar: 'trumpet-pitch',
+              name: { ja: '記譜 ド', en: 'Written C4' },
+            },
+          ]}
+        ></onpu-stage-intro-modal>
+      </div>
+    `);
+
+    const doc = parseFragment(rendered) as unknown as AstNode;
+    const modals = findElements(doc, 'onpu-stage-intro-modal');
+    expect(modals).toHaveLength(2);
+
+    const enText = collectText(modals[0]);
+    expect(enText.includes('New in this stage')).toBe(true);
+    expect(enText.includes('Quarter-Note Pulse')).toBe(true);
+    expect(enText.includes('Rhythm Focus')).toBe(true);
+    expect(enText.includes("Let's Play!")).toBe(true);
+
+    const jaText = collectText(modals[1]);
+    expect(jaText.includes('このステージの新しいこと')).toBe(false);
+    expect(jaText.includes('ふくしゅうで みがこう')).toBe(true);
+    expect(jaText.includes('記譜 ド')).toBe(true);
+    expect(jaText.includes('ステージスタート！')).toBe(true);
   });
 });

@@ -129,7 +129,7 @@ describe('transposition & Bb trumpet physics', () => {
       title: { ja: 'レのれんしゅう', en: 'D4 Practice' },
       pillar: 'trumpet-pitch' as const,
       runner: 'trumpet-play' as const,
-      modalities: ['trumpet-mic' as const, 'silent-valve' as const],
+      modalities: ['trumpet-mic' as const],
       stage: 2 as const,
       meter: { beats: 4 as const, beatType: 4 as const },
       tempoBpm: 96,

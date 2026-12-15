@@ -6,7 +6,6 @@ import {
   concertToWrittenMidi,
   DEFAULT_TUNING_HZ,
   frequencyToConcertMidi,
-  getValveFingering,
   isSameHarmonicPartialGroup,
 } from './transposition';
 import type {
@@ -208,7 +207,7 @@ function summarizePitchForWindow(
 }
 
 /**
- * Evaluate a full performance take (Clap & Read, Sustain Pad, Silent Valve, or Trumpet Mic)
+ * Evaluate a full performance take (Clap & Read, Sustain Pad, or Instrument Mic)
  * against a `ScoreTimelineEvent[]` using DTW alignment and deterministic dual-pillar rules.
  */
 export function evaluateTake(
@@ -443,31 +442,6 @@ export function evaluateTake(
       } else {
         status = 'wrong-pitch';
         recordMeasureError(ev.measureIndex);
-      }
-    } else if (modality === 'silent-valve' && ev.kind === 'note' && ev.writtenMidi !== undefined) {
-      // Quiet Tap Mode: score direct note tap (Harp / Voice) or piston valve combo (Trumpet, ignoring partial)
-      if (det.tappedWrittenMidi !== undefined) {
-        pitchEvaluatedCount += 1;
-        detectedConcertMidi = det.tappedWrittenMidi + transposeSemitones;
-        if (det.tappedWrittenMidi === ev.writtenMidi) {
-          pitchHits += 1;
-        } else {
-          status = 'wrong-pitch';
-          recordMeasureError(ev.measureIndex);
-        }
-      } else if (det.pressedValves !== undefined && instrument === 'trumpet') {
-        const expectedFingering = getValveFingering(ev.writtenMidi);
-        if (expectedFingering) {
-          pitchEvaluatedCount += 1;
-          const actualSorted = [...det.pressedValves].sort((a, b) => a - b).join('-');
-          const expectedSorted = [...expectedFingering.valves].sort((a, b) => a - b).join('-');
-          if (actualSorted === expectedSorted) {
-            pitchHits += 1;
-          } else {
-            status = 'wrong-pitch';
-            recordMeasureError(ev.measureIndex);
-          }
-        }
       }
     }
 

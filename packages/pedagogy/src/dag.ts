@@ -38,7 +38,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: [],
     stageTier: 1,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
     targetRecallMs: 800,
   },
   {
@@ -74,7 +74,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['rhythm:quarter-pulse'],
     stageTier: 1,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
   },
   {
     id: 'rhythm:quarter-rest',
@@ -105,7 +105,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['rhythm:quarter-pulse'],
     stageTier: 1,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
   },
   {
     id: 'rhythm:beamed-eighths',
@@ -138,7 +138,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['rhythm:quarter-pulse'],
     stageTier: 1,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
   },
   {
     id: 'rhythm:half-whole-rest',
@@ -176,7 +176,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['rhythm:quarter-rest'],
     stageTier: 2,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
   },
   {
     id: 'rhythm:meter-4-4-vs-2-4',
@@ -215,7 +215,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['rhythm:quarter-pulse', 'rhythm:quarter-rest'],
     stageTier: 2,
-    modalities: ['clap-read', 'silent-valve'],
+    modalities: ['clap-read'],
   },
   {
     id: 'rhythm:meter-3-4-waltz',
@@ -253,7 +253,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['rhythm:half-whole-sustain'],
     stageTier: 2,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
   },
   {
     id: 'staff:treble-c4-g4',
@@ -284,7 +284,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['rhythm:quarter-pulse'],
     stageTier: 2,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
     targetRecallMs: 900,
   },
   {
@@ -325,7 +325,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['rhythm:half-whole-sustain', 'rhythm:beamed-eighths'],
     stageTier: 3,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
   },
   {
     id: 'rhythm:disappearing-metronome',
@@ -362,7 +362,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['rhythm:beamed-eighths', 'rhythm:half-whole-rest'],
     stageTier: 3,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
   },
   {
     id: 'roadmap:repeat-barline',
@@ -404,7 +404,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['rhythm:meter-4-4-vs-2-4'],
     stageTier: 3,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
   },
   {
     id: 'staff:treble-a4-c5',
@@ -439,7 +439,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['staff:treble-c4-g4'],
     stageTier: 3,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
     targetRecallMs: 900,
   },
   {
@@ -477,7 +477,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['rhythm:tie-across-beat'],
     stageTier: 4,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
   },
   {
     id: 'rhythm:upbeat-eighth-rest',
@@ -513,7 +513,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['rhythm:beamed-eighths', 'rhythm:quarter-rest'],
     stageTier: 4,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
   },
   {
     id: 'rhythm:dynamic-clap-contrast',
@@ -582,7 +582,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['staff:treble-c4-g4'],
     stageTier: 4,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
   },
   {
     id: 'rhythm:triplet-fanfare',
@@ -614,7 +614,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['rhythm:dotted-quarter-eighth'],
     stageTier: 5,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
   },
   {
     id: 'roadmap:volta-1-2',
@@ -653,7 +653,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['roadmap:repeat-barline'],
     stageTier: 5,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
   },
   {
     id: 'roadmap:ds-al-coda',
@@ -683,7 +683,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['roadmap:volta-1-2'],
     stageTier: 5,
-    modalities: ['clap-read', 'silent-valve', 'trumpet-mic'],
+    modalities: ['clap-read', 'trumpet-mic'],
   },
 
   // === PILLAR B: Trumpet Pitch, Valve Mechanics, Partials & Performance (16 atoms) ===
@@ -717,7 +717,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['rhythm:quarter-pulse'],
     stageTier: 1,
-    modalities: ['trumpet-mic', 'silent-valve'],
+    modalities: ['trumpet-mic'],
   },
   {
     id: 'pitch:g4-open',
@@ -751,7 +751,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['pitch:c4-open'],
     stageTier: 1,
-    modalities: ['trumpet-mic', 'silent-valve'],
+    modalities: ['trumpet-mic'],
   },
   {
     id: 'pitch:d4-1-3',
@@ -786,7 +786,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['pitch:c4-open', 'staff:treble-c4-g4'],
     stageTier: 2,
-    modalities: ['trumpet-mic', 'silent-valve'],
+    modalities: ['trumpet-mic'],
   },
   {
     id: 'intonation:d4-1-3-slide',
@@ -852,7 +852,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['pitch:d4-1-3'],
     stageTier: 2,
-    modalities: ['trumpet-mic', 'silent-valve'],
+    modalities: ['trumpet-mic'],
   },
   {
     id: 'pitch:f4-1',
@@ -885,7 +885,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['pitch:e4-1-2'],
     stageTier: 2,
-    modalities: ['trumpet-mic', 'silent-valve'],
+    modalities: ['trumpet-mic'],
   },
   {
     id: 'partial:open-c4-g4',
@@ -953,7 +953,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['pitch:g4-open', 'staff:treble-a4-c5'],
     stageTier: 3,
-    modalities: ['trumpet-mic', 'silent-valve'],
+    modalities: ['trumpet-mic'],
   },
   {
     id: 'pitch:b4-2',
@@ -986,7 +986,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['pitch:a4-1-2'],
     stageTier: 3,
-    modalities: ['trumpet-mic', 'silent-valve'],
+    modalities: ['trumpet-mic'],
   },
   {
     id: 'pitch:c5-open',
@@ -1023,7 +1023,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['pitch:b4-2', 'partial:open-c4-g4', 'rhythm:tie-across-beat'],
     stageTier: 3,
-    modalities: ['trumpet-mic', 'silent-valve'],
+    modalities: ['trumpet-mic'],
   },
   {
     id: 'partial:c4-g4-c5',
@@ -1118,7 +1118,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['pitch:c4-open', 'staff:ledger-a3-c4'],
     stageTier: 4,
-    modalities: ['trumpet-mic', 'silent-valve'],
+    modalities: ['trumpet-mic'],
   },
   {
     id: 'pitch:d5-1',
@@ -1156,7 +1156,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['pitch:c5-open', 'rhythm:dotted-quarter-eighth'],
     stageTier: 4,
-    modalities: ['trumpet-mic', 'silent-valve'],
+    modalities: ['trumpet-mic'],
   },
   {
     id: 'articulation:staccato-tenuto',
@@ -1231,7 +1231,7 @@ export const CORE_SKILL_ATOMS: readonly SkillAtom[] = [
     },
     prerequisites: ['pitch:d5-1', 'roadmap:volta-1-2'],
     stageTier: 5,
-    modalities: ['trumpet-mic', 'silent-valve'],
+    modalities: ['trumpet-mic'],
   },
 ];
 

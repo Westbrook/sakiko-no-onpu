@@ -152,10 +152,34 @@ async function expectNoBlockingAxeViolations(page: Page, contextLabel: string): 
   ).toEqual([]);
 }
 
+/**
+ * Learners never get a Score button while a take is live (takes auto-score at the
+ * end of the exercise). To keep the suite fast, assert that no Score control is
+ * offered mid-take, then end the take through the shell's automation hook.
+ */
+async function finishTakeNow(page: Page): Promise<void> {
+  await expect(page.locator('[data-testid="take-in-progress"]')).toBeVisible();
+  await expect(page.locator('[data-testid="finish-score-button"]')).toHaveCount(0);
+  await page.evaluate(async () => {
+    const shell = document.querySelector('onpu-app-shell') as
+      | (HTMLElement & { finishTakeNow?: () => Promise<void> })
+      | null;
+    await shell?.finishTakeNow?.();
+  });
+}
+
 test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem('sakiko-onpu-intro-seen', 'true');
+      const songs = ['sparkling-prism-march', 'duet-courage-fanfare', 'starlight-ribbon-waltz'];
+      const allStageKeys: string[] = [];
+      for (const song of songs) {
+        for (let stage = 1; stage <= 5; stage += 1) {
+          allStageKeys.push(`${song}:${stage}`);
+        }
+      }
+      window.localStorage.setItem('sakiko-onpu-stage-intros-seen', JSON.stringify(allStageKeys));
     });
   });
   test('hydrates Lit SSR + DSD Quest Map in ja (/) and en (/?lang=en) with stage locking, no English furigana toggle, and hidden score transcript', async ({
@@ -346,8 +370,8 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
 
     // Start live take and tap Rhythm Pad via pointer & Spacebar
     await recordButton.click();
-    const finishBtn = page.locator('[data-testid="finish-score-button"]');
-    await expect(finishBtn).toBeVisible();
+    await expect(page.locator('[data-testid="take-in-progress"]')).toBeVisible();
+    await expect(page.locator('[data-testid="finish-score-button"]')).toHaveCount(0);
 
     const padButton = rhythmPad.locator('button.pad-shell');
     await expect(padButton).toBeVisible();
@@ -360,8 +384,8 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await page.waitForTimeout(120);
     await padButton.click();
 
-    // Finish & score take
-    await finishBtn.click();
+    // End & score take (no Score button is offered during play)
+    await finishTakeNow(page);
 
     // Verify Victory Overlay Modal & Victory Curtain appear with stars, XP, accuracy, combo, mascot & coaching
     const victoryModal = page.locator('[data-testid="victory-modal"]');
@@ -393,14 +417,14 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     expect(errors.consoleErrors).toEqual([]);
   });
 
-  test('launches Stage 1 from Quest Map node into Silent Valve mode with 5-line treble staff, silent-mode-hint, and 1/2 piston input', async ({
+  test('launches Stage 1 from Quest Map node, keeps World 2 locked until every World 1 stage clears, and offers no Silent/Quiet mode on the instrument track', async ({
     page,
   }) => {
     const errors = attachErrorCollectors(page);
     await page.goto('/?lang=en');
     await waitForHydratedScore(page, 'map-score-preview');
 
-    // World 2 is progressively locked until World 1 Stage 5 is cleared; launch World 1 Stage 1
+    // World 2 is progressively locked until every World 1 stage is cleared; launch World 1 Stage 1
     const questMap = page.locator('[data-testid="quest-map"]');
     await expect(questMap.locator('button.world-card').nth(0)).toBeEnabled();
     await expect(questMap.locator('button.world-card').nth(1)).toBeDisabled();
@@ -409,7 +433,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       'true',
     );
     await expect(questMap.locator('button.world-card').nth(1)).toContainText(
-      'Clear World 1 Stage 5',
+      'Clear all World 1 stages',
     );
     await questMap.locator('button.node-btn').first().click();
 
@@ -418,43 +442,20 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(page.locator('[data-testid="stage-focus-badge"]')).toBeVisible();
     await waitForHydratedScore(page, 'score-stage');
 
-    // Enter Instrument track via Prism Album CTA and toggle HUD Quiet Mode into Silent Valve
+    // Enter the Instrument track via Prism Album CTA: mic-only, with fingering reference
     await page.locator('[data-testid="back-to-map-button"]').click();
     await page.locator('#tab-album').click();
     await page.locator('[data-testid="album-practice-trumpet"]').click();
     await waitForHydratedScore(page, 'score-stage');
 
-    const quietToggle = page.locator('[data-testid="quiet-mode-toggle"]');
-    await expect(quietToggle).toBeVisible();
-    await quietToggle.click();
-    await waitForHydratedScore(page, 'score-stage');
+    await expect(page.locator('[data-testid="quiet-mode-toggle"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="silent-mode-hint"]')).toHaveCount(0);
 
     const staffInfo = await readScoreStaffInfo(page, 'score-stage');
     expect(staffInfo.staffNotation).toBe('treble');
     expect(staffInfo.hasSvg).toBe(true);
     await expectTranscriptHidden(page, 'score-stage');
-    await expect(page.locator('[data-testid="silent-mode-hint"]')).toBeVisible();
-
-    // Verify Silent Valve keyboard ('1') and pointer (valve 2) interaction
-    const valves = page.locator('[data-testid="trumpet-valves"]');
-    await expect(valves).toBeVisible();
-
-    const piston1 = valves.locator('button.piston-btn').nth(0);
-    const piston2 = valves.locator('button.piston-btn').nth(1);
-    const comboBadge = valves.locator('.combo-badge');
-
-    await piston1.focus();
-    await page.keyboard.down('1');
-    await expect(piston1).toHaveAttribute('aria-pressed', 'true');
-    await expect(comboBadge).toContainText('1');
-    await page.keyboard.up('1');
-    await expect(piston1).toHaveAttribute('aria-pressed', 'false');
-
-    await piston2.dispatchEvent('pointerdown', { pointerId: 1, bubbles: true });
-    await expect(piston2).toHaveAttribute('aria-pressed', 'true');
-    await expect(comboBadge).toContainText('2');
-    await piston2.dispatchEvent('pointerup', { pointerId: 1, bubbles: true });
-    await expect(piston2).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-testid="pitch-ribbon"]')).toBeVisible();
 
     // Return cleanly to Quest Map
     await page.locator('[data-testid="back-to-map-button"]').click();
@@ -473,21 +474,36 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await waitForHydratedScore(page, 'map-score-preview');
 
     const spotlightCoach = page.locator('onpu-mascot-coach[floating][tip-id="map-spotlight"]');
+    const stageCoach = page.locator('onpu-mascot-coach[floating][tip-id^="stage-"]');
+    const dojoCoach = page.locator('onpu-mascot-coach[floating][tip-id="clap-dojo"]');
     await expect(spotlightCoach).toBeVisible();
+    await expect(stageCoach).toHaveCount(0);
 
     // Floating Pipon must NOT block clicking map-play-cta -> enters Game Arena where floating stage Pipon appears
     await page.locator('[data-testid="map-play-cta"]').click();
     await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
     await waitForHydratedScore(page, 'score-stage');
 
-    const stageCoach = page.locator('onpu-mascot-coach[floating]');
     await expect(stageCoach).toBeVisible();
+    await expect(spotlightCoach).toHaveCount(0);
 
     // Floating Pipon must NOT block clicking the Rhythm Pad inside Game Arena
     await page.locator('[data-testid="rhythm-pad"] button.pad-shell').click();
 
-    // Return to Quest Map, dismiss via ×, and restore via Settings
+    // Return to Quest Map -> previous stage Pipon is dismissed and map spotlight appears
     await page.locator('[data-testid="back-to-map-button"]').click();
+    await expect(stageCoach).toHaveCount(0);
+    await expect(spotlightCoach).toBeVisible();
+
+    // Switching tabs updates Pipon reactively (Clap Dojo -> clap-dojo, Prism Album -> hidden)
+    await page.locator('#tab-rhythm-studio').click();
+    await expect(dojoCoach).toBeVisible();
+    await expect(spotlightCoach).toHaveCount(0);
+
+    await page.locator('#tab-album').click();
+    await expect(page.locator('onpu-mascot-coach[floating]')).toHaveCount(0);
+
+    await page.locator('#tab-quest-map').click();
     await expect(spotlightCoach).toBeVisible();
 
     await spotlightCoach.locator('button.dismiss-btn').click();
@@ -819,7 +835,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     { label: 'Japanese (/)', url: '/', closeText: 'とじる' },
     { label: 'English (/?lang=en)', url: '/?lang=en', closeText: 'Close' },
   ] as const) {
-    test(`passes axe-core accessibility scan with zero critical or serious violations in ${localeCase.label} across Quest Map, Settings Dialog, Focused Game Arena, Victory Curtain, Silent Valve, Clap Dojo, and Prism Album`, async ({
+    test(`passes axe-core accessibility scan with zero critical or serious violations in ${localeCase.label} across Quest Map, Settings Dialog, Focused Game Arena, Victory Curtain, Instrument Track, Clap Dojo, and Prism Album`, async ({
       page,
     }) => {
       await page.goto(localeCase.url);
@@ -846,7 +862,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       // Complete a quick take so Victory Overlay Modal and In-Stage Record Review are both scanned by axe-core
       await page.locator('[data-testid="record-button"]').click();
       await page.locator('[data-testid="rhythm-pad"] button.pad-shell').click();
-      await page.locator('[data-testid="finish-score-button"]').click();
+      await finishTakeNow(page);
       await expect(page.locator('[data-testid="victory-modal"]')).toBeVisible();
       await expect(page.locator('[data-testid="post-take-feedback"]')).toBeVisible();
       await expect(
@@ -892,14 +908,13 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await expect(page.locator('[data-testid="album-view"]')).toBeVisible();
       await expectNoBlockingAxeViolations(page, `Prism Album (${localeCase.url})`);
 
-      // Launch Instrument track via Prism Album and toggle HUD Quiet Mode so <onpu-trumpet-valves> is also scanned by axe-core
+      // Launch Instrument track via Prism Album so the pitch ribbon + <onpu-trumpet-valves> fingering guide are scanned by axe-core
       await page.locator('[data-testid="album-practice-trumpet"]').click();
-      await expect(page.locator('[data-testid="quiet-mode-toggle"]')).toBeVisible();
-      await page.locator('[data-testid="quiet-mode-toggle"]').click();
+      await expect(page.locator('[data-testid="pitch-ribbon"]')).toBeVisible();
       await expect(page.locator('[data-testid="trumpet-valves"]')).toBeVisible();
       await expectNoBlockingAxeViolations(
         page,
-        `Focused Game Arena Silent Valve (${localeCase.url})`,
+        `Focused Game Arena Instrument Track (${localeCase.url})`,
       );
     });
   }
@@ -950,14 +965,12 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
 
     // Complete a take (record -> tap rhythm pad -> finish & score)
     await page.locator('[data-testid="record-button"]').click();
-    const finishBtn = page.locator('[data-testid="finish-score-button"]');
-    await expect(finishBtn).toBeVisible();
 
     const padButton = page.locator('[data-testid="rhythm-pad"] button.pad-shell');
     await expect(padButton).toBeVisible();
     await padButton.click();
     await page.waitForTimeout(100);
-    await finishBtn.click();
+    await finishTakeNow(page);
 
     // 1. Victory Popover opens with mini breakdown chips and Review on Score button
     const victoryModal = page.locator('[data-testid="victory-modal"]');
@@ -1308,42 +1321,27 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(padShell).toBeVisible();
     await expect(padShell).toHaveAttribute('data-pressed', 'false');
 
-    // 1. Click Start / Clap (focus remains on the Finish & Score / Stop button, NOT on the rhythm pad)
+    // 1. Click Start / Clap (focus remains on the Stop button, NOT on the rhythm pad)
     const recordBtn = page.locator('[data-testid="record-button"]');
-    const finishBtn = page.locator('[data-testid="finish-score-button"]');
+    const takeStatus = page.locator('[data-testid="take-in-progress"]');
     await recordBtn.click();
-    await expect(finishBtn).toBeVisible();
+    await expect(takeStatus).toBeVisible();
+    // No Score control is offered while the learner is actively playing
+    await expect(page.locator('[data-testid="finish-score-button"]')).toHaveCount(0);
 
-    // Press Space while focus is still outside the pad -> must press the pad and NOT trigger Finish/Stop
+    // Press Space while focus is still outside the pad -> must press the pad and NOT trigger Stop
     await page.keyboard.down('Space');
     await expect(padShell).toHaveAttribute('data-pressed', 'true');
-    await expect(finishBtn).toBeVisible();
+    await expect(takeStatus).toBeVisible();
 
     await page.keyboard.up('Space');
     await expect(padShell).toHaveAttribute('data-pressed', 'false');
-    await expect(finishBtn).toBeVisible();
+    await expect(takeStatus).toBeVisible();
 
-    // Stop the take cleanly
+    // Stop the take cleanly (abort without scoring)
     await page.locator('[data-testid="stop-button"]').click();
     await expect(recordBtn).toBeVisible();
-
-    // 2. Enter Instrument track via Prism Album and toggle HUD Quiet Mode (uses onpu-rhythm-pad in hold mode)
-    await page.locator('[data-testid="back-to-map-button"]').click();
-    await page.locator('#tab-album').click();
-    await page.locator('[data-testid="album-practice-trumpet"]').click();
-    await page.locator('[data-testid="quiet-mode-toggle"]').click();
-    await expect(padShell).toBeVisible();
-
-    await recordBtn.click();
-    await expect(finishBtn).toBeVisible();
-
-    await page.keyboard.down('Space');
-    await expect(padShell).toHaveAttribute('data-pressed', 'true');
-    await page.keyboard.up('Space');
-    await expect(padShell).toHaveAttribute('data-pressed', 'false');
-    await expect(finishBtn).toBeVisible();
-
-    await page.locator('[data-testid="stop-button"]').click();
+    await expect(page.locator('[data-testid="victory-modal"]')).toHaveCount(0);
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
@@ -1523,15 +1521,11 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(instrumentPad).toHaveAttribute('mode', 'voice');
     await instrumentPad.locator('button.note-btn').nth(2).click();
 
-    // Toggle Silent Solfège via the HUD Quiet Tap button and verify A-key shortcut works cleanly
-    const quietToggle = page.locator('[data-testid="quiet-mode-toggle"]');
-    await expect(quietToggle).toBeVisible();
-    await quietToggle.click();
-    await expect(quietToggle).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-testid="silent-mode-hint"]')).toContainText('Silent Solfège');
-    await page.keyboard.press('a');
+    // Silent/Quiet Tap practice has been removed: the Voice track is mic-only
+    await expect(page.locator('[data-testid="quiet-mode-toggle"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="pitch-ribbon"]')).toBeVisible();
 
-    await expectNoBlockingAxeViolations(page, 'Voice Silent Solfege Arena (en)');
+    await expectNoBlockingAxeViolations(page, 'Voice Game Arena (en)');
 
     // 5. Return to Map and verify Prism Album reflects Voice labels
     await page.locator('[data-testid="back-to-map-button"]').click();
@@ -1610,11 +1604,13 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       'Pitch ribbon needle should be mathematically centered at rest',
     ).toBeLessThanOrEqual(1.5);
 
-    // 3. Toggle Quiet Mode, complete a quick take, verify zero raw 'ms' in Victory Curtain, and save a Keepsake
-    await page.locator('[data-testid="quiet-mode-toggle"]').click();
+    // 3. Return to the Stage 1 clap track, complete a quick take, verify zero raw 'ms' in Victory Curtain, and save a Keepsake
+    await page.locator('[data-testid="back-to-map-button"]').click();
+    await page.locator('[data-testid="quest-map"] button.node-btn').first().click();
+    await waitForHydratedScore(page, 'score-stage');
     await page.locator('[data-testid="record-button"]').click();
     await page.locator('[data-testid="rhythm-pad"] button.pad-shell').click();
-    await page.locator('[data-testid="finish-score-button"]').click();
+    await finishTakeNow(page);
 
     const victoryModal = page.locator('[data-testid="victory-modal"]');
     await expect(victoryModal).toBeVisible();
@@ -1659,7 +1655,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await page.keyboard.press('Space');
       await page.waitForTimeout(160);
     }
-    await page.locator('[data-testid="finish-score-button"]').click();
+    await finishTakeNow(page);
 
     const victoryModal = page.locator('[data-testid="victory-modal"]');
     await expect(victoryModal).toBeVisible();
@@ -1743,6 +1739,64 @@ test.describe('First-run Introduction Modal', () => {
     await expect(page.locator('[data-testid="intro-modal"]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-testid="intro-modal"]')).toHaveCount(0);
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
+});
+
+test.describe('Stage Concept Intro Modal', () => {
+  test('auto-opens on first entry to a stage with new concepts, passes axe-core, remembers seen state, and reopens from HUD Guide button', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+    await page.addInitScript(() => {
+      window.localStorage.setItem('sakiko-onpu-intro-seen', 'true');
+    });
+
+    await page.goto('/?lang=en');
+    await waitForHydratedScore(page, 'map-score-preview');
+
+    // Enter Stage 1 for the first time -> stage intro modal opens automatically
+    await page.locator('[data-testid="map-play-cta"]').click();
+    await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
+    await waitForHydratedScore(page, 'score-stage');
+
+    const stageIntro = page.locator('[data-testid="stage-intro-modal"]');
+    await expect(stageIntro).toBeVisible();
+    await expect(stageIntro).toContainText('New in this stage');
+    await expect(
+      stageIntro.locator('[data-testid="stage-intro-new-list"] li').first(),
+    ).toBeVisible();
+
+    // While stage intro is open, floating Pipon is hidden and Record button is disabled
+    await expect(page.locator('onpu-mascot-coach[floating]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="record-button"]')).toBeDisabled();
+
+    // axe-core accessibility check while stage intro modal is open
+    const axeResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(axeResults.violations).toEqual([]);
+
+    // Start dismisses the modal, enables Record, and reveals Stage Pipon
+    await stageIntro.locator('[data-testid="stage-intro-start"]').click();
+    await expect(stageIntro).toHaveCount(0);
+    await expect(page.locator('[data-testid="record-button"]')).toBeEnabled();
+    await expect(page.locator('onpu-mascot-coach[floating][tip-id^="stage-"]')).toBeVisible();
+
+    // Return to map and re-enter Stage 1 -> does not reopen automatically
+    await page.locator('[data-testid="back-to-map-button"]').click();
+    await expect(page.locator('[data-testid="map-play-cta"]')).toBeVisible();
+    await page.locator('[data-testid="map-play-cta"]').click();
+    await waitForHydratedScore(page, 'score-stage');
+    await expect(stageIntro).toHaveCount(0);
+
+    // Reopen manually from the HUD Guide button and dismiss via Escape
+    await page.locator('[data-testid="stage-intro-button"]').click();
+    await expect(stageIntro).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(stageIntro).toHaveCount(0);
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);

@@ -178,6 +178,8 @@ export interface PracticeStore {
   isTipDismissed(tipId: string): boolean;
   isStageUnlocked(songId: string, stage: ThroughLineStage): boolean;
   isWorldUnlocked(songId: string): boolean;
+  /** Highest playable stage for a world (contiguous clears + 1, capped at 5). */
+  getUnlockedStage(songId: string): ThroughLineStage;
   readonly unlockedWorlds: Signal.Computed<Record<string, boolean>>;
   recordAtomReview(atomId: string, rating: FsrsRating, nowIso?: string): FsrsCardState;
   markStageCompleted(
@@ -383,25 +385,41 @@ export function createPracticeStore(
     ...new Set((options.initialDismissedTipIds ?? []).filter((id) => id.trim().length > 0)),
   ]);
 
+  /**
+   * Number of stages cleared contiguously from Stage 1. A learner who somehow
+   * holds Stage 3 without Stage 2 only counts as having cleared Stage 1, so
+   * progression can never skip a stage.
+   */
+  function getContiguousClearedCount(songId: string): number {
+    const completed = completedStages.get(songId) ?? [];
+    let count = 0;
+    while (count < 5 && completed.includes((count + 1) as ThroughLineStage)) {
+      count += 1;
+    }
+    return count;
+  }
+
   function getUnlockedStageForSong(songId: string): ThroughLineStage {
-    const completed = completedStages.get(songId) ?? [];
-    const highest = completed.length > 0 ? Math.max(...completed) : 0;
-    return Math.min(5, highest + 1) as ThroughLineStage;
+    return Math.min(5, getContiguousClearedCount(songId) + 1) as ThroughLineStage;
   }
 
+  /** A world is cleared only when every one of its five stages is cleared. */
   function isWorldCleared(songId: string): boolean {
-    const completed = completedStages.get(songId) ?? [];
-    if (completed.includes(5)) return true;
-    const rhythmStars = stageStars.get(`${songId}:5:rhythm`) ?? 0;
-    const trumpetStars = stageStars.get(`${songId}:5:trumpet`) ?? 0;
-    return rhythmStars > 0 || trumpetStars > 0;
+    return getContiguousClearedCount(songId) >= 5;
   }
 
+  /**
+   * World N is unlocked only when every earlier world is unlocked *and*
+   * fully cleared — the whole chain must be complete.
+   */
   function checkWorldUnlocked(songId: string): boolean {
     const idx = pack.throughLines.findIndex((s) => s.id === songId);
-    if (idx <= 0) return true;
-    const prevSong = pack.throughLines[idx - 1];
-    return prevSong ? isWorldCleared(prevSong.id) : true;
+    if (idx < 0) return false;
+    for (let i = 0; i < idx; i += 1) {
+      const prior = pack.throughLines[i];
+      if (prior && !isWorldCleared(prior.id)) return false;
+    }
+    return true;
   }
 
   const unlockedWorlds = new Signal.Computed<Record<string, boolean>>(() => {
@@ -610,7 +628,11 @@ export function createPracticeStore(
     },
 
     selectStage(stage: ThroughLineStage): void {
-      const unlocked = getUnlockedStageForSong(selectedSongId.get());
+      const songId = selectedSongId.get();
+      if (!checkWorldUnlocked(songId)) {
+        return;
+      }
+      const unlocked = getUnlockedStageForSong(songId);
       if (stage > unlocked) {
         return;
       }
@@ -665,6 +687,10 @@ export function createPracticeStore(
       return checkWorldUnlocked(songId);
     },
 
+    getUnlockedStage(songId: string): ThroughLineStage {
+      return getUnlockedStageForSong(songId);
+    },
+
     recordAtomReview(atomId: string, rating: FsrsRating, nowIso?: string): FsrsCardState {
       const timestamp = nowIso ?? getNowIso();
       const existing = fsrsCards.get(atomId) ?? createInitialFsrsCard(atomId, timestamp);
@@ -678,6 +704,11 @@ export function createPracticeStore(
       stage: ThroughLineStage,
       pillar: 'rhythm-reading' | 'trumpet-pitch' | 'both',
     ): void {
+      // Never record progress for a stage that is still locked — this keeps
+      // the stage/world chain strictly sequential regardless of entry point.
+      if (!checkWorldUnlocked(songId) || stage > getUnlockedStageForSong(songId)) {
+        return;
+      }
       if (pillar === 'rhythm-reading' || pillar === 'both') {
         completedRhythmStages.set(songId, addUniqueStage(completedRhythmStages.get(songId), stage));
       }

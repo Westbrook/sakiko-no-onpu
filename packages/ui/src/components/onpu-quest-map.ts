@@ -816,7 +816,7 @@ export class OnpuQuestMap extends LitElement {
     rhythmStars: StarCount,
     trumpetStars: StarCount,
   ): void {
-    if (stage > this.getUnlockedStage(songId)) {
+    if (!this.isWorldUnlocked(songId) || stage > this.getUnlockedStage(songId)) {
       return;
     }
 
@@ -1043,8 +1043,8 @@ export class OnpuQuestMap extends LitElement {
                         <span class="world-unlock-hint">
                           ${
                             isJa
-                              ? `ワールド${prevWorldNumber} ステージ5で解放`
-                              : `Clear World ${prevWorldNumber} Stage 5`
+                              ? `ワールド${prevWorldNumber}の全ステージクリアで解放`
+                              : `Clear all World ${prevWorldNumber} stages`
                           }
                         </span>
                       `
@@ -1056,8 +1056,8 @@ export class OnpuQuestMap extends LitElement {
                           ? `（スター ${summary.earned}/${summary.max}）`
                           : ` (${summary.earned} of ${summary.max} stars)`
                         : isJa
-                          ? `（ロック中：ワールド${prevWorldNumber} ステージ5をクリアで解放）`
-                          : ` (Locked: Clear World ${prevWorldNumber} Stage 5 to unlock)`
+                          ? `（ロック中：ワールド${prevWorldNumber}の全ステージクリアで解放）`
+                          : ` (Locked: Clear all World ${prevWorldNumber} stages to unlock)`
                     }
                   </span>
                 </span>
