@@ -393,8 +393,27 @@ export class OnpuRhythmPad extends LitElement {
     this.endPress('pointer');
   }
 
+  /**
+   * Programmatically trigger a keyboard press (e.g. from a global Spacebar listener)
+   * with full visual pressed state and `onpu-rhythm-down` event dispatch.
+   */
+  public pressFromKeyboard(): void {
+    if (this.disabled || this.keyboardHeld) return;
+    this.keyboardHeld = true;
+    this.beginPress('keyboard');
+  }
+
+  /**
+   * Programmatically release a keyboard press started via `pressFromKeyboard()`.
+   */
+  public releaseFromKeyboard(): void {
+    if (!this.keyboardHeld) return;
+    this.keyboardHeld = false;
+    this.endPress('keyboard');
+  }
+
   private handleKeyDown(event: KeyboardEvent): void {
-    if (this.disabled) return;
+    if (this.disabled || event.defaultPrevented) return;
     if (event.code !== 'Space' && event.code !== 'Enter') return;
     event.preventDefault();
     if (event.repeat || this.keyboardHeld) return;
@@ -403,6 +422,7 @@ export class OnpuRhythmPad extends LitElement {
   }
 
   private handleKeyUp(event: KeyboardEvent): void {
+    if (event.defaultPrevented) return;
     if (event.code !== 'Space' && event.code !== 'Enter') return;
     event.preventDefault();
     if (!this.keyboardHeld) return;
@@ -464,8 +484,8 @@ export class OnpuRhythmPad extends LitElement {
     const sub =
       this.mode === 'clap'
         ? isJa
-          ? 'マイクに向かって手拍子するか、ここをタップ！'
-          : 'Clap into the mic or tap here in tempo!'
+          ? 'マイクに向かって手拍子、タップ、または Space キー！'
+          : 'Clap into the mic, tap here, or press Space in tempo!'
         : isJa
           ? '音符の長さだけ押しつづけよう（タイは離さず、休符は離す！）'
           : 'Hold for exact note lengths (keep holding ties, release on rests!)';

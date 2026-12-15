@@ -374,4 +374,115 @@ describe('PracticeSessionEngine combo, fever & SFX controls', () => {
       (globalThis as unknown as { LanguageModel?: unknown }).LanguageModel = origLanguageModel;
     }
   });
+
+  it('preserves combo on post-rest claps (exact, slightly early, slightly late) while still catching mid-rest claps', async () => {
+    const engine = new PracticeSessionEngine(() => {});
+    const exercise = PRISM_FANFARE_PACK.throughLines[0]?.stages[0]?.rhythmExercise;
+    expect(exercise).toBeDefined();
+    if (!exercise) return;
+
+    await engine.startTake({
+      exercise,
+      modality: 'clap-read',
+      tempoScale: 1,
+      concertPitchHz: 442,
+      metronomeEnabled: false,
+      disappearingMetronome: false,
+      locale: 'en',
+      calibratedLatencyMs: 0,
+      retryCount: 0,
+      usedSubdivisionAssist: true,
+      useMic: false,
+    });
+
+    const timeline = engine.getActiveTimeline();
+    // Locate a rest immediately followed by a playable attack (e.g. rest at end of measure -> beat 1 of next measure)
+    const postRestIndex = timeline.findIndex(
+      (ev, idx) =>
+        idx > 0 &&
+        ev.kind !== 'rest' &&
+        !ev.isTiedContinuation &&
+        timeline[idx - 1]?.kind === 'rest',
+    );
+    expect(postRestIndex).toBeGreaterThan(0);
+
+    const internal = engine as unknown as { takeOriginPerfMs: number };
+
+    // Test exact (0ms), slightly early (-45ms inside preceding rest tail), and slightly late (+45ms) on every post-rest attack
+    for (const postRestOffsetMs of [0, -45, 45]) {
+      await engine.startTake({
+        exercise,
+        modality: 'clap-read',
+        tempoScale: 1,
+        concertPitchHz: 442,
+        metronomeEnabled: false,
+        disappearingMetronome: false,
+        locale: 'en',
+        calibratedLatencyMs: 0,
+        retryCount: 0,
+        usedSubdivisionAssist: true,
+        useMic: false,
+      });
+
+      const currentTimeline = engine.getActiveTimeline();
+      let expectedCombo = 0;
+
+      for (let i = 0; i < currentTimeline.length; i += 1) {
+        const ev = currentTimeline[i];
+        if (!ev || ev.kind === 'rest' || ev.isTiedContinuation) continue;
+        const followsRest = i > 0 && currentTimeline[i - 1]?.kind === 'rest';
+        const delta = followsRest ? postRestOffsetMs : 0;
+
+        internal.takeOriginPerfMs = performance.now() - (ev.onsetMs + delta);
+        engine.recordPadDown();
+        expectedCombo += 1;
+
+        const telemetry = engine.getTelemetry();
+        expect(telemetry.lastPadFeedback).toBe('hit');
+        expect(telemetry.comboCount).toBe(expectedCombo);
+
+        internal.takeOriginPerfMs = performance.now() - (ev.onsetMs + delta + 40);
+        engine.recordPadUp();
+      }
+
+      const scored = await engine.stopAndScoreTake();
+      expect(scored).not.toBeNull();
+      expect(scored?.maxCombo).toBe(expectedCombo);
+      expect(scored?.diagnostics.restViolations).toBe(0);
+      expect(scored?.diagnostics.accuracyScore).toBe(1);
+    }
+
+    // Confirm a clap right in the middle of a rest STILL triggers 'rest-error' and resets combo
+    await engine.startTake({
+      exercise,
+      modality: 'clap-read',
+      tempoScale: 1,
+      concertPitchHz: 442,
+      metronomeEnabled: false,
+      disappearingMetronome: false,
+      locale: 'en',
+      calibratedLatencyMs: 0,
+      retryCount: 0,
+      usedSubdivisionAssist: true,
+      useMic: false,
+    });
+    const freshTimeline = engine.getActiveTimeline();
+    const firstAttack = freshTimeline.find((ev) => ev.kind !== 'rest' && !ev.isTiedContinuation);
+    const firstRest = freshTimeline.find((ev) => ev.kind === 'rest');
+    expect(firstAttack).toBeDefined();
+    expect(firstRest).toBeDefined();
+    if (!firstAttack || !firstRest) return;
+
+    internal.takeOriginPerfMs = performance.now() - firstAttack.onsetMs;
+    engine.recordPadDown();
+    engine.recordPadUp();
+    expect(engine.getTelemetry().comboCount).toBe(1);
+
+    internal.takeOriginPerfMs = performance.now() - (firstRest.onsetMs + firstRest.durationMs / 2);
+    engine.recordPadDown();
+    engine.recordPadUp();
+    expect(engine.getTelemetry().lastPadFeedback).toBe('rest-error');
+    expect(engine.getTelemetry().comboCount).toBe(0);
+    engine.stop();
+  });
 });

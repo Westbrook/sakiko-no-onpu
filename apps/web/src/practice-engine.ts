@@ -795,6 +795,12 @@ export class PracticeSessionEngine {
    * Record a direct rhythm-pad or Spacebar press (works during Clap & Read and Silent mode).
    */
   recordPadDown(): void {
+    if (
+      this.pendingPadDownMs !== null &&
+      (this.telemetry.phase === 'recording' || this.telemetry.phase === 'counting-in')
+    ) {
+      this.recordPadUp();
+    }
     const nowMs = performance.now();
     const relativeMs = nowMs - this.takeOriginPerfMs;
     this.pendingPadDownMs = relativeMs;
@@ -1144,19 +1150,30 @@ export class PracticeSessionEngine {
 
   private findActiveTargetEvent(relativeMs: number): ScoreTimelineEvent | null {
     for (const ev of this.activeTimeline) {
-      if (relativeMs >= ev.onsetMs - 80 && relativeMs <= ev.onsetMs + ev.durationMs + 80) {
+      if (relativeMs >= ev.onsetMs && relativeMs < ev.onsetMs + ev.durationMs) {
         return ev;
       }
     }
-    return null;
+    let closest: ScoreTimelineEvent | null = null;
+    let bestDist = 80;
+    for (const ev of this.activeTimeline) {
+      const dist =
+        relativeMs < ev.onsetMs
+          ? ev.onsetMs - relativeMs
+          : relativeMs > ev.onsetMs + ev.durationMs
+            ? relativeMs - (ev.onsetMs + ev.durationMs)
+            : 0;
+      if (dist <= bestDist) {
+        bestDist = dist;
+        closest = ev;
+      }
+    }
+    return closest;
   }
 
   private classifyInstantFeedback(relativeMs: number): 'hit' | 'early' | 'late' | 'rest-error' {
     if (relativeMs < -120) return 'early';
-    const active = this.findActiveTargetEvent(relativeMs);
-    if (active && (active.kind === 'rest' || active.isTiedContinuation)) {
-      return 'rest-error';
-    }
+
     let bestDelta = Number.POSITIVE_INFINITY;
     for (const ev of this.activeTimeline) {
       if (ev.kind === 'rest' || ev.isTiedContinuation) continue;
@@ -1166,6 +1183,18 @@ export class PracticeSessionEngine {
       }
     }
     if (Math.abs(bestDelta) <= 110) return 'hit';
+
+    if (Math.abs(bestDelta) > 150) {
+      const hitForbidden = this.activeTimeline.some((ev) => {
+        if (ev.kind !== 'rest' && !ev.isTiedContinuation) return false;
+        const margin = ev.kind === 'rest' ? 35 : 60;
+        return relativeMs >= ev.onsetMs - margin && relativeMs <= ev.onsetMs + ev.durationMs - 20;
+      });
+      if (hitForbidden) {
+        return 'rest-error';
+      }
+    }
+
     return bestDelta < 0 ? 'early' : 'late';
   }
 

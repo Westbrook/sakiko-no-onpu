@@ -26,6 +26,7 @@ import {
   type OnpuMapSelectSongDetail,
   type OnpuReviewHearMeasureDetail,
   type OnpuReviewSelectEventDetail,
+  type OnpuRhythmPad,
   type OnpuValvesChangeDetail,
   type PracticeStore,
   resolvePrintedEventEvaluation,
@@ -354,6 +355,7 @@ export class OnpuAppShell extends LitElement {
   private readonly repo: PracticeRepository;
   private readonly engine: PracticeSessionEngine;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private spaceClapHeld = false;
 
   constructor() {
     super();
@@ -2495,10 +2497,95 @@ export class OnpuAppShell extends LitElement {
     }
   `;
 
+  private getActiveRhythmPad(): OnpuRhythmPad | null {
+    if (!this.inStage) return null;
+    if (this.resultsPopoverOpen || this.settingsOpen || this.lastTake) return null;
+    const modality = this.store.modality.get();
+    if (modality !== 'clap-read' && modality !== 'silent-valve') return null;
+    const pad = this.renderRoot.querySelector<OnpuRhythmPad>('onpu-rhythm-pad');
+    if (!pad || pad.disabled) return null;
+    return pad;
+  }
+
+  private isEditableEventTarget(e: KeyboardEvent): boolean {
+    if (typeof HTMLElement === 'undefined') return false;
+    for (const node of e.composedPath()) {
+      if (!(node instanceof HTMLElement)) continue;
+      const tag = node.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || node.isContentEditable) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private isInteractiveControlOutsidePad(e: KeyboardEvent, pad: OnpuRhythmPad): boolean {
+    if (typeof HTMLElement === 'undefined') return false;
+    for (const node of e.composedPath()) {
+      if (node === pad) return false;
+      if (!(node instanceof HTMLElement)) continue;
+      const tag = node.tagName;
+      if (
+        tag === 'BUTTON' ||
+        tag === 'A' ||
+        tag === 'EN-BUTTON' ||
+        tag === 'EN-SWITCH' ||
+        tag === 'EN-SEGMENTED-ITEM' ||
+        tag === 'EN-TAB'
+      ) {
+        return true;
+      }
+      const role = node.getAttribute('role');
+      if (
+        role === 'button' ||
+        role === 'switch' ||
+        role === 'tab' ||
+        role === 'radio' ||
+        role === 'checkbox'
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private readonly handleWindowKeyDown = (e: KeyboardEvent): void => {
     if (e.key === 'Escape' && this.resultsPopoverOpen) {
       this.handleDismissVictory();
+      return;
     }
+
+    if (e.code !== 'Space' && e.key !== ' ') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.isEditableEventTarget(e)) return;
+
+    const pad = this.getActiveRhythmPad();
+    if (!pad) return;
+
+    const isTakeActive =
+      this.telemetry.phase === 'recording' || this.telemetry.phase === 'counting-in';
+    if (!isTakeActive && this.isInteractiveControlOutsidePad(e, pad)) {
+      return;
+    }
+
+    e.preventDefault();
+    if (e.repeat || this.spaceClapHeld) return;
+    this.spaceClapHeld = true;
+    pad.pressFromKeyboard();
+  };
+
+  private readonly handleWindowKeyUp = (e: KeyboardEvent): void => {
+    if (e.code !== 'Space' && e.key !== ' ') return;
+    if (!this.spaceClapHeld) return;
+    e.preventDefault();
+    this.spaceClapHeld = false;
+    this.getActiveRhythmPad()?.releaseFromKeyboard();
+  };
+
+  private readonly handleWindowBlur = (): void => {
+    if (!this.spaceClapHeld) return;
+    this.spaceClapHeld = false;
+    this.getActiveRhythmPad()?.releaseFromKeyboard();
   };
 
   override willUpdate(changed: Map<PropertyKey, unknown>): void {
@@ -2515,7 +2602,9 @@ export class OnpuAppShell extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     if (typeof window !== 'undefined') {
-      window.addEventListener('keydown', this.handleWindowKeyDown);
+      window.addEventListener('keydown', this.handleWindowKeyDown, { capture: true });
+      window.addEventListener('keyup', this.handleWindowKeyUp, { capture: true });
+      window.addEventListener('blur', this.handleWindowBlur);
       void this.hydrateFromRepository();
     }
   }
@@ -2523,8 +2612,11 @@ export class OnpuAppShell extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     if (typeof window !== 'undefined') {
-      window.removeEventListener('keydown', this.handleWindowKeyDown);
+      window.removeEventListener('keydown', this.handleWindowKeyDown, { capture: true });
+      window.removeEventListener('keyup', this.handleWindowKeyUp, { capture: true });
+      window.removeEventListener('blur', this.handleWindowBlur);
     }
+    this.spaceClapHeld = false;
     this.engine.stop();
     if (this.toastTimer) clearTimeout(this.toastTimer);
   }

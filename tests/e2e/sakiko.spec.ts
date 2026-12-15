@@ -1276,4 +1276,60 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
   });
+
+  test('allows Space bar to drive all clap-based inputs (clap-read and silent-valve) without focusing the pad or triggering Stop', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/?lang=en');
+    await waitForHydratedScore(page, 'map-score-preview');
+
+    // Launch Stage 1 into Focused Game Arena (defaults to clap-read)
+    await page.locator('[data-testid="map-play-cta"]').click();
+    await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
+    await waitForHydratedScore(page, 'score-stage');
+
+    const padShell = page.locator('[data-testid="rhythm-pad"] button.pad-shell');
+    await expect(padShell).toBeVisible();
+    await expect(padShell).toHaveAttribute('data-pressed', 'false');
+
+    // 1. Click Start / Clap (focus remains on the Finish & Score / Stop button, NOT on the rhythm pad)
+    const recordBtn = page.locator('[data-testid="record-button"]');
+    const finishBtn = page.locator('[data-testid="finish-score-button"]');
+    await recordBtn.click();
+    await expect(finishBtn).toBeVisible();
+
+    // Press Space while focus is still outside the pad -> must press the pad and NOT trigger Finish/Stop
+    await page.keyboard.down('Space');
+    await expect(padShell).toHaveAttribute('data-pressed', 'true');
+    await expect(finishBtn).toBeVisible();
+
+    await page.keyboard.up('Space');
+    await expect(padShell).toHaveAttribute('data-pressed', 'false');
+    await expect(finishBtn).toBeVisible();
+
+    // Stop the take cleanly
+    await page.locator('[data-testid="stop-button"]').click();
+    await expect(recordBtn).toBeVisible();
+
+    // 2. Switch to Silent Valve mode (which also uses onpu-rhythm-pad in hold mode)
+    const modalitySwitch = page.locator('[data-testid="modality-switch"]');
+    await modalitySwitch.locator('en-segmented-item[value="silent-valve"]').click();
+    await expect(padShell).toBeVisible();
+
+    await recordBtn.click();
+    await expect(finishBtn).toBeVisible();
+
+    await page.keyboard.down('Space');
+    await expect(padShell).toHaveAttribute('data-pressed', 'true');
+    await page.keyboard.up('Space');
+    await expect(padShell).toHaveAttribute('data-pressed', 'false');
+    await expect(finishBtn).toBeVisible();
+
+    await page.locator('[data-testid="stop-button"]').click();
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
 });
