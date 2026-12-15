@@ -485,4 +485,71 @@ describe('PracticeSessionEngine combo, fever & SFX controls', () => {
     expect(engine.getTelemetry().comboCount).toBe(0);
     engine.stop();
   });
+
+  it('uses Concert C (0 semitones) for harp and voice takes vs Concert Bb (-2) for trumpet takes', async () => {
+    const engine = new PracticeSessionEngine(() => {});
+    const pitchedExercise = PRISM_FANFARE_PACK.throughLines[0]?.stages[0]?.trumpetExercise;
+    expect(pitchedExercise).toBeDefined();
+    if (!pitchedExercise) return;
+
+    // Trumpet take: written C4 (60) -> concert Bb3 (58)
+    await engine.startTake({
+      exercise: pitchedExercise,
+      modality: 'trumpet-mic',
+      instrument: 'trumpet',
+      tempoScale: 1,
+      concertPitchHz: 442,
+      metronomeEnabled: false,
+      disappearingMetronome: false,
+      locale: 'en',
+      calibratedLatencyMs: 0,
+      retryCount: 0,
+      usedSubdivisionAssist: true,
+      useMic: false,
+    });
+    const trumpetNote = engine.getActiveTimeline().find((ev) => ev.kind === 'note');
+    expect(trumpetNote?.writtenMidi).toBe(60);
+    expect(trumpetNote?.concertMidi).toBe(58);
+    engine.stop();
+
+    // Harp take: written C4 (60) -> concert C4 (60)
+    await engine.startTake({
+      exercise: pitchedExercise,
+      modality: 'trumpet-mic',
+      instrument: 'harp',
+      tempoScale: 1,
+      concertPitchHz: 442,
+      metronomeEnabled: false,
+      disappearingMetronome: false,
+      locale: 'en',
+      calibratedLatencyMs: 0,
+      retryCount: 0,
+      usedSubdivisionAssist: true,
+      useMic: false,
+    });
+    const harpNote = engine.getActiveTimeline().find((ev) => ev.kind === 'note');
+    expect(harpNote?.writtenMidi).toBe(60);
+    expect(harpNote?.concertMidi).toBe(60);
+    engine.stop();
+
+    // Voice take: written C4 (60) -> concert C4 (60)
+    await engine.startTake({
+      exercise: pitchedExercise,
+      modality: 'trumpet-mic',
+      instrument: 'voice',
+      tempoScale: 1,
+      concertPitchHz: 442,
+      metronomeEnabled: false,
+      disappearingMetronome: false,
+      locale: 'en',
+      calibratedLatencyMs: 0,
+      retryCount: 0,
+      usedSubdivisionAssist: true,
+      useMic: false,
+    });
+    const voiceNote = engine.getActiveTimeline().find((ev) => ev.kind === 'note');
+    expect(voiceNote?.writtenMidi).toBe(60);
+    expect(voiceNote?.concertMidi).toBe(60);
+    engine.stop();
+  });
 });

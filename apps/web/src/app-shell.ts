@@ -4,7 +4,10 @@ import {
   buildScoreTimeline,
   type ExerciseSpec,
   type FsrsRating,
+  getInstrumentProfile,
   getValveFingering,
+  type InstrumentId,
+  isInstrumentId,
   type Locale,
   type PracticeModality,
   type RubyText,
@@ -22,6 +25,7 @@ import {
   type MascotMood,
   type OnpuCoachDismissDetail,
   type OnpuEventSelectDetail,
+  type OnpuInstrumentNoteDetail,
   type OnpuMapLaunchStageDetail,
   type OnpuMapSelectSongDetail,
   type OnpuReviewHearMeasureDetail,
@@ -172,38 +176,6 @@ const DOJO_HEADING_RUBY: RubyText = {
   en: 'Clap Dojo Practice Notebooks',
 };
 
-const DOJO_SUBTITLE_RUBY: RubyText = {
-  ja: 'トランペットなしで、手拍子・ホールド・楽譜読みの★3マスターをめざそう！',
-  jaRuby: [
-    { text: 'トランペットなしで、' },
-    { text: '手拍子', rt: 'てびょうし' },
-    { text: '・ホールド・' },
-    { text: '楽譜', rt: 'がくふ' },
-    { text: '読', rt: 'よ' },
-    { text: 'みの★3マスターをめざそう！' },
-  ],
-  en: 'Train rhythm, holds, and sight-reading horn-free for 3 stars.',
-};
-
-const DOJO_PIP_MSG_RUBY: RubyText = {
-  ja: '音を出せない夜もOK！手拍子で★3を集めると、トランペットもぐんぐん上達するよ！',
-  jaRuby: [
-    { text: '音', rt: 'おと' },
-    { text: 'を' },
-    { text: '出', rt: 'だ' },
-    { text: 'せない' },
-    { text: '夜', rt: 'よる' },
-    { text: 'もOK！' },
-    { text: '手拍子', rt: 'てびょうし' },
-    { text: 'で★3を' },
-    { text: '集', rt: 'あつ' },
-    { text: 'めると、トランペットもぐんぐん' },
-    { text: '上達', rt: 'じょうたつ' },
-    { text: 'するよ！' },
-  ],
-  en: 'Quiet evening? Collecting 3 stars here boosts your trumpet sight-reading!',
-};
-
 const ALBUM_HEADING_RUBY: RubyText = {
   ja: 'プリズム・アルバム',
   jaRuby: [{ text: 'プリズム・アルバム' }],
@@ -317,6 +289,7 @@ export class OnpuAppShell extends LitElement {
   private store: PracticeStore;
   private readonly storeView: SignalWatcherController<{
     locale: Locale;
+    instrument: InstrumentId;
     furiganaEnabled: boolean;
     concertPitchHz: 442 | 440;
     showConcertBadge: boolean;
@@ -439,6 +412,7 @@ export class OnpuAppShell extends LitElement {
 
       return {
         locale: this.store.locale.get(),
+        instrument: this.store.instrument.get(),
         furiganaEnabled: this.store.furiganaEnabled.get(),
         concertPitchHz: this.store.concertPitchHz.get(),
         showConcertBadge: this.store.showConcertBadge.get(),
@@ -2652,6 +2626,9 @@ export class OnpuAppShell extends LitElement {
   private async hydrateFromRepository(): Promise<void> {
     const snapshot = await this.repo.loadSnapshot();
     const prefs = snapshot.preferences;
+    if (isInstrumentId(prefs.instrument)) {
+      this.store.setInstrument(prefs.instrument);
+    }
     if (prefs.furiganaEnabled !== undefined) {
       this.store.furiganaEnabled.set(prefs.furiganaEnabled);
     }
@@ -2910,6 +2887,7 @@ export class OnpuAppShell extends LitElement {
       tempoScale: this.store.tempoScale.get(),
       concertPitchHz: this.store.concertPitchHz.get(),
       metronomeEnabled: this.store.metronomeEnabled.get(),
+      instrument: this.store.instrument.get(),
     });
   }
 
@@ -3080,6 +3058,7 @@ export class OnpuAppShell extends LitElement {
       concertPitchHz: this.store.concertPitchHz.get(),
       metronomeEnabled: this.store.metronomeEnabled.get(),
       disappearingMetronome: this.store.disappearingMetronome.get(),
+      instrument: this.store.instrument.get(),
     });
   }
 
@@ -3103,6 +3082,7 @@ export class OnpuAppShell extends LitElement {
       usedSubdivisionAssist: this.store.showRhythmSyllables.get(),
       useMic: modality === 'trumpet-mic' || (modality === 'clap-read' && this.useMicInClapMode),
       showFingerings: this.store.showFingerings.get(),
+      instrument: this.store.instrument.get(),
     });
   }
 
@@ -3293,8 +3273,20 @@ export class OnpuAppShell extends LitElement {
     this.pressedValves = e.detail.valves;
     this.engine.recordValveState(e.detail.label);
     if (this.silentPreviewSound && e.detail.writtenMidi !== null) {
-      void this.engine.playMutedPreview(e.detail.writtenMidi, this.store.concertPitchHz.get());
+      void this.engine.playMutedPreview(
+        e.detail.writtenMidi,
+        this.store.concertPitchHz.get(),
+        this.store.instrument.get(),
+      );
     }
+  }
+
+  private handleInstrumentNotePreview(e: CustomEvent<OnpuInstrumentNoteDetail>): void {
+    void this.engine.playMutedPreview(
+      e.detail.writtenMidi,
+      this.store.concertPitchHz.get(),
+      this.store.instrument.get(),
+    );
   }
 
   private async handleRunCalibration(): Promise<void> {
@@ -3367,14 +3359,19 @@ export class OnpuAppShell extends LitElement {
     tempoScale = 1,
   ): readonly ScoreTimelineEvent[] {
     const effectiveBpm = Math.max(48, Math.round(exercise.tempoBpm * tempoScale));
+    const transposeSemitones =
+      exercise.staffNotation === 'rhythm'
+        ? 0
+        : getInstrumentProfile(this.store.instrument.get()).transposeSemitones;
     return buildScoreTimeline(exercise.scoreHtml, {
       tempoBpm: effectiveBpm,
-      transposeSemitones: exercise.transposeSemitones,
+      transposeSemitones,
     });
   }
 
   private computeFingeringsForExercise(exercise: ExerciseSpec): string[] {
     if (exercise.staffNotation === 'rhythm') return [];
+    if (!getInstrumentProfile(this.store.instrument.get()).supportsFingerings) return [];
     const timeline = this.computeTimelineForExercise(exercise, 1);
     return timeline.map((ev) => {
       if (ev.kind === 'rest' || ev.writtenMidi === undefined) return '';
@@ -3659,6 +3656,7 @@ export class OnpuAppShell extends LitElement {
 
   private renderQuestMapTab(locale: Locale, furigana: boolean) {
     const {
+      instrument,
       scopeFilter: scope,
       selectedSong: song,
       selectedStage: stageNum,
@@ -3672,6 +3670,8 @@ export class OnpuAppShell extends LitElement {
       showPlayhead,
     } = this.storeView.value;
 
+    const instProfile = getInstrumentProfile(instrument);
+    const effectiveShowFingerings = showFingerings && instProfile.supportsFingerings;
     const currentSongStars = song ? songStarsMap[song.id] : undefined;
     const currentStageStars = currentSongStars?.byStage[stageNum] ?? {
       rhythm: 0,
@@ -3724,6 +3724,7 @@ export class OnpuAppShell extends LitElement {
             .selectedSongId=${song?.id ?? ''}
             .selectedStage=${stageNum}
             .locale=${locale}
+            .instrument=${instrument}
             .furigana=${furigana}
             .songStarsMap=${songStarsMap}
             .unlockedStages=${unlockedStagesMap}
@@ -3747,8 +3748,8 @@ export class OnpuAppShell extends LitElement {
                 <span>
                   ${
                     locale === 'ja'
-                      ? `手拍子 ${currentStageStars.rhythm}/3 · ラッパ ${currentStageStars.trumpet}/3`
-                      : `Clap ${currentStageStars.rhythm}/3 · Horn ${currentStageStars.trumpet}/3`
+                      ? `手拍子 ${currentStageStars.rhythm}/3 · ${instProfile.spotlightHornFreeTag.ja} ${currentStageStars.trumpet}/3`
+                      : `Clap ${currentStageStars.rhythm}/3 · ${instProfile.spotlightHornFreeTag.en} ${currentStageStars.trumpet}/3`
                   }
                 </span>
               </span>
@@ -3782,12 +3783,13 @@ export class OnpuAppShell extends LitElement {
                       data-testid="map-score-preview"
                       .scoreHtml=${spotlightExercise.scoreHtml}
                       .locale=${locale}
+                      .instrument=${instrument}
                       .notation=${spotlightExercise.staffNotation}
                       .title=${locale === 'ja' ? spotlightExercise.title.ja : spotlightExercise.title.en}
                       .timeline=${previewTimeline}
                       .showPlayhead=${showPlayhead}
                       .showRhythmSyllables=${showRhythmSyllables}
-                      .showFingerings=${showFingerings && spotlightExercise.staffNotation === 'treble'}
+                      .showFingerings=${effectiveShowFingerings && spotlightExercise.staffNotation === 'treble'}
                       .rhythmSyllables=${syllables}
                       .fingerings=${fingerings}
                       .accessibleSummary=${
@@ -3859,7 +3861,9 @@ export class OnpuAppShell extends LitElement {
     }
     return {
       mood: 'idle',
-      message: exercise ? resolveExerciseCoachTip(exercise, showFingerings) : PLAYING_PIP_MSG_RUBY,
+      message: exercise
+        ? resolveExerciseCoachTip(exercise, showFingerings, this.store.instrument.get())
+        : PLAYING_PIP_MSG_RUBY,
       badgeJa: 'ピポンのヒント',
       badgeEn: 'Pipon Tip',
     };
@@ -3867,6 +3871,7 @@ export class OnpuAppShell extends LitElement {
 
   private renderGameArena(locale: Locale, furigana: boolean) {
     const {
+      instrument,
       modality,
       selectedSong: song,
       selectedStage: stageNum,
@@ -3880,6 +3885,9 @@ export class OnpuAppShell extends LitElement {
       showConcertBadge,
       selectedEtudeId,
     } = this.storeView.value;
+
+    const instProfile = getInstrumentProfile(instrument);
+    const effectiveShowFingerings = showFingerings && instProfile.supportsFingerings;
 
     const effectiveBpm = exercise ? Math.max(48, Math.round(exercise.tempoBpm * tempoScale)) : 100;
     const tempoPct = Math.round(tempoScale * 100);
@@ -3962,8 +3970,8 @@ export class OnpuAppShell extends LitElement {
           ? 'スタート / 手拍子'
           : 'Start / Clap'
         : locale === 'ja'
-          ? 'スタート / 演奏'
-          : 'Start / Play';
+          ? instProfile.playStartCta.ja
+          : instProfile.playStartCta.en;
 
     const showMicBadge =
       modality !== 'silent-valve' &&
@@ -4103,6 +4111,7 @@ export class OnpuAppShell extends LitElement {
                 data-testid="score-stage"
                 .scoreHtml=${exercise.scoreHtml}
                 .locale=${locale}
+                .instrument=${instrument}
                 .notation=${exercise.staffNotation}
                 .title=${locale === 'ja' ? exercise.title.ja : exercise.title.en}
                 .timeline=${activeTimeline}
@@ -4112,14 +4121,14 @@ export class OnpuAppShell extends LitElement {
                 .isSilentBar=${this.telemetry.isSilentBar}
                 .showPlayhead=${showPlayhead}
                 .showRhythmSyllables=${showSyllables}
-                .showFingerings=${showFingerings && exercise.staffNotation === 'treble'}
+                .showFingerings=${effectiveShowFingerings && exercise.staffNotation === 'treble'}
                 .rhythmSyllables=${syllables}
                 .fingerings=${fingerings}
                 .evaluations=${this.lastTake?.diagnostics.evaluations ?? []}
                 .selectedEventIndex=${reviewTake ? this.selectedReviewEventIndex : null}
                 .highlightMeasureIndex=${reviewHighlightMeasureIndex}
                 .accessibleSummary=${(() => {
-                  const coachTip = resolveExerciseCoachTip(exercise, showFingerings);
+                  const coachTip = resolveExerciseCoachTip(exercise, showFingerings, instrument);
                   return locale === 'ja'
                     ? `${exercise.title.ja}、${exercise.meter.beats}/${exercise.meter.beatType}拍子、テンポ${effectiveBpm}。${coachTip.ja}`
                     : `${exercise.title.en}, ${exercise.meter.beats}/${exercise.meter.beatType} meter, ${effectiveBpm} BPM. ${coachTip.en}`;
@@ -4271,10 +4280,10 @@ export class OnpuAppShell extends LitElement {
                         ${locale === 'ja' ? '手拍子' : 'Clap'}
                       </en-segmented-item>
                       <en-segmented-item value="trumpet-mic">
-                        ${locale === 'ja' ? 'ラッパ' : 'Trumpet'}
+                        ${locale === 'ja' ? instProfile.modePlayLabel.ja : instProfile.modePlayLabel.en}
                       </en-segmented-item>
                       <en-segmented-item value="silent-valve">
-                        ${locale === 'ja' ? 'サイレント' : 'Silent'}
+                        ${locale === 'ja' ? instProfile.modeSilentLabel.ja : instProfile.modeSilentLabel.en}
                       </en-segmented-item>
                     </en-segmented-control>
                   </div>
@@ -4284,11 +4293,7 @@ export class OnpuAppShell extends LitElement {
                   modality === 'silent-valve'
                     ? html`
                       <p class="silent-mode-hint" data-testid="silent-mode-hint">
-                        ${
-                          locale === 'ja'
-                            ? '夜れんしゅう：音を出さずにピストンとパッドで練習できます。'
-                            : 'Quiet mode: finger the 3 valves and tap the rhythm pad — no mic needed.'
-                        }
+                        ${locale === 'ja' ? instProfile.silentHint.ja : instProfile.silentHint.en}
                       </p>
                     `
                     : nothing
@@ -4303,7 +4308,11 @@ export class OnpuAppShell extends LitElement {
           class="modality-deck"
           data-split=${
             !showReviewBar &&
-            ((modality === 'trumpet-mic' && showFingerings) || modality === 'silent-valve')
+            (
+              (modality === 'trumpet-mic' &&
+                (instrument !== 'trumpet' || effectiveShowFingerings)) ||
+                modality === 'silent-valve'
+            )
               ? 'true'
               : 'false'
           }
@@ -4315,7 +4324,7 @@ export class OnpuAppShell extends LitElement {
                   data-testid="take-review-bar"
                   .locale=${locale}
                   .furigana=${furigana}
-                  .showFingerings=${showFingerings}
+                  .showFingerings=${effectiveShowFingerings}
                   .evaluations=${reviewTake.diagnostics.evaluations}
                   .selectedEventIndex=${this.selectedReviewEventIndex}
                   .stars=${this.lastTakeReward?.stars ?? 0}
@@ -4359,6 +4368,7 @@ export class OnpuAppShell extends LitElement {
                     <onpu-pitch-ribbon
                       data-testid="pitch-ribbon"
                       .locale=${locale}
+                      .instrument=${instrument}
                       .targetWrittenMidi=${this.telemetry.targetWrittenMidi ?? 60}
                       .detectedHz=${this.telemetry.detectedHz}
                       .centsOffset=${this.telemetry.centsOffset}
@@ -4366,12 +4376,41 @@ export class OnpuAppShell extends LitElement {
                       .stabilityProgress=${this.telemetry.stabilityProgress}
                       .concertPitchHz=${concertPitchHz}
                       .showConcertBadge=${showConcertBadge}
-                      .showFingerings=${showFingerings}
+                      .showFingerings=${effectiveShowFingerings}
                       .toleranceCents=${stageNum <= 3 ? 35 : 20}
                     ></onpu-pitch-ribbon>
 
                     ${
-                      showFingerings
+                      instrument === 'trumpet'
+                        ? effectiveShowFingerings
+                          ? html`
+                            <onpu-trumpet-valves
+                              data-testid="trumpet-valves"
+                              .locale=${locale}
+                              .pressedValves=${this.pressedValves}
+                              .targetMidi=${this.telemetry.targetWrittenMidi}
+                              .showConcertBadge=${showConcertBadge}
+                              .showFingerings=${effectiveShowFingerings}
+                              .concertPitchHz=${concertPitchHz}
+                              @onpu-valves-change=${this.handleValvesChange}
+                            ></onpu-trumpet-valves>
+                          `
+                          : nothing
+                        : html`
+                          <onpu-instrument-pad
+                            data-testid="instrument-pad"
+                            .mode=${instrument}
+                            .locale=${locale}
+                            .targetMidi=${this.telemetry.targetWrittenMidi}
+                            .concertPitchHz=${concertPitchHz}
+                            @onpu-instrument-note=${this.handleInstrumentNotePreview}
+                          ></onpu-instrument-pad>
+                        `
+                    }
+                  `
+                  : html`
+                    ${
+                      instrument === 'trumpet'
                         ? html`
                           <onpu-trumpet-valves
                             data-testid="trumpet-valves"
@@ -4379,25 +4418,22 @@ export class OnpuAppShell extends LitElement {
                             .pressedValves=${this.pressedValves}
                             .targetMidi=${this.telemetry.targetWrittenMidi}
                             .showConcertBadge=${showConcertBadge}
-                            .showFingerings=${showFingerings}
+                            .showFingerings=${effectiveShowFingerings}
                             .concertPitchHz=${concertPitchHz}
                             @onpu-valves-change=${this.handleValvesChange}
                           ></onpu-trumpet-valves>
                         `
-                        : nothing
+                        : html`
+                          <onpu-instrument-pad
+                            data-testid="instrument-pad"
+                            .mode=${instrument}
+                            .locale=${locale}
+                            .targetMidi=${this.telemetry.targetWrittenMidi}
+                            .concertPitchHz=${concertPitchHz}
+                            @onpu-instrument-note=${this.handleInstrumentNotePreview}
+                          ></onpu-instrument-pad>
+                        `
                     }
-                  `
-                  : html`
-                    <onpu-trumpet-valves
-                      data-testid="trumpet-valves"
-                      .locale=${locale}
-                      .pressedValves=${this.pressedValves}
-                      .targetMidi=${this.telemetry.targetWrittenMidi}
-                      .showConcertBadge=${showConcertBadge}
-                      .showFingerings=${showFingerings}
-                      .concertPitchHz=${concertPitchHz}
-                      @onpu-valves-change=${this.handleValvesChange}
-                    ></onpu-trumpet-valves>
 
                     <onpu-rhythm-pad
                       data-testid="rhythm-pad"
@@ -4505,7 +4541,8 @@ export class OnpuAppShell extends LitElement {
   }
 
   private renderRhythmStudioTab(locale: Locale, furigana: boolean) {
-    const { dueQueue, etudeStarsMap } = this.storeView.value;
+    const { dueQueue, etudeStarsMap, instrument } = this.storeView.value;
+    const instProfile = getInstrumentProfile(instrument);
     const rhythmDue = dueQueue.filter((item) => item.atom.pillar === 'rhythm-reading');
 
     return html`
@@ -4521,7 +4558,7 @@ export class OnpuAppShell extends LitElement {
             </h2>
             <p class="section-sub">
               <onpu-ruby-text
-                .text=${DOJO_SUBTITLE_RUBY}
+                .text=${instProfile.clapDojoIntro}
                 .locale=${locale}
                 .furigana=${furigana}
               ></onpu-ruby-text>
@@ -4647,6 +4684,7 @@ export class OnpuAppShell extends LitElement {
 
   private renderAlbumTab(locale: Locale, furigana: boolean) {
     const {
+      instrument,
       readingFluencyScore: readingFluency,
       trumpetFluencyScore: trumpetFluency,
       dueQueue,
@@ -4664,6 +4702,7 @@ export class OnpuAppShell extends LitElement {
       keepsakes,
     } = this.storeView.value;
 
+    const instProfile = getInstrumentProfile(instrument);
     const rankTitle = locale === 'ja' ? learnerRank.titleJa : learnerRank.titleEn;
 
     return html`
@@ -4763,14 +4802,14 @@ export class OnpuAppShell extends LitElement {
             <div class="fluency-header">
               <span class="fluency-title-group">
                 ${this.renderSparkleSvg(18, '#0A7A9E')}
-                <span>${locale === 'ja' ? 'トランペットの宝石' : 'Trumpet Gem'}</span>
+                <span>${locale === 'ja' ? instProfile.gemLabel.ja : instProfile.gemLabel.en}</span>
               </span>
               <span class="fluency-score" data-pillar="trumpet">${trumpetFluency}%</span>
             </div>
             <en-progress-bar
               value=${trumpetFluency}
               max="100"
-              label=${locale === 'ja' ? 'トランペット演奏力' : 'Trumpet Pitch & Tone'}
+              label=${locale === 'ja' ? instProfile.fluencyLabel.ja : instProfile.fluencyLabel.en}
             ></en-progress-bar>
             <div class="fluency-footer">
               <en-button
@@ -4778,7 +4817,7 @@ export class OnpuAppShell extends LitElement {
                 variant="secondary"
                 @click=${this.handleAlbumPracticeTrumpet}
               >
-                ${locale === 'ja' ? 'ラッパ演奏へ' : 'Practice Trumpet'}
+                ${locale === 'ja' ? instProfile.practiceCta.ja : instProfile.practiceCta.en}
               </en-button>
             </div>
           </div>
@@ -4815,6 +4854,7 @@ export class OnpuAppShell extends LitElement {
                       .starsEarned=${songStars.earned}
                       .songTitle=${locale === 'ja' ? song.title.ja : song.title.en}
                       .locale=${locale}
+                      .instrument=${instrument}
                       size="sm"
                       .accentColor=${song.motifColor}
                     ></onpu-prism-emblem>
@@ -4882,8 +4922,8 @@ export class OnpuAppShell extends LitElement {
                             ? '読譜・リズム'
                             : 'Reading & Rhythm'
                           : locale === 'ja'
-                            ? 'トランペット'
-                            : 'Trumpet'
+                            ? instProfile.displayName.ja
+                            : instProfile.displayName.en
                       }
                       · Stage ${item.atom.stageTier}
                     </div>
@@ -4999,6 +5039,7 @@ export class OnpuAppShell extends LitElement {
 
   private renderSettingsDialog(locale: Locale) {
     const {
+      instrument,
       concertPitchHz,
       showConcertBadge,
       showFingerings,
@@ -5007,6 +5048,7 @@ export class OnpuAppShell extends LitElement {
       metronomeEnabled,
       dismissedTipIds,
     } = this.storeView.value;
+    const instProfile = getInstrumentProfile(instrument);
 
     return html`
       <en-dialog
@@ -5029,30 +5071,78 @@ export class OnpuAppShell extends LitElement {
           <div class="setting-row">
             <div class="setting-copy">
               <div class="setting-label">
-                ${locale === 'ja' ? '運指ガイド' : 'Show Fingerings'}
+                ${locale === 'ja' ? 'えらぶ楽器' : 'Featured Instrument'}
               </div>
               <div class="setting-desc">
                 ${
                   locale === 'ja'
-                    ? '譜面・チューナー・ピポンのヒントに運指番号を表示'
-                    : 'Valve numbers on the staff, tuner, and Pipon tips'
+                    ? `${instProfile.displayName.ja} — ステージの音色・移調・ガイドを切り替え`
+                    : `${instProfile.displayName.en} — adapts stage timbre, tuning, and guides`
                 }
               </div>
             </div>
             <div class="setting-control">
-              <en-switch
-                data-testid="setting-fingerings"
-                .checked=${showFingerings}
+              <en-segmented-control
+                class="compact-segmented"
+                data-testid="setting-instrument"
+                label=""
+                aria-label=${locale === 'ja' ? 'えらぶ楽器' : 'Featured Instrument'}
+                .value=${instrument}
                 @en-change=${(e: Event) => {
-                  const next = readEventBoolean(e, showFingerings);
-                  this.store.showFingerings.set(next);
-                  void this.repo.savePreferences({ showFingerings: next });
+                  const v = readEventString(e);
+                  if (!isInstrumentId(v) || v === instrument) return;
+                  this.engine.stop();
+                  this.store.setInstrument(v);
+                  void this.repo.savePreferences({ instrument: v });
+                  this.playUiPop();
                 }}
               >
-                ${locale === 'ja' ? '表示' : 'Show'}
-              </en-switch>
+                <en-segmented-item value="trumpet">
+                  ${locale === 'ja' ? 'ラッパ' : 'Trumpet'}
+                </en-segmented-item>
+                <en-segmented-item value="harp">
+                  ${locale === 'ja' ? 'ハープ' : 'Harp'}
+                </en-segmented-item>
+                <en-segmented-item value="voice">
+                  ${locale === 'ja' ? 'うた' : 'Voice'}
+                </en-segmented-item>
+              </en-segmented-control>
             </div>
           </div>
+
+          ${
+            instProfile.supportsFingerings
+              ? html`
+                  <div class="setting-row">
+                    <div class="setting-copy">
+                      <div class="setting-label">
+                        ${locale === 'ja' ? '運指ガイド' : 'Show Fingerings'}
+                      </div>
+                      <div class="setting-desc">
+                        ${
+                          locale === 'ja'
+                            ? '譜面・チューナー・ピポンのヒントに運指番号を表示'
+                            : 'Valve numbers on the staff, tuner, and Pipon tips'
+                        }
+                      </div>
+                    </div>
+                    <div class="setting-control">
+                      <en-switch
+                        data-testid="setting-fingerings"
+                        .checked=${showFingerings}
+                        @en-change=${(e: Event) => {
+                          const next = readEventBoolean(e, showFingerings);
+                          this.store.showFingerings.set(next);
+                          void this.repo.savePreferences({ showFingerings: next });
+                        }}
+                      >
+                        ${locale === 'ja' ? '表示' : 'Show'}
+                      </en-switch>
+                    </div>
+                  </div>
+                `
+              : nothing
+          }
 
           <div class="setting-row">
             <div class="setting-copy">
@@ -5201,13 +5291,25 @@ export class OnpuAppShell extends LitElement {
           <div class="setting-row">
             <div class="setting-copy">
               <div class="setting-label">
-                ${locale === 'ja' ? '実音 B♭ バッジ表示' : 'Concert B♭ Pitch Badge'}
+                ${
+                  instProfile.isTransposing
+                    ? locale === 'ja'
+                      ? '実音 B♭ バッジ表示'
+                      : 'Concert B♭ Pitch Badge'
+                    : locale === 'ja'
+                      ? '実音 C バッジ表示'
+                      : 'Concert C Pitch Badge'
+                }
               </div>
               <div class="setting-desc">
                 ${
-                  locale === 'ja'
-                    ? '「記譜 ド = 実音 B♭」をチューナーに表示'
-                    : 'Show "Written C = Concert B♭" on the tuner'
+                  instProfile.isTransposing
+                    ? locale === 'ja'
+                      ? '「記譜 ド = 実音 B♭」をチューナーに表示'
+                      : 'Show "Written C = Concert B♭" on the tuner'
+                    : locale === 'ja'
+                      ? '「実音 C（記譜どおり）」をチューナーに表示'
+                      : 'Show "Concert C (as written)" on the tuner'
                 }
               </div>
             </div>
@@ -5344,6 +5446,7 @@ export class OnpuAppShell extends LitElement {
     if (this.resultsPopoverOpen || (this.lastTake && !isRecording)) return nothing;
 
     const {
+      instrument,
       selectedSong: song,
       selectedStage: stageNum,
       selectedStageSpec: stageSpec,
@@ -5352,6 +5455,8 @@ export class OnpuAppShell extends LitElement {
       dismissedTipIds,
       showFingerings,
     } = this.storeView.value;
+
+    const instProfile = getInstrumentProfile(instrument);
 
     if (this.inStage) {
       if (!exercise) return nothing;
@@ -5394,7 +5499,7 @@ export class OnpuAppShell extends LitElement {
             .furigana=${furigana}
             .message=${
               stageSpec
-                ? resolveStageStoryBeat(stageSpec, showFingerings)
+                ? resolveStageStoryBeat(stageSpec, showFingerings, instrument)
                 : locale === 'ja'
                   ? 'ステージをタップして音楽の旅に出発しよう！'
                   : 'Tap a stage stone to jump into the music!'
@@ -5417,7 +5522,7 @@ export class OnpuAppShell extends LitElement {
             mood="cheering"
             .locale=${locale}
             .furigana=${furigana}
-            .message=${DOJO_PIP_MSG_RUBY}
+            .message=${instProfile.clapDojoTip}
             badge-text=${locale === 'ja' ? '手拍子道場' : 'Clap Dojo'}
             @onpu-coach-dismiss=${this.handleDismissTip}
           ></onpu-mascot-coach>

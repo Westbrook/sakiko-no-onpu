@@ -1,5 +1,6 @@
 import type {
   FsrsCardState,
+  InstrumentId,
   Locale,
   PracticeEvent,
   PracticeScopeMode,
@@ -9,6 +10,7 @@ import type { KeepsakeRecord, StarCount } from '@sakiko/ui';
 
 export interface UserPreferences {
   readonly locale: Locale;
+  readonly instrument: InstrumentId;
   readonly furiganaEnabled: boolean;
   readonly concertPitchHz: 442 | 440;
   readonly showConcertBadge: boolean;

@@ -1,8 +1,10 @@
-import type {
-  Locale,
-  NoteEvaluation,
-  NoteEvaluationStatus,
-  ScoreTimelineEvent,
+import {
+  getInstrumentProfile,
+  type InstrumentId,
+  type Locale,
+  type NoteEvaluation,
+  type NoteEvaluationStatus,
+  type ScoreTimelineEvent,
 } from '@sakiko/pedagogy';
 import { css, html, LitElement, nothing, svg } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
@@ -339,6 +341,7 @@ export class OnpuScoreStage extends LitElement {
   static override properties = {
     scoreHtml: { type: String, attribute: 'score-html' },
     locale: { type: String, reflect: true },
+    instrument: { type: String, reflect: true },
     notation: { type: String, reflect: true },
     title: { type: String },
     playheadBeat: { type: Number, attribute: 'playhead-beat' },
@@ -367,6 +370,7 @@ export class OnpuScoreStage extends LitElement {
 
   declare scoreHtml: string;
   declare locale: Locale;
+  declare instrument: InstrumentId;
   declare notation: 'rhythm' | 'treble';
   declare title: string;
   declare playheadBeat: number;
@@ -399,6 +403,7 @@ export class OnpuScoreStage extends LitElement {
     super();
     this.scoreHtml = '';
     this.locale = 'ja';
+    this.instrument = 'trumpet';
     this.notation = 'treble';
     this.title = '';
     this.playheadBeat = -1;
@@ -1175,7 +1180,9 @@ export class OnpuScoreStage extends LitElement {
                 : null
             }
             ${
-              this.showFingerings && pin.fingering
+              this.showFingerings &&
+              getInstrumentProfile(this.instrument).supportsFingerings &&
+              pin.fingering
                 ? svg`
                   <text
                     class="lane-fingering"
@@ -1195,20 +1202,22 @@ export class OnpuScoreStage extends LitElement {
   private getAccessibleDescription(): string {
     if (this.accessibleSummary) return this.accessibleSummary;
     const isJa = this.locale === 'ja';
+    const profile = getInstrumentProfile(this.instrument);
     if (isJa) {
       const kindLabel =
-        this.notation === 'rhythm' ? '1線リズム譜（手拍子用）' : 'ト音記号5線譜（記譜C・実音B♭）';
+        this.notation === 'rhythm' ? '1線リズム譜（手拍子用）' : profile.staffAriaDescription.ja;
       return `${this.title ? `${this.title}：` : ''}${kindLabel}`;
     }
     const kindLabel =
       this.notation === 'rhythm'
         ? '1-line rhythm staff for clapping'
-        : 'Treble staff (written C, sounding Concert Bb)';
+        : profile.staffAriaDescription.en;
     return `${this.title ? `${this.title}: ` : ''}${kindLabel}`;
   }
 
   override render() {
     const isJa = this.locale === 'ja';
+    const profile = getInstrumentProfile(this.instrument);
     const hasProjectedOverlay = this._systems.length > 0;
     const description = this.getAccessibleDescription();
     const activePlayhead = hasProjectedOverlay
@@ -1246,8 +1255,8 @@ export class OnpuScoreStage extends LitElement {
                     ? '1線リズム譜'
                     : '1-Line Rhythm'
                   : isJa
-                    ? 'ト音記号 · 記譜C / 実音B♭'
-                    : 'Treble · Written C / Concert Bb'
+                    ? profile.staffBadge.ja
+                    : profile.staffBadge.en
               }
             </span>
             ${

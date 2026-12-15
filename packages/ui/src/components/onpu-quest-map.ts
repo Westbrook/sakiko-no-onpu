@@ -1,4 +1,11 @@
-import type { Locale, PracticeModality, ThroughLineSong, ThroughLineStage } from '@sakiko/pedagogy';
+import {
+  getInstrumentProfile,
+  type InstrumentId,
+  type Locale,
+  type PracticeModality,
+  type ThroughLineSong,
+  type ThroughLineStage,
+} from '@sakiko/pedagogy';
 import { css, html, LitElement, nothing, svg } from 'lit';
 import type { ScopeFilter, SongStarsSummary, StarCount } from '../store.ts';
 import { defineOnpuPrismEmblem } from './onpu-prism-emblem.ts';
@@ -42,6 +49,7 @@ export class OnpuQuestMap extends LitElement {
     selectedSongId: { type: String, attribute: 'selected-song-id', reflect: true },
     selectedStage: { type: Number, attribute: 'selected-stage', reflect: true },
     locale: { type: String, reflect: true },
+    instrument: { type: String, reflect: true },
     furigana: { type: Boolean, reflect: true },
     songStarsMap: { attribute: false },
     unlockedStages: { attribute: false },
@@ -52,6 +60,7 @@ export class OnpuQuestMap extends LitElement {
   declare selectedSongId: string;
   declare selectedStage: ThroughLineStage;
   declare locale: Locale;
+  declare instrument: InstrumentId;
   declare furigana: boolean;
   declare songStarsMap: Readonly<Record<string, SongStarsSummary>>;
   declare unlockedStages: Readonly<Record<string, ThroughLineStage>>;
@@ -63,6 +72,7 @@ export class OnpuQuestMap extends LitElement {
     this.selectedSongId = '';
     this.selectedStage = 1;
     this.locale = 'ja';
+    this.instrument = 'trumpet';
     this.furigana = true;
     this.songStarsMap = {};
     this.unlockedStages = {};
@@ -798,7 +808,26 @@ export class OnpuQuestMap extends LitElement {
     `;
   }
 
-  private renderTrumpetIcon() {
+  private renderInstrumentIcon() {
+    if (this.instrument === 'harp') {
+      return svg`
+        <svg width="12" height="12" viewBox="0 0 18 18" aria-hidden="true">
+          <path d="M4 15 L4 3 C7.5 3, 10.5 5.5, 14 4 L11 15 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+          <line x1="7" y1="5" x2="6.6" y2="14" stroke="currentColor" stroke-width="1.1" />
+          <line x1="9.6" y1="5.2" x2="8.8" y2="14" stroke="currentColor" stroke-width="1.1" />
+        </svg>
+      `;
+    }
+    if (this.instrument === 'voice') {
+      return svg`
+        <svg width="12" height="12" viewBox="0 0 18 18" aria-hidden="true">
+          <rect x="6.5" y="2.2" width="5" height="8" rx="2.5" fill="currentColor" />
+          <path d="M4.2 8.8 C4.2 11.8, 13.8 11.8, 13.8 8.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          <line x1="9" y1="11.5" x2="9" y2="15.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          <line x1="6.4" y1="15.2" x2="11.6" y2="15.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+      `;
+    }
     return svg`
       <svg width="12" height="11" viewBox="0 0 18 14" aria-hidden="true">
         <rect x="1" y="5.5" width="10" height="2.8" rx="1.2" fill="currentColor" />
@@ -884,6 +913,7 @@ export class OnpuQuestMap extends LitElement {
                   stars-earned=${summary.earned}
                   accent-color=${song.motifColor || '#F54EA2'}
                   locale=${this.locale}
+                  instrument=${this.instrument}
                 ></onpu-prism-emblem>
 
                 <span class="world-info">
@@ -1004,12 +1034,15 @@ export class OnpuQuestMap extends LitElement {
                       : 'unlocked';
 
                 const stageTitlePlain = isJa ? stageSpec.name.ja : stageSpec.name.en;
+                const instProfile = getInstrumentProfile(this.instrument);
+                const instLabelJa = instProfile.shortName.ja;
+                const instLabelEn = instProfile.shortName.en;
                 const lockReason = isJa
                   ? '前のステージをクリアしよう'
                   : 'Clear previous stage to unlock';
                 const ariaLabel = isJa
-                  ? `ステージ ${st} ${stageTitlePlain}${isBoss ? '（フィナーレ）' : ''}（ベストスター ${breakdown.best}/3・手拍子 ${breakdown.rhythm}/3・ラッパ ${breakdown.trumpet}/3${isSelected ? '・選択中' : isLocked ? `・ロック中：${lockReason}` : ''}）`
-                  : `Stage ${st} ${stageTitlePlain}${isBoss ? ' (Finale)' : ''} (Best ${breakdown.best} of 3 stars, Clap ${breakdown.rhythm}/3, Trumpet ${breakdown.trumpet}/3${isSelected ? ', active' : isLocked ? `, locked: ${lockReason}` : ''})`;
+                  ? `ステージ ${st} ${stageTitlePlain}${isBoss ? '（フィナーレ）' : ''}（ベストスター ${breakdown.best}/3・手拍子 ${breakdown.rhythm}/3・${instLabelJa} ${breakdown.trumpet}/3${isSelected ? '・選択中' : isLocked ? `・ロック中：${lockReason}` : ''}）`
+                  : `Stage ${st} ${stageTitlePlain}${isBoss ? ' (Finale)' : ''} (Best ${breakdown.best} of 3 stars, Clap ${breakdown.rhythm}/3, ${instLabelEn} ${breakdown.trumpet}/3${isSelected ? ', active' : isLocked ? `, locked: ${lockReason}` : ''})`;
 
                 return html`
                   <div class="stage-station" data-stage=${st} role="listitem">
@@ -1106,7 +1139,7 @@ export class OnpuQuestMap extends LitElement {
                               data-pillar="trumpet"
                               data-cleared=${breakdown.trumpet > 0 ? 'true' : 'false'}
                             >
-                              ${this.renderTrumpetIcon()}
+                              ${this.renderInstrumentIcon()}
                               <span>${breakdown.trumpet}/3</span>
                             </span>
                           `

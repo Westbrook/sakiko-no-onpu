@@ -5,6 +5,12 @@ export {
   OnpuAdminReview,
 } from './components/onpu-admin-review.ts';
 export {
+  defineOnpuInstrumentPad,
+  type InstrumentPadMode,
+  type OnpuInstrumentNoteDetail,
+  OnpuInstrumentPad,
+} from './components/onpu-instrument-pad.ts';
+export {
   defineOnpuMascotCoach,
   type MascotMood,
   type OnpuCoachDismissDetail,
@@ -93,6 +99,7 @@ export {
 } from './theme.ts';
 
 import { defineOnpuAdminReview } from './components/onpu-admin-review.ts';
+import { defineOnpuInstrumentPad } from './components/onpu-instrument-pad.ts';
 import { defineOnpuMascotCoach } from './components/onpu-mascot-coach.ts';
 import { defineOnpuPitchRibbon } from './components/onpu-pitch-ribbon.ts';
 import { defineOnpuPrismEmblem } from './components/onpu-prism-emblem.ts';
@@ -109,6 +116,7 @@ export const ONPU_ELEMENT_TAGS = [
   'onpu-score-stage',
   'onpu-rhythm-pad',
   'onpu-trumpet-valves',
+  'onpu-instrument-pad',
   'onpu-pitch-ribbon',
   'onpu-prism-emblem',
   'onpu-mascot-coach',
@@ -127,6 +135,7 @@ export function registerOnpuElements(): void {
   defineOnpuScoreStage();
   defineOnpuRhythmPad();
   defineOnpuTrumpetValves();
+  defineOnpuInstrumentPad();
   defineOnpuPitchRibbon();
   defineOnpuPrismEmblem();
   defineOnpuMascotCoach();

@@ -2,6 +2,7 @@ export * from './audit';
 export * from './coach';
 export * from './dag';
 export * from './fsrs';
+export * from './instrument';
 export * from './roadmap';
 export * from './scoring';
 export * from './transposition';

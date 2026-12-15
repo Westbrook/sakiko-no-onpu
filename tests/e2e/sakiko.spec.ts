@@ -1419,4 +1419,123 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
   });
+
+  test('switches featured instrument between Trumpet, Harp, and Voice in Settings and adapts stage, tuner, companion pad, and album', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+
+    await page.goto('/?lang=en');
+    await waitForHydratedScore(page, 'map-score-preview');
+
+    // 1. Open Settings: Trumpet is default, Fingerings switch is visible, zero horizontal overflow
+    await page.locator('[data-testid="settings-button"]').click();
+    const instPicker = page.locator('[data-testid="setting-instrument"]');
+    await expect(instPicker).toBeVisible();
+    await expect(page.locator('[data-testid="setting-fingerings"]')).toBeVisible();
+
+    const settingsNoOverflow = await page.evaluate(() => {
+      const shell = document.querySelector('onpu-app-shell');
+      const body = shell?.shadowRoot?.querySelector('.settings-body') as HTMLElement | null;
+      return body ? body.scrollWidth <= body.clientWidth + 2 : false;
+    });
+    expect(
+      settingsNoOverflow,
+      'Settings dialog with instrument picker should not overflow horizontally',
+    ).toBe(true);
+
+    // 2. Switch to Harp -> fingerings switch hides immediately
+    await instPicker.scrollIntoViewIfNeeded();
+    await instPicker.getByText('Harp', { exact: true }).click();
+    await expect(page.locator('[data-testid="setting-fingerings"]')).toHaveCount(0);
+
+    // Close Settings dialog
+    await page.keyboard.press('Escape');
+    await expect(instPicker).toBeHidden();
+
+    // Quest Map spotlight reflects Harp
+    await expect(page.locator('[data-testid="quest-map-view"]')).toContainText('Harp');
+
+    // 3. Enter Stage 1 Focused Game Arena and switch to Harp (pitched) modality
+    await page.locator('[data-testid="map-play-cta"]').click();
+    await waitForHydratedScore(page, 'score-stage');
+
+    const modalitySwitch = page.locator('[data-testid="modality-switch"]');
+    await modalitySwitch.scrollIntoViewIfNeeded();
+    await modalitySwitch.getByText('Harp', { exact: true }).click();
+
+    await expect(page.locator('[data-testid="score-stage"]')).toContainText('Concert C (Harp)');
+    await expect(page.locator('[data-testid="score-stage"] .lane-fingering')).toHaveCount(0);
+    await expect(page.locator('[data-testid="record-button"]')).toContainText('Start / Pluck!');
+
+    // Pitch ribbon shows Concert C4 (for written C4) with zero valve chips
+    const pitchRibbon = page.locator('[data-testid="pitch-ribbon"]');
+    await expect(pitchRibbon).toBeVisible();
+    await expect(pitchRibbon).toContainText('Concert C4');
+    await expect(pitchRibbon.locator('.valve-chip')).toHaveCount(0);
+
+    // <onpu-instrument-pad mode="harp"> replaces <onpu-trumpet-valves>
+    const instrumentPad = page.locator('[data-testid="instrument-pad"]');
+    await expect(instrumentPad).toBeVisible();
+    await expect(instrumentPad).toHaveAttribute('mode', 'harp');
+    await expect(page.locator('[data-testid="trumpet-valves"]')).toHaveCount(0);
+    await expect(instrumentPad).toContainText('Red = C');
+    await expect(instrumentPad).toContainText('Blue = F');
+
+    // Click a Harp string note tile to verify reference preview works cleanly
+    await instrumentPad.locator('button.note-btn').first().click();
+
+    // Floating Pipon tip omits trumpet valve numbers
+    const pipon = page.locator('onpu-mascot-coach').first();
+    if (await pipon.isVisible()) {
+      await expect(pipon).not.toContainText('(open 0)');
+    }
+
+    await expectNoBlockingAxeViolations(page, 'Harp Game Arena (en)');
+
+    // 4. Switch to Voice from inside the Game Arena via Settings
+    await page.locator('[data-testid="settings-button"]').click();
+    await expect(page.locator('[data-testid="setting-fingerings"]')).toHaveCount(0);
+    await instPicker.scrollIntoViewIfNeeded();
+    await instPicker.getByText('Voice', { exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(instPicker).toBeHidden();
+
+    await expect(page.locator('[data-testid="score-stage"]')).toContainText('Concert C (Voice)');
+    await expect(page.locator('[data-testid="record-button"]')).toContainText('Start / Sing!');
+    await expect(instrumentPad).toHaveAttribute('mode', 'voice');
+    await instrumentPad.locator('button.note-btn').nth(2).click();
+
+    // Switch to Silent Solfège modality
+    await modalitySwitch.scrollIntoViewIfNeeded();
+    await modalitySwitch.getByText('Silent Solfège', { exact: true }).click();
+    await expect(page.locator('[data-testid="silent-mode-hint"]')).toContainText('Silent Solfège');
+
+    await expectNoBlockingAxeViolations(page, 'Voice Silent Solfege Arena (en)');
+
+    // 5. Return to Map and verify Prism Album reflects Voice labels
+    await page.locator('[data-testid="back-to-map-button"]').click();
+    await page.locator('#tab-album').click();
+    const albumView = page.locator('[data-testid="album-view"]');
+    await expect(albumView).toContainText('Voice Gem');
+    await expect(albumView).toContainText('Practice Voice');
+    await expect(
+      albumView.locator('.fluency-card[data-pillar="trumpet"] en-progress-bar'),
+    ).toHaveAttribute('label', 'Vocal Pitch & Tone');
+
+    // 6. Reload and confirm Voice preference persisted from IndexedDB, then switch back to Trumpet
+    await page.reload();
+    await waitForHydratedScore(page, 'map-score-preview');
+    await expect(page.locator('[data-testid="quest-map-view"]')).toContainText('Voice');
+
+    await page.locator('[data-testid="settings-button"]').click();
+    await expect(page.locator('[data-testid="setting-fingerings"]')).toHaveCount(0);
+    await instPicker.scrollIntoViewIfNeeded();
+    await instPicker.getByText('Trumpet', { exact: true }).click();
+    await expect(page.locator('[data-testid="setting-fingerings"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
 });

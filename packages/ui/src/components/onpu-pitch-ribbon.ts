@@ -1,5 +1,7 @@
 import {
+  getInstrumentProfile,
   getPitchDisplayLabels,
+  type InstrumentId,
   type Locale,
   writtenMidiToSoundingFrequency,
 } from '@sakiko/pedagogy';
@@ -8,14 +10,14 @@ import { css, html, LitElement, svg } from 'lit';
 /**
  * `<onpu-pitch-ribbon>`
  *
- * "Starlight Catcher" live tuner & Steady Air Star stability ribbon showing
- * target written pitch (ド / C4), optional Concert B♭ badge (実音 B♭3 / ベー),
- * glowing sky-mint sweet zone, smooth candy-jewel cent needle with tabular-nums,
- * and golden star charge meter.
+ * "Starlight Catcher" live tuner & stability ribbon showing target written pitch
+ * (ド / C4), instrument-appropriate Concert B♭ / Concert C badge, glowing sky-mint
+ * sweet zone, smooth candy-jewel cent needle with tabular-nums, and golden star charge meter.
  */
 export class OnpuPitchRibbon extends LitElement {
   static override properties = {
     locale: { type: String, reflect: true },
+    instrument: { type: String, reflect: true },
     targetWrittenMidi: { type: Number, attribute: 'target-written-midi' },
     detectedHz: { type: Number, attribute: 'detected-hz' },
     centsOffset: { type: Number, attribute: 'cents-offset' },
@@ -28,6 +30,7 @@ export class OnpuPitchRibbon extends LitElement {
   };
 
   declare locale: Locale;
+  declare instrument: InstrumentId;
   declare targetWrittenMidi: number;
   declare detectedHz: number | null;
   declare centsOffset: number | null;
@@ -41,7 +44,8 @@ export class OnpuPitchRibbon extends LitElement {
   constructor() {
     super();
     this.locale = 'ja';
-    this.targetWrittenMidi = 60; // Written C4 -> Concert Bb3
+    this.instrument = 'trumpet';
+    this.targetWrittenMidi = 60;
     this.detectedHz = null;
     this.centsOffset = null;
     this.clarity = 0;
@@ -306,8 +310,13 @@ export class OnpuPitchRibbon extends LitElement {
 
   override render() {
     const isJa = this.locale === 'ja';
-    const info = getPitchDisplayLabels(this.targetWrittenMidi);
-    const targetHz = writtenMidiToSoundingFrequency(this.targetWrittenMidi, this.concertPitchHz);
+    const profile = getInstrumentProfile(this.instrument);
+    const info = getPitchDisplayLabels(this.targetWrittenMidi, profile.transposeSemitones);
+    const targetHz = writtenMidiToSoundingFrequency(
+      this.targetWrittenMidi,
+      this.concertPitchHz,
+      profile.transposeSemitones,
+    );
     const hasSignal =
       this.centsOffset !== null && !Number.isNaN(this.centsOffset) && this.detectedHz !== null;
     const clampedCents = hasSignal ? Math.max(-50, Math.min(50, this.centsOffset ?? 0)) : 0;
@@ -318,13 +327,13 @@ export class OnpuPitchRibbon extends LitElement {
 
     let statusHint: string;
     if (!hasSignal) {
-      statusHint = isJa ? 'まっすぐな息でスターをキャッチ！' : 'Blow steady air to catch the star!';
+      statusHint = isJa ? profile.tunerIdleHint.ja : profile.tunerIdleHint.en;
     } else if (isLocked) {
       statusHint = isJa ? 'ぴったり！スターライト・チャージ中！' : 'Centered! Charging Starlight!';
     } else if ((this.centsOffset ?? 0) < 0) {
-      statusHint = isJa ? 'すこし低め → 息をまっすぐ速く' : 'Slightly flat -> faster air';
+      statusHint = isJa ? profile.tunerFlatHint.ja : profile.tunerFlatHint.en;
     } else {
-      statusHint = isJa ? 'すこし高め → 口元をリラックス' : 'Slightly sharp -> relax embouchure';
+      statusHint = isJa ? profile.tunerSharpHint.ja : profile.tunerSharpHint.en;
     }
 
     const centsFormatted = hasSignal
@@ -334,6 +343,8 @@ export class OnpuPitchRibbon extends LitElement {
       hasSignal && this.detectedHz !== null
         ? `${this.detectedHz.toFixed(1)} Hz`
         : `${targetHz.toFixed(1)} Hz`;
+
+    const starBarLabel = isJa ? profile.tunerStarLabel.ja : profile.tunerStarLabel.en;
 
     return html`
       <div
@@ -347,7 +358,7 @@ export class OnpuPitchRibbon extends LitElement {
               ${isJa ? `${info.writtenJa} (${info.writtenEn})` : info.writtenEn}
             </span>
             ${
-              this.showFingerings && info.valveLabel
+              profile.supportsFingerings && this.showFingerings && info.valveLabel
                 ? html`<span class="valve-chip"
                   >${isJa ? `運指 ${info.valveLabel}` : `Valves ${info.valveLabel}`}</span
                 >`
@@ -359,7 +370,15 @@ export class OnpuPitchRibbon extends LitElement {
             ${
               this.showConcertBadge
                 ? html`<span class="concert-chip"
-                  >${isJa ? `実音 ${info.concertJa}` : `Concert ${info.concertEn}`}</span
+                  >${
+                    profile.isTransposing
+                      ? isJa
+                        ? `実音 ${info.concertJa}`
+                        : `Concert ${info.concertEn}`
+                      : isJa
+                        ? `実音 ${info.writtenEn}（そのまま）`
+                        : `Concert ${info.concertEn}`
+                  }</span
                 >`
                 : null
             }
@@ -395,7 +414,7 @@ export class OnpuPitchRibbon extends LitElement {
           <div class="readouts">
             <span>${centsFormatted}</span>
             <span>${hzFormatted}</span>
-            <div class="star-bar" aria-label=${isJa ? 'まっすぐ息スター' : 'Steady Air Star'}>
+            <div class="star-bar" aria-label=${starBarLabel}>
               ${svg`
                 <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
                   <path

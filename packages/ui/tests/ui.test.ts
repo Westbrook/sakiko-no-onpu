@@ -332,12 +332,12 @@ describe('@sakiko/ui theme & store contracts', () => {
 });
 
 describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
-  it('renders all 11 custom <onpu-*> elements and en-reve elements via @en-reve/ssr with DSD and zero browser globals', async () => {
+  it('renders all 12 custom <onpu-*> elements and en-reve elements via @en-reve/ssr with DSD and zero browser globals', async () => {
     const { html } = await import('lit');
     const { renderToString } = await import('@en-reve/ssr');
     const { ONPU_ELEMENT_TAGS } = await import('../src/define.ts');
 
-    expect(ONPU_ELEMENT_TAGS).toHaveLength(11);
+    expect(ONPU_ELEMENT_TAGS).toHaveLength(12);
 
     const pack = createFixturePack();
     const sampleRuby: RubyText = {
@@ -466,6 +466,12 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
           concert-pitch-hz="442"
           ?show-concert-badge=${true}
         ></onpu-trumpet-valves>
+        <onpu-instrument-pad
+          mode="harp"
+          locale="ja"
+          target-midi="60"
+          concert-pitch-hz="442"
+        ></onpu-instrument-pad>
         <onpu-pitch-ribbon
           locale="ja"
           target-written-midi="60"
@@ -1559,5 +1565,138 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     const hiddenEnReviewText = collectText(reviews[2]);
     expect(hiddenEnReviewText.includes('1-3')).toBe(false);
     expect(hiddenEnReviewText.includes('Valves')).toBe(false);
+  });
+
+  it('adapts store, <onpu-instrument-pad>, <onpu-pitch-ribbon>, and <onpu-score-stage> for harp and voice instruments', async () => {
+    const { html } = await import('lit');
+    const { renderToString } = await import('@en-reve/ssr');
+    const { createPracticeStore } = await import('../src/store.ts');
+    await import('../src/define.ts');
+
+    const pack = createFixturePack();
+    const store = createPracticeStore(pack, { initialInstrument: 'harp' });
+    expect(store.instrument.get()).toBe('harp');
+    store.setInstrument('voice');
+    expect(store.instrument.get()).toBe('voice');
+    store.setInstrument('trumpet');
+    expect(store.instrument.get()).toBe('trumpet');
+
+    const trebleHtml =
+      '<music-staff instrument="trumpet" clef="treble" key="C" meter="4/4"><music-measure><music-note pitch="C4" duration="4"></music-note><music-note pitch="D4" duration="4"></music-note></music-measure></music-staff>';
+
+    const rendered = await renderToString(html`
+      <div>
+        <onpu-instrument-pad
+          id="harp-pad"
+          mode="harp"
+          locale="en"
+          target-midi="60"
+          concert-pitch-hz="442"
+        ></onpu-instrument-pad>
+        <onpu-instrument-pad
+          id="voice-pad"
+          mode="voice"
+          locale="ja"
+          target-midi="62"
+          concert-pitch-hz="442"
+        ></onpu-instrument-pad>
+        <onpu-pitch-ribbon
+          id="ribbon-harp"
+          locale="en"
+          instrument="harp"
+          target-written-midi="62"
+          .showFingerings=${true}
+          ?show-concert-badge=${true}
+        ></onpu-pitch-ribbon>
+        <onpu-pitch-ribbon
+          id="ribbon-voice"
+          locale="ja"
+          instrument="voice"
+          target-written-midi="62"
+          .showFingerings=${true}
+          ?show-concert-badge=${true}
+        ></onpu-pitch-ribbon>
+        <onpu-score-stage
+          id="stage-harp"
+          locale="en"
+          instrument="harp"
+          notation="treble"
+          title="Harp Test"
+          .scoreHtml=${trebleHtml}
+          .fingerings=${['0', '1-3']}
+          ?show-fingerings=${true}
+        ></onpu-score-stage>
+        <onpu-score-stage
+          id="stage-voice"
+          locale="en"
+          instrument="voice"
+          notation="treble"
+          title="Voice Test"
+          .scoreHtml=${trebleHtml}
+          .fingerings=${['0', '1-3']}
+          ?show-fingerings=${true}
+        ></onpu-score-stage>
+      </div>
+    `);
+
+    const doc = parseFragment(rendered) as unknown as AstNode;
+
+    // 1. <onpu-instrument-pad> renders 9 diatonic strings (C4..D5) with Red C and Blue F in harp mode, and solfège tiles in voice mode
+    const pads = findElements(doc, 'onpu-instrument-pad');
+    expect(pads).toHaveLength(2);
+    const harpButtons = findElements(pads[0], 'button').filter((b) =>
+      (getAttr(b, 'class') ?? '').includes('note-btn'),
+    );
+    expect(harpButtons).toHaveLength(9);
+    expect(harpButtons.filter((b) => getAttr(b, 'data-string-color') === 'red')).toHaveLength(2); // C4, C5
+    expect(harpButtons.filter((b) => getAttr(b, 'data-string-color') === 'blue')).toHaveLength(1); // F4
+    expect(harpButtons.filter((b) => getAttr(b, 'data-target') === 'true')).toHaveLength(1);
+
+    const voiceButtons = findElements(pads[1], 'button').filter((b) =>
+      (getAttr(b, 'class') ?? '').includes('note-btn'),
+    );
+    expect(voiceButtons).toHaveLength(9);
+    expect(collectText(pads[1]).includes('ド')).toBe(true);
+    expect(collectText(pads[1]).includes('レ')).toBe(true);
+    expect(voiceButtons.filter((b) => getAttr(b, 'data-target') === 'true')).toHaveLength(1);
+
+    // 2. <onpu-pitch-ribbon> hides valve chips and displays Concert C for harp & voice even when showFingerings=true
+    const ribbons = findElements(doc, 'onpu-pitch-ribbon');
+    expect(ribbons).toHaveLength(2);
+    for (const ribbon of ribbons) {
+      const valveChips = findElements(ribbon, 'span').filter(
+        (s) => getAttr(s, 'class') === 'valve-chip',
+      );
+      expect(valveChips).toHaveLength(0);
+    }
+    const harpRibbonText = collectText(ribbons[0]);
+    expect(harpRibbonText.includes('Concert D4')).toBe(true);
+    expect(harpRibbonText.includes('Concert C4')).toBe(false);
+    expect(harpRibbonText.includes('Pluck a clear string')).toBe(true);
+    const harpStarBar = findElements(ribbons[0], 'div').find(
+      (d) => getAttr(d, 'class') === 'star-bar',
+    );
+    expect(harpStarBar ? getAttr(harpStarBar, 'aria-label') : '').toBe('Resonance Star');
+
+    const voiceRibbonText = collectText(ribbons[1]);
+    expect(voiceRibbonText.includes('実音 D4（そのまま）')).toBe(true);
+    expect(voiceRibbonText.includes('実音B♭')).toBe(false);
+    expect(voiceRibbonText.includes('のびやかな声')).toBe(true);
+    const voiceStarBar = findElements(ribbons[1], 'div').find(
+      (d) => getAttr(d, 'class') === 'star-bar',
+    );
+    expect(voiceStarBar ? getAttr(voiceStarBar, 'aria-label') : '').toBe('のびやか声スター');
+
+    // 3. <onpu-score-stage> shows Concert C staff badge and suppresses fingering lane for harp & voice
+    const stages = findElements(doc, 'onpu-score-stage');
+    expect(stages).toHaveLength(2);
+    for (const stage of stages) {
+      const fingeringLanes = findElements(stage, 'div').filter((d) =>
+        (getAttr(d, 'class') ?? '').includes('lane-fingering'),
+      );
+      expect(fingeringLanes).toHaveLength(0);
+    }
+    expect(collectText(stages[0]).includes('Concert C (Harp)')).toBe(true);
+    expect(collectText(stages[1]).includes('Concert C (Voice)')).toBe(true);
   });
 });

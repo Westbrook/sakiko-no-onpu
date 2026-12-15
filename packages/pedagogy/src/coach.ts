@@ -6,6 +6,7 @@ import {
 import type {
   DiagnosticTag,
   ExerciseSpec,
+  InstrumentId,
   Locale,
   NoteEvaluation,
   NoteEvaluationStatus,
@@ -18,33 +19,44 @@ import type {
 export interface CoachingOptions {
   /** Whether trumpet valve numbers and fingering guidance may appear in coaching text and badges. Defaults to `true`. */
   readonly showFingerings?: boolean;
+  /** Featured instrument (`trumpet`, `harp`, or `voice`). Non-trumpet instruments always suppress trumpet valve hints. */
+  readonly instrument?: InstrumentId;
 }
 
 /**
- * Resolve an exercise's coach tip respecting the learner's `showFingerings` preference.
+ * Resolve an exercise's coach tip respecting the learner's `showFingerings` preference and featured instrument.
  */
-export function resolveExerciseCoachTip(exercise: ExerciseSpec, showFingerings: boolean): RubyText {
-  return showFingerings ? exercise.coachTip : (exercise.coachTipNoFingerings ?? exercise.coachTip);
+export function resolveExerciseCoachTip(
+  exercise: ExerciseSpec,
+  showFingerings: boolean,
+  instrument: InstrumentId = 'trumpet',
+): RubyText {
+  const allowFingerings = showFingerings && instrument === 'trumpet';
+  return allowFingerings ? exercise.coachTip : (exercise.coachTipNoFingerings ?? exercise.coachTip);
 }
 
 /**
- * Resolve an exercise's optional subtitle respecting the learner's `showFingerings` preference.
+ * Resolve an exercise's optional subtitle respecting the learner's `showFingerings` preference and featured instrument.
  */
 export function resolveExerciseSubtitle(
   exercise: ExerciseSpec,
   showFingerings: boolean,
+  instrument: InstrumentId = 'trumpet',
 ): RubyText | undefined {
-  return showFingerings ? exercise.subtitle : (exercise.subtitleNoFingerings ?? exercise.subtitle);
+  const allowFingerings = showFingerings && instrument === 'trumpet';
+  return allowFingerings ? exercise.subtitle : (exercise.subtitleNoFingerings ?? exercise.subtitle);
 }
 
 /**
- * Resolve a Through-Line stage story beat respecting the learner's `showFingerings` preference.
+ * Resolve a Through-Line stage story beat respecting the learner's `showFingerings` preference and featured instrument.
  */
 export function resolveStageStoryBeat(
   stageSpec: ThroughLineStageSpec,
   showFingerings: boolean,
+  instrument: InstrumentId = 'trumpet',
 ): RubyText {
-  return showFingerings
+  const allowFingerings = showFingerings && instrument === 'trumpet';
+  return allowFingerings
     ? stageSpec.storyBeat
     : (stageSpec.storyBeatNoFingerings ?? stageSpec.storyBeat);
 }
@@ -1036,7 +1048,8 @@ export function buildDeterministicCoaching(
   diagnostics: SessionDiagnostics,
   options?: CoachingOptions,
 ): CoachingMessage {
-  const showFingerings = options?.showFingerings ?? true;
+  const instrument = options?.instrument ?? 'trumpet';
+  const showFingerings = (options?.showFingerings ?? true) && instrument === 'trumpet';
   const keyTag: DiagnosticTag =
     diagnostics.primaryIssue ??
     (diagnostics.tags.includes('centered-pitch')

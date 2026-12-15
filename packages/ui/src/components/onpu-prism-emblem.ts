@@ -1,4 +1,9 @@
-import type { Locale, ThroughLineStage } from '@sakiko/pedagogy';
+import {
+  getInstrumentProfile,
+  type InstrumentId,
+  type Locale,
+  type ThroughLineStage,
+} from '@sakiko/pedagogy';
 import { css, html, LitElement, svg } from 'lit';
 
 export type EmblemSize = 'sm' | 'md' | 'lg';
@@ -17,7 +22,7 @@ const STAGE_TITLES: Readonly<
  * `<onpu-prism-emblem>`
  *
  * Original Pretty Cure-inspired multi-faceted SVG Prism Brooch with double metallic gold rim,
- * orbiting sparkle glints, Rhythm/Reading Seeds (Sky Mint-Cyan) & Trumpet Seeds (Bubblegum Pink),
+ * orbiting sparkle glints, Rhythm/Reading Seeds (Sky Mint-Cyan) & Instrument Seeds (Bubblegum Pink),
  * and optional `starsEarned` shimmer.
  */
 export class OnpuPrismEmblem extends LitElement {
@@ -28,6 +33,7 @@ export class OnpuPrismEmblem extends LitElement {
     starsEarned: { type: Number, attribute: 'stars-earned' },
     songTitle: { type: String, attribute: 'song-title' },
     locale: { type: String, reflect: true },
+    instrument: { type: String, reflect: true },
     size: { type: String, reflect: true },
     accentColor: { type: String, attribute: 'accent-color' },
   };
@@ -38,6 +44,7 @@ export class OnpuPrismEmblem extends LitElement {
   declare starsEarned: number;
   declare songTitle: string;
   declare locale: Locale;
+  declare instrument: InstrumentId;
   declare size: EmblemSize;
   declare accentColor: string;
 
@@ -49,6 +56,7 @@ export class OnpuPrismEmblem extends LitElement {
     this.starsEarned = 0;
     this.songTitle = '';
     this.locale = 'ja';
+    this.instrument = 'trumpet';
     this.size = 'md';
     this.accentColor = '#F54EA2';
   }
@@ -178,10 +186,11 @@ export class OnpuPrismEmblem extends LitElement {
     const safeStars = Math.max(0, Math.round(this.starsEarned || 0));
     const hasShimmer = safeStars >= 6 || clampedStage >= 4;
 
+    const instProfile = getInstrumentProfile(this.instrument);
     const label =
       this.locale === 'ja'
-        ? `${this.songTitle ? `${this.songTitle} ` : ''}ステージ${clampedStage} ${stageName}（リズムのタネ${this.rhythmSeeds}、トランペットのタネ${this.trumpetSeeds}${safeStars > 0 ? `、スター${safeStars}` : ''}）`
-        : `${this.songTitle ? `${this.songTitle} ` : ''}Stage ${clampedStage}: ${stageName} (${this.rhythmSeeds} rhythm seeds, ${this.trumpetSeeds} trumpet seeds${safeStars > 0 ? `, ${safeStars} stars` : ''})`;
+        ? `${this.songTitle ? `${this.songTitle} ` : ''}ステージ${clampedStage} ${stageName}（リズムのタネ${this.rhythmSeeds}、${instProfile.shortName.ja}のタネ${this.trumpetSeeds}${safeStars > 0 ? `、スター${safeStars}` : ''}）`
+        : `${this.songTitle ? `${this.songTitle} ` : ''}Stage ${clampedStage}: ${stageName} (${this.rhythmSeeds} rhythm seeds, ${this.trumpetSeeds} ${instProfile.shortName.en.toLowerCase()} seeds${safeStars > 0 ? `, ${safeStars} stars` : ''})`;
 
     return html`
       <div class="emblem-frame" data-shimmer=${hasShimmer ? 'true' : 'false'} role="img" aria-label=${label}>
@@ -353,8 +362,8 @@ export class OnpuPrismEmblem extends LitElement {
               <span class="seeds-readout">
                 ${
                   this.locale === 'ja'
-                    ? `リズム ${this.rhythmSeeds}/5 ・ ラッパ ${this.trumpetSeeds}/5${safeStars > 0 ? ` ・ ★${safeStars}` : ''}`
-                    : `Rhythm ${this.rhythmSeeds}/5 · Horn ${this.trumpetSeeds}/5${safeStars > 0 ? ` · ★${safeStars}` : ''}`
+                    ? `リズム ${this.rhythmSeeds}/5 ・ ${instProfile.spotlightHornFreeTag.ja} ${this.trumpetSeeds}/5${safeStars > 0 ? ` ・ ★${safeStars}` : ''}`
+                    : `Rhythm ${this.rhythmSeeds}/5 · ${instProfile.spotlightHornFreeTag.en} ${this.trumpetSeeds}/5${safeStars > 0 ? ` · ★${safeStars}` : ''}`
                 }
               </span>
             </div>

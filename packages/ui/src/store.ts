@@ -7,6 +7,7 @@ import {
   type ExerciseSpec,
   type FsrsCardState,
   type FsrsRating,
+  type InstrumentId,
   type Locale,
   type PracticeModality,
   type PracticeScopeMode,
@@ -105,6 +106,7 @@ export interface CreatePracticeStoreOptions {
   readonly initialShowPlayhead?: boolean;
   readonly initialMetronomeEnabled?: boolean;
   readonly initialDismissedTipIds?: readonly string[];
+  readonly initialInstrument?: InstrumentId;
   readonly nowIso?: () => string;
 }
 
@@ -114,6 +116,7 @@ export interface PracticeStore {
 
   // Writable reactive state signals
   readonly locale: Signal.State<Locale>;
+  readonly instrument: Signal.State<InstrumentId>;
   readonly furiganaEnabled: Signal.State<boolean>;
   readonly concertPitchHz: Signal.State<442 | 440>;
   readonly showConcertBadge: Signal.State<boolean>;
@@ -162,6 +165,7 @@ export interface PracticeStore {
   // State transition actions
   setLocale(next: Locale): void;
   toggleLocale(): void;
+  setInstrument(next: InstrumentId): void;
   setModality(next: PracticeModality): void;
   setScopeFilter(next: ScopeFilter): void;
   selectSong(songId: string, stage?: ThroughLineStage): void;
@@ -333,6 +337,7 @@ export function createPracticeStore(
   const defaultSongId = options.initialSongId ?? pack.throughLines[0]?.id ?? '';
 
   const locale = new Signal.State<Locale>(options.initialLocale ?? 'ja');
+  const instrument = new Signal.State<InstrumentId>(options.initialInstrument ?? 'trumpet');
   const furiganaEnabled = new Signal.State<boolean>(options.initialFurigana ?? true);
   const concertPitchHz = new Signal.State<442 | 440>(options.initialConcertPitchHz ?? 442);
   const showConcertBadge = new Signal.State<boolean>(true);
@@ -490,6 +495,7 @@ export function createPracticeStore(
     pack,
     dag,
     locale,
+    instrument,
     furiganaEnabled,
     concertPitchHz,
     showConcertBadge,
@@ -535,6 +541,10 @@ export function createPracticeStore(
 
     toggleLocale(): void {
       locale.set(locale.get() === 'ja' ? 'en' : 'ja');
+    },
+
+    setInstrument(next: InstrumentId): void {
+      instrument.set(next);
     },
 
     setModality(next: PracticeModality): void {

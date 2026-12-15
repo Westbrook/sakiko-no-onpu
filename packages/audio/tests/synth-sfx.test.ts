@@ -580,4 +580,62 @@ describe('OnpuSynth playback bus & stopAllPlayback', () => {
       expect(osc.stopCalls.length).toBe(2);
     }
   });
+
+  it('synthesizes harp and voice notes at Concert C (0 semitones) vs trumpet at Concert Bb (-2) and transposes backing tracks', () => {
+    const harness = createMockAudioContext(1.0);
+    const synth = new OnpuSynth(harness.ctx);
+    harness.clearRecordedNodes();
+
+    // Trumpet written C4 (MIDI 60) -> Concert Bb3 (MIDI 58) at A4=442 Hz
+    synth.playInstrumentNote('trumpet', 60, 1.1, 0.4, { a4Hz: 442, transposeSemitones: -2 });
+    const trumpetHz = midiToHz(58, 442);
+    expect(
+      harness.oscillators.some(
+        (osc) => Math.abs((osc.frequency.events[0]?.value ?? 0) - trumpetHz) < 0.2,
+      ),
+    ).toBe(true);
+
+    // Harp written C4 (MIDI 60) -> Concert C4 (MIDI 60) at A4=442 Hz
+    harness.clearRecordedNodes();
+    synth.playInstrumentNote('harp', 60, 1.2, 0.5, { a4Hz: 442, transposeSemitones: 0 });
+    const concertC4Hz = midiToHz(60, 442);
+    expect(harness.oscillators.length).toBeGreaterThanOrEqual(2);
+    expect(
+      harness.oscillators.some(
+        (osc) => Math.abs((osc.frequency.events[0]?.value ?? 0) - concertC4Hz) < 0.2,
+      ),
+    ).toBe(true);
+
+    // Voice written C4 (MIDI 60) -> Concert C4 (MIDI 60) with gentle vibrato LFO
+    harness.clearRecordedNodes();
+    synth.playInstrumentNote('voice', 60, 1.3, 0.6, { a4Hz: 442, transposeSemitones: 0 });
+    expect(harness.oscillators.length).toBeGreaterThanOrEqual(3);
+    expect(
+      harness.oscillators.some(
+        (osc) => Math.abs((osc.frequency.events[0]?.value ?? 0) - concertC4Hz) < 0.2,
+      ),
+    ).toBe(true);
+
+    // Backing bar shifts Concert Bb (Bb2 = MIDI 46) up +2 semitones to Concert C (C3 = MIDI 48) when transposeSemitones = 0
+    harness.clearRecordedNodes();
+    synth.scheduleBackingBar({
+      barIndex: 0,
+      startTime: 2.0,
+      bpm: 120,
+      meter: '4/4',
+      a4Hz: 442,
+      transposeSemitones: 0,
+    });
+    const concertC3Hz = midiToHz(48, 442);
+    expect(
+      harness.oscillators.some(
+        (osc) => Math.abs((osc.frequency.events[0]?.value ?? 0) - concertC3Hz) < 0.2,
+      ),
+    ).toBe(true);
+
+    // stopAllPlayback cleans up harp/voice/backing sources cleanly
+    expect(synth.activePlaybackSourceCount).toBeGreaterThan(0);
+    synth.stopAllPlayback();
+    expect(synth.activePlaybackSourceCount).toBe(0);
+  });
 });

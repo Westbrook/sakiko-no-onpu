@@ -92,4 +92,91 @@ describe('transposition & Bb trumpet physics', () => {
     expect(getStageWrittenRange(2)).toEqual({ minMidi: 60, maxMidi: 67 });
     expect(getStageWrittenRange(3)).toEqual({ minMidi: 60, maxMidi: 72 });
   });
+
+  it('provides instrument profiles for trumpet, harp, and voice and suppresses valve tips for non-trumpet instruments', async () => {
+    const {
+      SUPPORTED_INSTRUMENTS,
+      getInstrumentProfile,
+      isInstrumentId,
+      resolveExerciseCoachTip,
+      buildDeterministicCoaching,
+    } = await import('../src/index');
+
+    expect(SUPPORTED_INSTRUMENTS).toEqual(['trumpet', 'harp', 'voice']);
+    expect(isInstrumentId('trumpet')).toBe(true);
+    expect(isInstrumentId('harp')).toBe(true);
+    expect(isInstrumentId('voice')).toBe(true);
+    expect(isInstrumentId('kazoo')).toBe(false);
+
+    const trumpet = getInstrumentProfile('trumpet');
+    const harp = getInstrumentProfile('harp');
+    const voice = getInstrumentProfile('voice');
+
+    expect(trumpet.transposeSemitones).toBe(-2);
+    expect(trumpet.concertKey).toBe('Bb');
+    expect(trumpet.supportsFingerings).toBe(true);
+
+    expect(harp.transposeSemitones).toBe(0);
+    expect(harp.concertKey).toBe('C');
+    expect(harp.supportsFingerings).toBe(false);
+
+    expect(voice.transposeSemitones).toBe(0);
+    expect(voice.concertKey).toBe('C');
+    expect(voice.supportsFingerings).toBe(false);
+
+    const sampleExercise = {
+      id: 'ex-d4-test',
+      title: { ja: 'レのれんしゅう', en: 'D4 Practice' },
+      pillar: 'trumpet-pitch' as const,
+      runner: 'trumpet-play' as const,
+      modalities: ['trumpet-mic' as const, 'silent-valve' as const],
+      stage: 2 as const,
+      meter: { beats: 4 as const, beatType: 4 as const },
+      tempoBpm: 96,
+      writtenKey: 'C' as const,
+      transposeSemitones: -2,
+      staffNotation: 'treble' as const,
+      scoreHtml:
+        '<music-staff instrument="trumpet" clef="treble" key="C" meter="4/4"><music-measure><music-note pitch="D4" duration="4"></music-note></music-measure></music-staff>',
+      skillAtomIds: ['pitch:d4-13'],
+      coachTip: {
+        ja: 'レ(D4)は1・3番ピストンで吹こう！',
+        en: 'Play D4 with valves 1-3!',
+      },
+      coachTipNoFingerings: {
+        ja: 'レ(D4)をきれいな音程で響かせよう！',
+        en: 'Ring D4 with a clear, steady tone!',
+      },
+    };
+
+    expect(resolveExerciseCoachTip(sampleExercise, true, 'trumpet').en).toContain('1-3');
+    expect(resolveExerciseCoachTip(sampleExercise, true, 'harp').en).not.toContain('1-3');
+    expect(resolveExerciseCoachTip(sampleExercise, true, 'voice').en).not.toContain('1-3');
+
+    const harpCoaching = buildDeterministicCoaching(
+      {
+        exerciseId: 'ex-d4-test',
+        modality: 'trumpet-mic',
+        stage: 2,
+        tempoRatio: 1,
+        accuracyScore: 0.55,
+        rhythmAccuracy: 0.8,
+        pitchAccuracy: 0.4,
+        restViolations: 0,
+        tieViolations: 0,
+        meanAbsOnsetErrorMs: 28,
+        meanCentsOffset: 24,
+        evaluations: [],
+        falseAttacks: [],
+        tags: ['d4-1-3-sharp-tendency'],
+        primaryIssue: 'd4-1-3-sharp-tendency',
+        suggestedRating: 2,
+        needsMicroRepair: true,
+        repairMeasureIndex: 0,
+      },
+      { showFingerings: true, instrument: 'harp' },
+    );
+    expect(harpCoaching.advice.en).not.toContain('1-3');
+    expect(harpCoaching.advice.en).not.toContain('valve');
+  });
 });

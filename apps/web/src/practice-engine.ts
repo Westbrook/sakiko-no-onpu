@@ -25,6 +25,8 @@ import {
   type ExerciseSpec,
   evaluateTake,
   generateEnhancedCoachingMessage,
+  getInstrumentProfile,
+  type InstrumentId,
   type Locale,
   type PracticeModality,
   type ScoreTimelineEvent,
@@ -79,6 +81,15 @@ export interface StartTakeOptions {
   readonly usedSubdivisionAssist: boolean;
   readonly useMic: boolean;
   readonly showFingerings?: boolean;
+  readonly instrument?: InstrumentId;
+}
+
+function resolveExerciseTranspose(
+  exercise: ExerciseSpec,
+  instrument: InstrumentId = 'trumpet',
+): number {
+  if (exercise.staffNotation === 'rhythm') return 0;
+  return getInstrumentProfile(instrument).transposeSemitones;
 }
 
 interface BuiltInLanguageModelSession {
@@ -319,16 +330,29 @@ export class PracticeSessionEngine {
   }
 
   /**
-   * Play a soft muted preview note for Quiet Evening / Silent Valve mode.
+   * Play a soft muted preview note for Quiet Evening / Silent Practice mode.
    */
-  async playMutedPreview(writtenMidi: number, concertPitchHz: 442 | 440): Promise<void> {
+  async playMutedPreview(
+    writtenMidi: number,
+    concertPitchHz: 442 | 440,
+    instrument: InstrumentId = 'trumpet',
+  ): Promise<void> {
     const audio = await this.ensureAudio(concertPitchHz);
     if (!audio) return;
-    audio.synth.playTrumpetNote(writtenMidi, audio.ctx.currentTime + 0.01, 0.28, {
-      dynamic: 'p',
-      a4Hz: concertPitchHz,
-      transposeSemitones: -2,
-    });
+    const transpose = getInstrumentProfile(instrument).transposeSemitones;
+    if (typeof audio.synth.playInstrumentNote === 'function') {
+      audio.synth.playInstrumentNote(instrument, writtenMidi, audio.ctx.currentTime + 0.01, 0.34, {
+        dynamic: 'p',
+        a4Hz: concertPitchHz,
+        transposeSemitones: transpose,
+      });
+    } else {
+      audio.synth.playTrumpetNote(writtenMidi, audio.ctx.currentTime + 0.01, 0.28, {
+        dynamic: 'p',
+        a4Hz: concertPitchHz,
+        transposeSemitones: transpose,
+      });
+    }
   }
 
   /**
@@ -414,14 +438,17 @@ export class PracticeSessionEngine {
       concertPitchHz: 442 | 440;
       metronomeEnabled: boolean;
       disappearingMetronome: boolean;
+      instrument?: InstrumentId;
     },
   ): Promise<void> {
     this.stop();
 
+    const instrument = options.instrument ?? 'trumpet';
+    const transposeSemitones = resolveExerciseTranspose(exercise, instrument);
     const effectiveBpm = Math.max(48, Math.round(exercise.tempoBpm * options.tempoScale));
     const timeline = buildScoreTimeline(exercise.scoreHtml, {
       tempoBpm: effectiveBpm,
-      transposeSemitones: exercise.transposeSemitones,
+      transposeSemitones,
       disappearingMetronome: options.disappearingMetronome
         ? (exercise.disappearingMetronome ?? { audibleBars: 2, silentBars: 2 })
         : undefined,
@@ -473,6 +500,7 @@ export class PracticeSessionEngine {
             bpm: effectiveBpm,
             meter: audioMeter,
             a4Hz: options.concertPitchHz,
+            transposeSemitones,
             includeSparkle: true,
             includeBass: true,
             includeDrums: true,
@@ -486,17 +514,28 @@ export class PracticeSessionEngine {
         const evTime = startAudioTime + countInSec + ev.onsetMs / 1000;
         const dyn = normalizeDynamicToLabel(ev.dynamic);
         if (ev.kind === 'note' && ev.writtenMidi !== undefined) {
-          synth.playTrumpetNote(ev.writtenMidi, evTime, ev.durationMs / 1000, {
+          const noteOpts = {
             dynamic: dyn,
             articulation:
               ev.articulation === 'staccato' ||
               ev.articulation === 'tenuto' ||
               ev.articulation === 'accent'
                 ? ev.articulation
-                : 'normal',
+                : ('normal' as const),
             a4Hz: options.concertPitchHz,
-            transposeSemitones: exercise.transposeSemitones,
-          });
+            transposeSemitones,
+          };
+          if (typeof synth.playInstrumentNote === 'function') {
+            synth.playInstrumentNote(
+              instrument,
+              ev.writtenMidi,
+              evTime,
+              ev.durationMs / 1000,
+              noteOpts,
+            );
+          } else {
+            synth.playTrumpetNote(ev.writtenMidi, evTime, ev.durationMs / 1000, noteOpts);
+          }
         } else {
           synth.playReferenceClap(evTime, dyn);
         }
@@ -531,14 +570,17 @@ export class PracticeSessionEngine {
       tempoScale: number;
       concertPitchHz: 442 | 440;
       metronomeEnabled: boolean;
+      instrument?: InstrumentId;
     },
   ): Promise<void> {
     this.stop();
 
+    const instrument = options.instrument ?? 'trumpet';
+    const transposeSemitones = resolveExerciseTranspose(exercise, instrument);
     const effectiveBpm = Math.max(48, Math.round(exercise.tempoBpm * options.tempoScale));
     const timeline = buildScoreTimeline(exercise.scoreHtml, {
       tempoBpm: effectiveBpm,
-      transposeSemitones: exercise.transposeSemitones,
+      transposeSemitones,
     });
     const firstMatch = timeline.find((ev) => ev.measureIndex === measureIndex);
     if (!firstMatch) return;
@@ -602,17 +644,28 @@ export class PracticeSessionEngine {
         const evTime = startAudioTime + leadInSec + offsetSec;
         const dyn = normalizeDynamicToLabel(ev.dynamic);
         if (ev.kind === 'note' && ev.writtenMidi !== undefined) {
-          synth.playTrumpetNote(ev.writtenMidi, evTime, ev.durationMs / 1000, {
+          const noteOpts = {
             dynamic: dyn,
             articulation:
               ev.articulation === 'staccato' ||
               ev.articulation === 'tenuto' ||
               ev.articulation === 'accent'
                 ? ev.articulation
-                : 'normal',
+                : ('normal' as const),
             a4Hz: options.concertPitchHz,
-            transposeSemitones: exercise.transposeSemitones,
-          });
+            transposeSemitones,
+          };
+          if (typeof synth.playInstrumentNote === 'function') {
+            synth.playInstrumentNote(
+              instrument,
+              ev.writtenMidi,
+              evTime,
+              ev.durationMs / 1000,
+              noteOpts,
+            );
+          } else {
+            synth.playTrumpetNote(ev.writtenMidi, evTime, ev.durationMs / 1000, noteOpts);
+          }
         } else {
           synth.playReferenceClap(evTime, dyn);
         }
@@ -678,10 +731,12 @@ export class PracticeSessionEngine {
     this.pendingPadDownMs = null;
     this.steadyFrames = 0;
 
+    const instrument = options.instrument ?? 'trumpet';
+    const transposeSemitones = resolveExerciseTranspose(options.exercise, instrument);
     const effectiveBpm = Math.max(48, Math.round(options.exercise.tempoBpm * options.tempoScale));
     const timeline = buildScoreTimeline(options.exercise.scoreHtml, {
       tempoBpm: effectiveBpm,
-      transposeSemitones: options.exercise.transposeSemitones,
+      transposeSemitones,
       disappearingMetronome: options.disappearingMetronome
         ? (options.exercise.disappearingMetronome ?? { audibleBars: 2, silentBars: 2 })
         : undefined,
@@ -898,6 +953,8 @@ export class PracticeSessionEngine {
 
     this.stop();
 
+    const instrument = options.instrument ?? 'trumpet';
+    const transposeSemitones = resolveExerciseTranspose(options.exercise, instrument);
     const diagnostics = evaluateTake(
       this.activeTimeline,
       this.detectedOnsets,
@@ -908,18 +965,18 @@ export class PracticeSessionEngine {
         stage: options.exercise.stage,
         tempoRatio: options.tempoScale,
         a4ReferenceHz: options.concertPitchHz,
-        transposeSemitones: options.exercise.transposeSemitones,
+        transposeSemitones,
         retryCount: options.retryCount,
         usedSubdivisionAssist: options.usedSubdivisionAssist,
       },
     );
 
-    const showFingerings = options.showFingerings ?? true;
+    const showFingerings = (options.showFingerings ?? true) && instrument === 'trumpet';
     const coaching = await generateEnhancedCoachingMessage(
       diagnostics,
       options.locale,
       createChromiumBuiltInAiAdapter(showFingerings),
-      { showFingerings },
+      { showFingerings, instrument },
     );
     return { diagnostics, coaching, recordingId, maxCombo: finalMaxCombo };
   }

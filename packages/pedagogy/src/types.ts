@@ -22,6 +22,8 @@ export interface RubyText {
 
 export type PracticeModality = 'clap-read' | 'trumpet-mic' | 'silent-valve';
 
+export type InstrumentId = 'trumpet' | 'harp' | 'voice';
+
 export type SkillPillar = 'rhythm-reading' | 'trumpet-pitch';
 
 export type ThroughLineStage = 1 | 2 | 3 | 4 | 5;

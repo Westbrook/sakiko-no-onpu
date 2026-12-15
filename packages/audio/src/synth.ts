@@ -20,6 +20,7 @@ export type MetronomeSoundMode = 'low-thud' | 'woodblock';
 export type DynamicMarking = 'p' | 'mp' | 'mf' | 'f' | 'accent';
 export type StarRating = 0 | 1 | 2 | 3;
 export type StarPopIndex = 1 | 2 | 3;
+export type InstrumentTimbre = 'trumpet' | 'harp' | 'voice';
 
 export interface OnpuSynthOptions {
   /** Concert tuning reference in Hz (default 442). */
@@ -37,7 +38,7 @@ export interface TrumpetNoteOptions {
   articulation?: 'normal' | 'staccato' | 'tenuto' | 'slurred' | 'accent';
   /** Concert tuning reference in Hz (default 442). */
   a4Hz?: TuningReferenceHz;
-  /** Instrument transposition in semitones (default -2 for B♭ trumpet). */
+  /** Instrument transposition in semitones (default -2 for B♭ trumpet, 0 for harp/voice). */
   transposeSemitones?: number;
 }
 
@@ -62,7 +63,7 @@ export interface ScheduledBeatInfo {
 }
 
 export interface BackingBarOptions {
-  /** 0-based bar index to select chord from the 4-bar Concert B♭ progression. */
+  /** 0-based bar index to select chord from the 4-bar progression. */
   barIndex: number;
   /** Start time in AudioContext seconds. */
   startTime: number;
@@ -72,6 +73,8 @@ export interface BackingBarOptions {
   meter?: MeterSignature;
   /** Concert tuning reference in Hz (default 442). */
   a4Hz?: TuningReferenceHz;
+  /** Instrument transposition in semitones (-2 = Concert B♭ for trumpet; 0 = Concert C for harp/voice). */
+  transposeSemitones?: number;
   /** Include sparkly FM bell arpeggio (default true). */
   includeSparkle?: boolean;
   /** Include pop-march bassline (default true). */
@@ -464,6 +467,177 @@ export class OnpuSynth {
   }
 
   /**
+   * Play a sparkling plucked concert harp note (default Concert C: transposeSemitones = 0).
+   */
+  playHarpNote(
+    writtenMidi: number,
+    startTime: number,
+    durationSec: number,
+    options: TrumpetNoteOptions = {},
+  ): void {
+    const a4Hz = options.a4Hz ?? this.a4Hz;
+    const transpose = options.transposeSemitones ?? 0;
+    const articulation = options.articulation ?? 'normal';
+    const gainLevel = resolveDynamicGain(
+      articulation === 'accent' ? 'accent' : (options.dynamic ?? 'mf'),
+    );
+
+    const freqHz = writtenMidiToSoundingHz(writtenMidi, a4Hz, transpose);
+    const ringSec =
+      articulation === 'staccato'
+        ? Math.max(0.18, durationSec * 0.65)
+        : Math.max(0.55, durationSec + 0.45);
+    const endTime = startTime + ringSec;
+
+    // Warm plucked string body (triangle fundamental + shimmering sine octave overtone)
+    const bodyOsc = this.trackPlaybackSource(this.ctx.createOscillator());
+    bodyOsc.type = 'triangle';
+    bodyOsc.frequency.setValueAtTime(freqHz, startTime);
+
+    const overtoneOsc = this.trackPlaybackSource(this.ctx.createOscillator());
+    overtoneOsc.type = 'sine';
+    overtoneOsc.frequency.setValueAtTime(freqHz * 2, startTime);
+
+    const overtoneGain = this.ctx.createGain();
+    overtoneGain.gain.setValueAtTime(0.28, startTime);
+    overtoneGain.gain.exponentialRampToValueAtTime(0.02, startTime + Math.min(0.45, ringSec * 0.7));
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.setValueAtTime(1.1, startTime);
+    filter.frequency.setValueAtTime(4800, startTime);
+    filter.frequency.exponentialRampToValueAtTime(
+      Math.max(720, freqHz * 2.2),
+      startTime + Math.min(0.32, ringSec * 0.55),
+    );
+
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(gainLevel * 0.95, startTime + 0.008);
+    env.gain.exponentialRampToValueAtTime(
+      Math.max(0.0001, gainLevel * 0.22),
+      startTime + Math.min(0.42, ringSec * 0.5),
+    );
+    env.gain.exponentialRampToValueAtTime(0.0001, endTime);
+
+    bodyOsc.connect(filter);
+    overtoneOsc.connect(overtoneGain);
+    overtoneGain.connect(filter);
+    filter.connect(env);
+    env.connect(this.trumpetBus);
+
+    bodyOsc.start(startTime);
+    overtoneOsc.start(startTime);
+    bodyOsc.stop(endTime + 0.03);
+    overtoneOsc.stop(endTime + 0.03);
+  }
+
+  /**
+   * Play a warm treble singing voice note with vowel formants and gentle vibrato (default Concert C: transposeSemitones = 0).
+   */
+  playVoiceNote(
+    writtenMidi: number,
+    startTime: number,
+    durationSec: number,
+    options: TrumpetNoteOptions = {},
+  ): void {
+    const a4Hz = options.a4Hz ?? this.a4Hz;
+    const transpose = options.transposeSemitones ?? 0;
+    const articulation = options.articulation ?? 'normal';
+    const gainLevel = resolveDynamicGain(
+      articulation === 'accent' ? 'accent' : (options.dynamic ?? 'mf'),
+    );
+
+    const freqHz = writtenMidiToSoundingHz(writtenMidi, a4Hz, transpose);
+    const effectiveDur =
+      articulation === 'staccato'
+        ? Math.max(0.08, durationSec * 0.6)
+        : Math.max(0.12, durationSec * 0.94);
+    const endTime = startTime + effectiveDur;
+
+    // Soft sawtooth/triangle blend sculpted through bright "ah/la" vocal formants
+    const osc = this.trackPlaybackSource(this.ctx.createOscillator());
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freqHz, startTime);
+
+    const warmSine = this.trackPlaybackSource(this.ctx.createOscillator());
+    warmSine.type = 'sine';
+    warmSine.frequency.setValueAtTime(freqHz, startTime);
+
+    if (effectiveDur > 0.32) {
+      const vib = this.trackPlaybackSource(this.ctx.createOscillator());
+      const vibGain = this.ctx.createGain();
+      vib.frequency.setValueAtTime(5.6, startTime);
+      vibGain.gain.setValueAtTime(0, startTime);
+      vibGain.gain.setValueAtTime(0, startTime + 0.22);
+      vibGain.gain.linearRampToValueAtTime(12, startTime + Math.min(effectiveDur, 0.52));
+      vib.connect(vibGain);
+      vibGain.connect(osc.detune);
+      vibGain.connect(warmSine.detune);
+      vib.start(startTime);
+      vib.stop(endTime + 0.06);
+    }
+
+    const formant1 = this.ctx.createBiquadFilter();
+    formant1.type = 'bandpass';
+    formant1.frequency.setValueAtTime(740, startTime);
+    formant1.Q.setValueAtTime(2.6, startTime);
+
+    const formant2 = this.ctx.createBiquadFilter();
+    formant2.type = 'bandpass';
+    formant2.frequency.setValueAtTime(1380, startTime);
+    formant2.Q.setValueAtTime(3.2, startTime);
+
+    const fundamentalMix = this.ctx.createGain();
+    fundamentalMix.gain.setValueAtTime(0.55, startTime);
+
+    const env = this.ctx.createGain();
+    const attackSec = articulation === 'slurred' ? 0.055 : 0.04;
+    const releaseSec = 0.06;
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(gainLevel * 0.9, startTime + attackSec);
+    env.gain.setValueAtTime(
+      gainLevel * 0.85,
+      Math.max(startTime + attackSec, endTime - releaseSec),
+    );
+    env.gain.exponentialRampToValueAtTime(0.0001, endTime + releaseSec);
+
+    osc.connect(formant1);
+    osc.connect(formant2);
+    formant1.connect(env);
+    formant2.connect(env);
+    warmSine.connect(fundamentalMix);
+    fundamentalMix.connect(env);
+    env.connect(this.trumpetBus);
+
+    osc.start(startTime);
+    warmSine.start(startTime);
+    osc.stop(endTime + releaseSec + 0.03);
+    warmSine.stop(endTime + releaseSec + 0.03);
+  }
+
+  /**
+   * Play a melody note using the selected featured instrument timbre (`trumpet`, `harp`, or `voice`).
+   */
+  playInstrumentNote(
+    instrument: InstrumentTimbre,
+    writtenMidi: number,
+    startTime: number,
+    durationSec: number,
+    options: TrumpetNoteOptions = {},
+  ): void {
+    if (instrument === 'harp') {
+      this.playHarpNote(writtenMidi, startTime, durationSec, options);
+      return;
+    }
+    if (instrument === 'voice') {
+      this.playVoiceNote(writtenMidi, startTime, durationSec, options);
+      return;
+    }
+    this.playTrumpetNote(writtenMidi, startTime, durationSec, options);
+  }
+
+  /**
    * Play a crisp multi-tap procedural hand-clap reference sound for rhythm etudes.
    */
   playReferenceClap(startTime: number, dynamic: DynamicMarking | number = 'mf'): void {
@@ -606,6 +780,12 @@ export class OnpuSynth {
     const chord = CONCERT_BB_CHORDS[Math.abs(options.barIndex) % CONCERT_BB_CHORDS.length];
     if (!chord) return;
 
+    // Base chord table is voiced in Concert B♭ (transposeSemitones = -2).
+    // For Concert C instruments (harp, voice -> transposeSemitones = 0), shift +2 semitones.
+    const chordShift = (options.transposeSemitones ?? -2) - -2;
+    const bassRoot = chord.bassRoot + chordShift;
+    const bassFifth = chord.bassFifth + chordShift;
+
     const includeSparkle = options.includeSparkle ?? true;
     const includeBass = options.includeBass ?? true;
     const includeDrums = options.includeDrums ?? true;
@@ -613,21 +793,15 @@ export class OnpuSynth {
     // 1. Pop-march bassline
     if (includeBass) {
       if (meter === '3/4') {
-        this.playPopBass(chord.bassRoot, options.startTime, beatSec * 0.85, a4Hz, 0.72);
-        this.playPopBass(chord.bassFifth, options.startTime + beatSec, beatSec * 0.55, a4Hz, 0.45);
-        this.playPopBass(
-          chord.bassFifth,
-          options.startTime + beatSec * 2,
-          beatSec * 0.55,
-          a4Hz,
-          0.42,
-        );
+        this.playPopBass(bassRoot, options.startTime, beatSec * 0.85, a4Hz, 0.72);
+        this.playPopBass(bassFifth, options.startTime + beatSec, beatSec * 0.55, a4Hz, 0.45);
+        this.playPopBass(bassFifth, options.startTime + beatSec * 2, beatSec * 0.55, a4Hz, 0.42);
       } else if (meter === '6/8') {
-        this.playPopBass(chord.bassRoot, options.startTime, beatSec * 0.75, a4Hz, 0.72);
-        this.playPopBass(chord.bassFifth, options.startTime + beatSec, beatSec * 0.75, a4Hz, 0.58);
+        this.playPopBass(bassRoot, options.startTime, beatSec * 0.75, a4Hz, 0.72);
+        this.playPopBass(bassFifth, options.startTime + beatSec, beatSec * 0.75, a4Hz, 0.58);
       } else {
         for (let b = 0; b < beatsPerBar; b++) {
-          const midi = b % 2 === 0 ? chord.bassRoot : chord.bassFifth;
+          const midi = b % 2 === 0 ? bassRoot : bassFifth;
           this.playPopBass(
             midi,
             options.startTime + b * beatSec,
@@ -644,7 +818,7 @@ export class OnpuSynth {
       const steps = meter === '6/8' ? 6 : beatsPerBar * 2;
       const stepSec = (beatsPerBar * beatSec) / steps;
       for (let s = 0; s < steps; s++) {
-        const arpMidi = chord.arpeggio[s % chord.arpeggio.length] ?? 70;
+        const arpMidi = (chord.arpeggio[s % chord.arpeggio.length] ?? 70) + chordShift;
         const accent = s === 0 ? 0.34 : s % 2 === 0 ? 0.24 : 0.16;
         this.playSparkleBell(
           arpMidi,

@@ -289,6 +289,7 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
 
     await repo.savePreferences({
       locale: 'en',
+      instrument: 'harp',
       concertPitchHz: 440,
       sfxEnabled: false,
       showPlayhead: false,
@@ -320,6 +321,7 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
 
     expect(restored.schemaVersion).toBe(2);
     expect(restored.preferences.locale).toBe('en');
+    expect(restored.preferences.instrument).toBe('harp');
     expect(restored.preferences.concertPitchHz).toBe(440);
     expect(restored.preferences.sfxEnabled).toBe(false);
     expect(restored.preferences.showPlayhead).toBe(false);
@@ -354,6 +356,7 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     const restored = await repo.importKeepsakeJson(legacyV1);
     expect(restored.schemaVersion).toBe(2);
     expect(restored.preferences.locale).toBe('ja');
+    expect(restored.preferences.instrument).toBeUndefined();
     expect(restored.stageProgress).toHaveLength(1);
     expect(restored.stageStars).toEqual({});
     expect(restored.etudeStars).toEqual({});
