@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "npm run dev --workspace=@sakiko/web",
     "build": "npm run build --workspaces --if-present",
+    "build:gh-pages": "SAKIKO_BASE_PATH=${SAKIKO_BASE_PATH:-/sakiko-no-onpu/} npm run build && node scripts/prerender-gh-pages.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

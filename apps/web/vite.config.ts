@@ -130,6 +130,7 @@ function sakikoSsrPlugin(): Plugin {
 
 export default defineConfig({
   root: __dirname,
+  base: process.env.SAKIKO_BASE_PATH || '/',
   publicDir: resolve(__dirname, 'public'),
   plugins: [sakikoSsrPlugin()],
   resolve: {

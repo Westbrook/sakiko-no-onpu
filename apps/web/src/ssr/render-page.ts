@@ -7,6 +7,7 @@ export type AppRoute = 'app' | 'admin';
 export interface RenderPageOptions {
   readonly locale?: Locale;
   readonly route?: AppRoute;
+  readonly basePath?: string;
   readonly clientEntryUrl?: string;
   readonly additionalHeadHtml?: string;
 }
@@ -129,7 +130,9 @@ const ZEN_MARU_FONT_HEAD_HTML = [
 export async function renderPage(options: RenderPageOptions = {}): Promise<string> {
   const locale: Locale = options.locale === 'en' ? 'en' : 'ja';
   const route: AppRoute = options.route === 'admin' ? 'admin' : 'app';
-  const clientEntryUrl = options.clientEntryUrl ?? '/src/client.ts';
+  const rawBase = options.basePath ?? '/';
+  const basePath = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  const clientEntryUrl = options.clientEntryUrl ?? `${basePath}src/client.ts`;
   const runtime = await getSsrRuntime();
 
   const bodyHtml = await runtime.renderToString(
@@ -160,10 +163,10 @@ export async function renderPage(options: RenderPageOptions = {}): Promise<strin
     '  <meta name="mobile-web-app-capable" content="yes" />',
     '  <meta name="application-name" content="咲子の音符" />',
     ZEN_MARU_FONT_HEAD_HTML,
-    '  <link rel="icon" href="/favicon.ico" sizes="32x32" />',
-    '  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />',
-    '  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />',
-    '  <link rel="manifest" href="/manifest.json" />',
+    `  <link rel="icon" href="${basePath}favicon.ico" sizes="32x32" />`,
+    `  <link rel="icon" href="${basePath}favicon.svg" type="image/svg+xml" />`,
+    `  <link rel="apple-touch-icon" sizes="180x180" href="${basePath}icons/apple-touch-icon.png" />`,
+    `  <link rel="manifest" href="${basePath}manifest.json" />`,
     `  <title>${pageTitle}</title>`,
     `  <style id="en-reve-tokens">${runtime.defaultTokensCss}</style>`,
     `  <style id="onpu-prism-theme">${runtime.prismThemeCss}\n${BASE_DOCUMENT_CSS}</style>`,
