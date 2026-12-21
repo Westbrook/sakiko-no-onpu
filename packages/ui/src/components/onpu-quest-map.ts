@@ -684,7 +684,7 @@ export class OnpuQuestMap extends LitElement {
       font-size: 0.7rem;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
-      background: #ffffff;
+      background: var(--onpu-surface, #ffffff);
       border: 1.5px solid var(--onpu-border, #f2d8e6);
       color: var(--onpu-ink-muted, #6b5066);
     }

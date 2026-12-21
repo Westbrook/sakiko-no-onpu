@@ -104,8 +104,11 @@ export {
   type ThroughLineProgressSummary,
 } from './store.ts';
 export {
+  createPrismDarkTheme,
   createPrismTheme,
+  createPrismThemePair,
   emitPrismThemeCSS,
+  PRISM_FANFARE_DARK_PALETTE,
   PRISM_FANFARE_PALETTE,
 } from './theme.ts';
 

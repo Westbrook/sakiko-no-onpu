@@ -1546,10 +1546,14 @@ export class OnpuAdminReview extends LitElement {
           ${audit.checks.map((c) => this.renderCheckItem(c, locale))}
         </ul>
 
-        <details class="markup-inspector">
-          <summary>${isJa ? '楽譜マークアップを表示 (<music-staff>)' : 'Inspect <music-staff> markup'}</summary>
-          <pre><code>${ex.scoreHtml.trim()}</code></pre>
-        </details>
+        <en-accordion class="markup-inspector">
+          <en-accordion-item
+            value="markup"
+            label=${isJa ? '楽譜マークアップを表示 (<music-staff>)' : 'Inspect <music-staff> markup'}
+          >
+            <pre><code>${ex.scoreHtml.trim()}</code></pre>
+          </en-accordion-item>
+        </en-accordion>
       </article>
     `;
   }

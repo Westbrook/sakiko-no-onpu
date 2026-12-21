@@ -31,17 +31,8 @@ export const PRISM_THEME_PALETTE: PackThemePalette = {
     '--onpu-muted-ink': '#59546d',
     '--onpu-surface': '#ffffff',
     '--onpu-border': '#e8dfd3',
-    '--en-color-background': '#fffcf7',
-    '--en-color-surface': '#ffffff',
-    '--en-color-surface-subtle': '#faf3e8',
-    '--en-color-primary': '#d9386b',
-    '--en-color-primary-hover': '#b82555',
-    '--en-color-secondary': '#0b7fa8',
-    '--en-color-accent': '#b87b00',
-    '--en-color-text': '#1e1b2e',
-    '--en-color-text-muted': '#59546d',
-    '--en-color-border': '#e8dfd3',
-    '--en-focus-ring': '#0b7fa8',
+    // Coordinated --en-* semantic and focus tokens are compiled via resolveTheme()
+    // in @sakiko/ui so derived hover/contrast states and dark mode stay consistent.
   },
 };
 

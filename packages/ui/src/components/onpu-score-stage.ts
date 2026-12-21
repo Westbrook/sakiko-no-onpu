@@ -444,9 +444,9 @@ export class OnpuScoreStage extends LitElement {
       padding-inline: 22px;
       border-radius: var(--onpu-radius-lg, 26px);
       border: 2.5px solid var(--onpu-gold-rim, #d49514);
-      background: var(--onpu-paper, #fffbf4);
+      background: var(--onpu-score-paper, #fffbf4);
       box-shadow:
-        inset 0 0 0 3px var(--onpu-paper, #fffbf4),
+        inset 0 0 0 3px var(--onpu-score-paper, #fffbf4),
         inset 0 0 0 4.5px rgba(212, 149, 20, 0.38),
         var(--onpu-shadow-md, 0 3px 6px rgba(61, 38, 56, 0.07), 0 10px 24px rgba(196, 29, 114, 0.1));
       color: var(--onpu-ink, #3d2638);
@@ -569,7 +569,7 @@ export class OnpuScoreStage extends LitElement {
       min-height: 124px;
       padding-block-end: 10px;
       border-radius: 16px;
-      background: var(--onpu-paper, #fffbf4);
+      background: var(--onpu-score-paper, #fffbf4);
     }
 
     :host([compact]) .canvas-wrap {

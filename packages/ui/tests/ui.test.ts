@@ -203,6 +203,20 @@ describe('@sakiko/ui theme & store contracts', () => {
     for (const decl of expectedDeclarations) {
       expect(cssText.includes(decl)).toBe(true);
     }
+
+    const { createPrismDarkTheme, createPrismThemePair } = await import('../src/theme.ts');
+    const darkTheme = createPrismDarkTheme();
+    expect(darkTheme.mode).toBe('dark');
+    expect(darkTheme.diagnostics).toHaveLength(0);
+
+    const pair = createPrismThemePair();
+    expect(pair.light.mode).toBe('light');
+    expect(pair.dark.mode).toBe('dark');
+
+    expect(cssText.includes('@media (prefers-color-scheme: dark)')).toBe(true);
+    expect(cssText.includes('--onpu-score-paper: #FFFBF4;')).toBe(true);
+    expect(cssText.includes('--onpu-paper: #1A1228;')).toBe(true);
+    expect(cssText.includes('color-scheme: light dark;')).toBe(true);
   });
 
   it('creates isolated per-request Signal stores with reactive computed derivations and star/XP/streak/rank progression', async () => {

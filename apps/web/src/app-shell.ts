@@ -1427,6 +1427,18 @@ export class OnpuAppShell extends LitElement {
       white-space: nowrap;
     }
 
+    .energy-progress {
+      display: block;
+      width: 100%;
+      --en-progress-size: 14px;
+      --en-progress-color: var(--onpu-pink, #f54ea2);
+      --en-progress-track-color: var(--onpu-brick-lavender, #efe6f8);
+    }
+
+    .energy-progress[data-fever='true'] {
+      --en-progress-color: var(--onpu-gold, #f2b729);
+    }
+
     .energy-track {
       position: relative;
       height: 14px;
@@ -2687,43 +2699,21 @@ export class OnpuAppShell extends LitElement {
       min-width: 0;
       padding: 10px 12px;
       border-radius: 14px;
-      background: #fff9fd;
+      background: var(--onpu-surface, #fff9fd);
       border: 1.5px solid var(--onpu-border, #f2d8e6);
     }
 
     .mixer-row {
-      display: grid;
-      grid-template-columns: minmax(76px, 96px) minmax(0, 1fr) 40px;
-      align-items: center;
-      gap: 10px;
+      display: block;
       min-width: 0;
-    }
-
-    .mixer-name {
-      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.82rem;
-      font-weight: 800;
-      color: var(--onpu-ink, #3d2638);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     .mixer-slider {
+      display: block;
       width: 100%;
       min-width: 0;
-      margin: 0;
-      accent-color: var(--onpu-pink-strong, #c41d72);
-      cursor: pointer;
-    }
-
-    .mixer-pct {
-      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.78rem;
-      font-weight: 900;
-      font-variant-numeric: tabular-nums;
-      color: var(--onpu-orchid-strong, #6930c3);
-      text-align: right;
+      --en-slider-fill-background: var(--onpu-pink-strong, #c41d72);
+      --en-slider-thumb-border-color: var(--onpu-pink-strong, #c41d72);
     }
 
     .admin-settings-link {
@@ -2845,6 +2835,79 @@ export class OnpuAppShell extends LitElement {
       font-weight: 800;
       white-space: nowrap;
       box-shadow: var(--onpu-shadow-lg);
+    }
+
+    .onpu-toast-region {
+      z-index: 60;
+      --en-toast-region-max-size: 92vw;
+    }
+
+    .onpu-toast {
+      --en-toast-background: var(--onpu-surface, #3d2638);
+      --en-toast-border-color: var(--onpu-gold, #f2b729);
+      --en-toast-color: var(--onpu-ink, #3d2638);
+      --en-toast-radius: var(--onpu-radius-pill, 9999px);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .top-header {
+        background-color: #221734;
+        background-image:
+          linear-gradient(180deg, rgba(38, 27, 56, 0.94) 0%, rgba(28, 19, 44, 0.96) 100%),
+          repeating-linear-gradient(
+            0deg,
+            transparent 0px,
+            transparent 19px,
+            rgba(169, 127, 255, 0.14) 19px,
+            rgba(169, 127, 255, 0.14) 20px
+          ),
+          repeating-linear-gradient(
+            90deg,
+            transparent 0px,
+            transparent 43px,
+            rgba(169, 127, 255, 0.11) 43px,
+            rgba(169, 127, 255, 0.11) 44px
+          );
+        border-bottom-color: var(--onpu-border, #493663);
+        box-shadow: 0 4px 18px rgba(5, 2, 12, 0.45);
+      }
+
+      .scallop-ribbon::after {
+        background-image: radial-gradient(circle at 8px 10px, #221734 6px, transparent 6.6px);
+      }
+
+      .nav-tabs {
+        --en-tab-selected-background: #ff6cb7;
+        --en-tab-selected-color: #1a1228;
+        --en-tab-indicator-color: #ffd15c;
+        --en-tab-hover-background: rgba(255, 108, 183, 0.18);
+        --en-tab-hover-color: #ffd4eb;
+        --en-color-line: #493663;
+      }
+
+      .hud-pill[data-kind='streak'] {
+        background: #3a1f28;
+        border-color: #e88974;
+        color: #ffd5cb;
+      }
+
+      .hud-pill[data-kind='stars'] {
+        background: #342818;
+        border-color: #e8ae2e;
+        color: #ffe394;
+      }
+
+      .hud-pill[data-kind='xp'] {
+        background: #172e3f;
+        border-color: #4dd2f7;
+        color: #b7f0ff;
+      }
+
+      .hud-pill[data-kind='rank'] {
+        background: #3c1f40;
+        border-color: #ff7cc0;
+        color: #ffd6ec;
+      }
     }
 
     .hidden-input {
@@ -4814,20 +4877,13 @@ export class OnpuAppShell extends LitElement {
             <span class="energy-label">
               ${locale === 'ja' ? 'ビート' : 'Beat'}
             </span>
-            <div
-              class="energy-track"
-              role="progressbar"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              aria-valuenow=${beatPercent}
-              aria-label=${locale === 'ja' ? '演奏の進行エネルギー' : 'Live Beat Energy Progress'}
-            >
-              <div
-                class="energy-fill"
-                data-fever=${this.telemetry.feverActive ? 'true' : 'false'}
-                style="width: ${beatPercent}%"
-              ></div>
-            </div>
+            <en-progress-bar
+              class="energy-progress"
+              data-fever=${this.telemetry.feverActive ? 'true' : 'false'}
+              value=${beatPercent}
+              max="100"
+              label=${locale === 'ja' ? '演奏の進行エネルギー' : 'Live Beat Energy Progress'}
+            ></en-progress-bar>
             <span class="energy-readout">${beatReadout}</span>
           </div>
 
@@ -6258,28 +6314,30 @@ export class OnpuAppShell extends LitElement {
                 const pct = Math.round(this.audioLevels[ch.key] * 100);
                 const label = locale === 'ja' ? ch.ja : ch.en;
                 return html`
-                  <label class="mixer-row">
-                    <span class="mixer-name">${label}</span>
-                    <input
-                      type="range"
+                  <div class="mixer-row">
+                    <en-slider
                       class="mixer-slider"
                       data-testid=${ch.testId}
-                      aria-label=${label}
+                      label=${label}
                       min="0"
                       max="100"
                       step="5"
-                      .value=${String(pct)}
-                      @input=${(e: Event) => {
-                        const raw = Number((e.currentTarget as HTMLInputElement).value);
+                      show-value
+                      value-text="${pct}%"
+                      .value=${pct}
+                      @en-change=${(e: Event) => {
+                        const target = e.currentTarget as HTMLElement & { value?: number };
+                        const detailVal = (e as CustomEvent<{ value?: number }>).detail?.value;
+                        const raw = Number(detailVal ?? target.value ?? pct);
+                        if (!Number.isFinite(raw)) return;
                         const normalized = Math.max(0, Math.min(1, raw / 100));
                         const nextLevels = { ...this.audioLevels, [ch.key]: normalized };
                         this.audioLevels = nextLevels;
                         this.engine.setAudioLevels(nextLevels);
                         void this.repo.savePreferences({ audioLevels: nextLevels });
                       }}
-                    />
-                    <span class="mixer-pct">${pct}%</span>
-                  </label>
+                    ></en-slider>
+                  </div>
                 `;
               })}
             </div>
@@ -6674,11 +6732,26 @@ export class OnpuAppShell extends LitElement {
           @change=${this.handleImportFileChange}
         />
 
-        ${
-          this.toastMessage
-            ? html`<div class="toast-banner" role="status">${this.toastMessage}</div>`
-            : nothing
-        }
+        <en-toast-region
+          class="onpu-toast-region"
+          placement="bottom-center"
+          label=${locale === 'ja' ? 'おしらせ' : 'Notifications'}
+        >
+          ${
+            this.toastMessage
+              ? html`
+                <en-toast
+                  class="onpu-toast"
+                  variant="info"
+                  ?open=${true}
+                  duration="0"
+                >
+                  ${this.toastMessage}
+                </en-toast>
+              `
+              : nothing
+          }
+        </en-toast-region>
       </div>
     `;
   }

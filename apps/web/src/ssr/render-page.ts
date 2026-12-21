@@ -103,6 +103,7 @@ export function resolveRouteFromRequest(request: Request): AppRoute {
 
 const BASE_DOCUMENT_CSS = `
 html {
+  color-scheme: light dark;
   scroll-padding-top: 108px;
 }
 html, body {
@@ -156,7 +157,9 @@ export async function renderPage(options: RenderPageOptions = {}): Promise<strin
     '<head>',
     '  <meta charset="utf-8" />',
     '  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />',
-    '  <meta name="theme-color" content="#F7F1FF" />',
+    '  <meta name="color-scheme" content="light dark" />',
+    '  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F7F1FF" />',
+    '  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1A1228" />',
     '  <meta name="apple-mobile-web-app-capable" content="yes" />',
     '  <meta name="apple-mobile-web-app-status-bar-style" content="default" />',
     '  <meta name="apple-mobile-web-app-title" content="咲子の音符" />',

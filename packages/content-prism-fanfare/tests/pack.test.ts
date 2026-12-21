@@ -290,7 +290,8 @@ describe('@sakiko/content-prism-fanfare pack validation', () => {
     expect(PRISM_THEME_PALETTE.secondary).toBe('#0b7fa8');
     expect(PRISM_THEME_PALETTE.accent).toBe('#b87b00');
     expect(PRISM_THEME_PALETTE.tokens?.['--onpu-stage-paper']).toBe('#fffcf7');
-    expect(PRISM_THEME_PALETTE.tokens?.['--en-color-primary']).toBe('#d9386b');
+    expect(PRISM_THEME_PALETTE.tokens?.['--en-color-primary']).toBeUndefined();
+    expect(PRISM_THEME_PALETTE.tokens?.['--en-color-background']).toBeUndefined();
   });
 
   it('maintains a smooth 3-world difficulty curve and explicit Duet with Pipon framing', () => {

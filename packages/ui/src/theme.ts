@@ -1,7 +1,9 @@
 import {
   colorFromHex,
-  emitThemeCSS,
+  createThemePair,
+  emitThemePairCSS,
   type ResolvedTheme,
+  type ResolvedThemePair,
   resolveTheme,
   type ThemeCSSOptions,
 } from '@en-reve/tokens';
@@ -38,7 +40,37 @@ export const PRISM_FANFARE_PALETTE: PackThemePalette = {
 };
 
 /**
- * Resolve a WCAG-checked @en-reve/tokens theme for the active ContentPack palette.
+ * Coordinated dark "Starlight Cosmos" companion palette applied automatically
+ * when the user's OS prefers dark color scheme (`prefers-color-scheme: dark`).
+ */
+export const PRISM_FANFARE_DARK_PALETTE: PackThemePalette = {
+  name: 'prism-fanfare',
+  stagePaper: '#1A1228',
+  primary: '#FF6CB7',
+  secondary: '#4DD2F7',
+  accent: '#FFD15C',
+  ink: '#F7EEFF',
+  mutedInk: '#CBB8DA',
+  surface: '#261B38',
+  border: '#493663',
+  tokens: {
+    '--onpu-coral-strong': '#FF7CC0',
+    '--onpu-pink': '#FF6CB7',
+    '--onpu-pink-strong': '#FF7CC0',
+    '--onpu-orchid': '#A97FFF',
+    '--onpu-orchid-strong': '#C3A6FF',
+    '--onpu-sky-strong': '#5ED8FA',
+    '--onpu-cyan': '#4DD2F7',
+    '--onpu-cyan-strong': '#5ED8FA',
+    '--onpu-gold-rim': '#E8AE2E',
+    '--onpu-gold-strong': '#FFD873',
+    '--onpu-mint': '#3CD69A',
+    '--onpu-mint-strong': '#5AE3AD',
+  },
+};
+
+/**
+ * Resolve a WCAG-checked light @en-reve/tokens theme for the active ContentPack palette.
  * Uses #C41D72 (Bubblegum Hot Pink Strong) for interactive text contrast >= 4.5:1 while
  * keeping #F54EA2 available on --onpu-pink / --onpu-coral for radiant display badges and crests.
  */
@@ -60,16 +92,54 @@ export function createPrismTheme(palette: PackThemePalette = PRISM_FANFARE_PALET
 }
 
 /**
- * Emit the full coordinated @en-reve/tokens stylesheet plus --onpu-* semantic custom properties.
- * Pure string generation: 100% SSR-safe with zero browser globals.
+ * Resolve a WCAG-checked dark @en-reve/tokens companion theme for OS dark-mode preference.
+ */
+export function createPrismDarkTheme(
+  palette: PackThemePalette = PRISM_FANFARE_DARK_PALETTE,
+): ResolvedTheme {
+  const accessibleAccent =
+    palette.tokens?.['--onpu-pink-strong'] ?? palette.tokens?.['--onpu-coral-strong'] ?? '#FF7CC0';
+  return resolveTheme({
+    name: palette.name || 'prism-fanfare',
+    mode: 'dark',
+    density: 'comfortable',
+    source: {
+      palette: {
+        accent: { $type: 'color', $value: colorFromHex(accessibleAccent) },
+        canvas: { $type: 'color', $value: colorFromHex(palette.stagePaper) },
+        surface: { $type: 'color', $value: colorFromHex(palette.surface) },
+      },
+    },
+  });
+}
+
+/**
+ * Pair the independently resolved light and dark Prism Fanfare themes so En Reve
+ * switches automatically via OS `prefers-color-scheme` without any page UI toggle.
+ */
+export function createPrismThemePair(
+  lightPalette: PackThemePalette = PRISM_FANFARE_PALETTE,
+  darkPalette: PackThemePalette = PRISM_FANFARE_DARK_PALETTE,
+): ResolvedThemePair {
+  return createThemePair({
+    name: lightPalette.name || 'prism-fanfare',
+    light: createPrismTheme(lightPalette),
+    dark: createPrismDarkTheme(darkPalette),
+  });
+}
+
+/**
+ * Emit the full coordinated @en-reve/tokens paired stylesheet (light + OS-preference dark)
+ * plus --onpu-* semantic custom properties. Pure string generation: 100% SSR-safe.
  */
 export function emitPrismThemeCSS(
   palette: PackThemePalette = PRISM_FANFARE_PALETTE,
-  options: ThemeCSSOptions = { scope: 'root', colorScheme: true },
+  options: ThemeCSSOptions = { scope: 'root' },
 ): string {
-  const theme = createPrismTheme(palette);
-  const enReveCss = emitThemeCSS(theme, options);
+  const pair = createPrismThemePair(palette, PRISM_FANFARE_DARK_PALETTE);
+  const enReveCss = emitThemePairCSS(pair, { ...options, colorScheme: undefined });
   const tokens = palette.tokens ?? {};
+  const darkTokens = PRISM_FANFARE_DARK_PALETTE.tokens ?? {};
 
   const pink = tokens['--onpu-pink'] ?? '#F54EA2';
   const pinkStrong = tokens['--onpu-pink-strong'] ?? tokens['--onpu-coral-strong'] ?? '#C41D72';
@@ -84,6 +154,7 @@ export function emitPrismThemeCSS(
 
   const extraTokens = palette.tokens
     ? Object.entries(palette.tokens)
+        .filter(([key]) => !key.startsWith('--en-'))
         .map(([key, value]) => `  ${key}: ${value};`)
         .join('\n')
     : '';
@@ -91,6 +162,8 @@ export function emitPrismThemeCSS(
   const onpuSemanticCss = `
 :root {
   --onpu-paper: ${palette.stagePaper};
+  /* Engraved music-stand paper stays warm ivory in dark mode for crisp notation contrast */
+  --onpu-score-paper: #FFFBF4;
   --onpu-coral: ${palette.primary};
   --onpu-coral-strong: ${pinkStrong};
   --onpu-coral-soft: rgba(245, 78, 162, 0.13);
@@ -160,6 +233,50 @@ export function emitPrismThemeCSS(
   --onpu-font-sans: 'Zen Maru Gothic', 'Hiragino Kaku Gothic ProN', 'BIZ UDPGothic', 'Noto Sans JP', system-ui, -apple-system, sans-serif;
   --onpu-font-display: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Rounded Mplus 1c', system-ui, sans-serif;
 ${extraTokens}
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --onpu-paper: ${PRISM_FANFARE_DARK_PALETTE.stagePaper};
+    --onpu-coral: ${PRISM_FANFARE_DARK_PALETTE.primary};
+    --onpu-coral-strong: ${darkTokens['--onpu-coral-strong'] ?? '#FF7CC0'};
+    --onpu-coral-soft: rgba(255, 108, 183, 0.2);
+    --onpu-pink: ${darkTokens['--onpu-pink'] ?? '#FF6CB7'};
+    --onpu-pink-strong: ${darkTokens['--onpu-pink-strong'] ?? '#FF7CC0'};
+    --onpu-pink-soft: rgba(255, 108, 183, 0.2);
+    --onpu-orchid: ${darkTokens['--onpu-orchid'] ?? '#A97FFF'};
+    --onpu-orchid-strong: ${darkTokens['--onpu-orchid-strong'] ?? '#C3A6FF'};
+    --onpu-orchid-soft: rgba(169, 127, 255, 0.22);
+    --onpu-sky: ${PRISM_FANFARE_DARK_PALETTE.secondary};
+    --onpu-sky-strong: ${darkTokens['--onpu-sky-strong'] ?? '#5ED8FA'};
+    --onpu-sky-soft: rgba(77, 210, 247, 0.2);
+    --onpu-cyan: ${darkTokens['--onpu-cyan'] ?? '#4DD2F7'};
+    --onpu-cyan-strong: ${darkTokens['--onpu-cyan-strong'] ?? '#5ED8FA'};
+    --onpu-gold: ${PRISM_FANFARE_DARK_PALETTE.accent};
+    --onpu-gold-rim: ${darkTokens['--onpu-gold-rim'] ?? '#E8AE2E'};
+    --onpu-gold-strong: ${darkTokens['--onpu-gold-strong'] ?? '#FFD873'};
+    --onpu-gold-soft: rgba(255, 209, 92, 0.2);
+    --onpu-mint: ${darkTokens['--onpu-mint'] ?? '#3CD69A'};
+    --onpu-mint-strong: ${darkTokens['--onpu-mint-strong'] ?? '#5AE3AD'};
+    --onpu-mint-soft: rgba(60, 214, 154, 0.2);
+    --onpu-ink: ${PRISM_FANFARE_DARK_PALETTE.ink};
+    --onpu-ink-muted: ${PRISM_FANFARE_DARK_PALETTE.mutedInk};
+    --onpu-surface: ${PRISM_FANFARE_DARK_PALETTE.surface};
+    --onpu-border: ${PRISM_FANFARE_DARK_PALETTE.border};
+    --onpu-brick-lavender: #221734;
+    --onpu-brick-buttercream: #281D38;
+    --onpu-lace-pink: #38224A;
+    --onpu-shadow-sm: 0 2px 6px rgba(5, 2, 12, 0.45), 0 4px 12px rgba(5, 2, 12, 0.35);
+    --onpu-shadow-md: 0 4px 10px rgba(5, 2, 12, 0.5), 0 12px 28px rgba(142, 86, 242, 0.22);
+    --onpu-shadow-lg: 0 8px 18px rgba(5, 2, 12, 0.55), 0 24px 48px rgba(169, 127, 255, 0.28);
+    --onpu-sticker-shadow:
+      0 2px 0 #1A1228,
+      0 -2px 0 #1A1228,
+      2px 0 0 #1A1228,
+      -2px 0 0 #1A1228,
+      0 5px 14px rgba(255, 108, 183, 0.35);
+  }
 }
 
 .onpu-sticker-heading {

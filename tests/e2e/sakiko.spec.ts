@@ -1568,8 +1568,10 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     for (const id of ['volume-playback', 'volume-backing', 'volume-metronome', 'volume-sfx']) {
       await expect(page.locator(`[data-testid="${id}"]`)).toBeVisible();
     }
-    await page.locator('[data-testid="volume-metronome"]').fill('60');
-    await expect(mixer).toContainText('60%');
+    const metroSlider = page.locator('[data-testid="volume-metronome"]');
+    await metroSlider.locator('input[type="range"]').fill('60');
+    await metroSlider.locator('input[type="range"]').dispatchEvent('change');
+    await expect(metroSlider).toHaveAttribute('value-text', '60%');
 
     const settingsNoOverflow = await page.evaluate(() => {
       const shell = document.querySelector('onpu-app-shell');
@@ -1797,6 +1799,42 @@ test.describe('Stage Concept Intro Modal', () => {
     await expect(stageIntro).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(stageIntro).toHaveCount(0);
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
+});
+
+test.describe('OS-Preference Dark Theme', () => {
+  test('applies En Reve paired dark tokens via prefers-color-scheme: dark while keeping score paper ivory', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+    await page.addInitScript(() => {
+      window.localStorage.setItem('sakiko-onpu-intro-seen', 'true');
+    });
+    await page.emulateMedia({ colorScheme: 'dark' });
+
+    await page.goto('/?lang=en');
+    await waitForHydratedScore(page, 'map-score-preview');
+
+    const tokens = await page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      return {
+        onpuPaper: style.getPropertyValue('--onpu-paper').trim().toUpperCase(),
+        onpuScorePaper: style.getPropertyValue('--onpu-score-paper').trim().toUpperCase(),
+        colorScheme: style.colorScheme,
+      };
+    });
+
+    expect(tokens.onpuPaper).toBe('#1A1228');
+    expect(tokens.onpuScorePaper).toBe('#FFFBF4');
+    expect(tokens.colorScheme).toContain('dark');
+
+    const axeResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(axeResults.violations).toEqual([]);
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
