@@ -90,14 +90,14 @@ export class OnpuMascotCoach extends LitElement {
       padding-block: 10px;
       padding-inline: 12px 14px;
       border-radius: 20px;
-      background: rgba(255, 251, 244, 0.97);
+      background: var(--onpu-surface, rgba(255, 251, 244, 0.97));
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       border: 2px solid var(--onpu-gold-rim, #d49514);
       box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.95),
-        0 12px 32px rgba(45, 22, 58, 0.18),
-        0 2px 8px rgba(45, 22, 58, 0.1);
+        inset 0 1px 0 rgba(255, 255, 255, 0.25),
+        0 12px 32px rgba(45, 22, 58, 0.28),
+        0 2px 8px rgba(45, 22, 58, 0.16);
       transform-origin: bottom right;
       animation: coach-float-in 200ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
     }
@@ -198,12 +198,14 @@ export class OnpuMascotCoach extends LitElement {
       padding-block: 12px 13px;
       padding-inline: 16px;
       border-radius: 20px;
-      background:
-        linear-gradient(180deg, #ffffff 0%, #fffbf4 100%);
+      background: var(
+        --onpu-card-gradient,
+        linear-gradient(180deg, #ffffff 0%, #fffbf4 100%)
+      );
       border: 2px solid var(--onpu-gold-rim, #d49514);
       box-shadow:
-        inset 0 2px 0 rgba(255, 255, 255, 0.95),
-        inset 0 0 0 3px rgba(255, 243, 196, 0.55),
+        inset 0 2px 0 rgba(255, 255, 255, 0.25),
+        inset 0 0 0 3px rgba(255, 243, 196, 0.22),
         0 4px 0 rgba(212, 149, 20, 0.24),
         var(--onpu-shadow-sm, 0 2px 4px rgba(61, 38, 56, 0.06));
     }
@@ -252,7 +254,7 @@ export class OnpuMascotCoach extends LitElement {
       left: -8px;
       transform: translateY(-50%);
       border-width: 6px 9px 6px 0;
-      border-color: transparent #fffdf9 transparent transparent;
+      border-color: transparent var(--onpu-surface, #fffdf9) transparent transparent;
     }
 
     .bubble-meta {
@@ -270,9 +272,9 @@ export class OnpuMascotCoach extends LitElement {
       padding-block: 2px;
       padding-inline: 9px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: #fff4fa;
-      border: 1px solid rgba(157, 23, 77, 0.3);
-      color: #9d174d;
+      background: var(--onpu-pink-soft, #fff4fa);
+      border: 1px solid rgba(196, 29, 114, 0.35);
+      color: var(--onpu-pink-strong, #9d174d);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.74rem;
       font-weight: 800;
@@ -287,7 +289,7 @@ export class OnpuMascotCoach extends LitElement {
       border-radius: var(--onpu-radius-pill, 9999px);
       background-color: #fff4b8;
       background-image: var(--onpu-rainbow-pill, linear-gradient(90deg, #ffe44d 0%, #7cefd4 34%, #82b6ff 67%, #ff72b6 100%));
-      color: var(--onpu-ink, #3d2638);
+      color: var(--onpu-ink-on-rainbow, #3d2638);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.72rem;
       font-weight: 800;
@@ -303,7 +305,7 @@ export class OnpuMascotCoach extends LitElement {
       padding: 0;
       border-radius: 50%;
       border: 1.5px solid rgba(212, 149, 20, 0.36);
-      background: #ffffff;
+      background: var(--onpu-pill-bg, #ffffff);
       color: var(--onpu-ink-muted, #6b5066);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 1.05rem;

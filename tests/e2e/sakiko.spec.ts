@@ -1823,18 +1823,47 @@ test.describe('OS-Preference Dark Theme', () => {
       return {
         onpuPaper: style.getPropertyValue('--onpu-paper').trim().toUpperCase(),
         onpuScorePaper: style.getPropertyValue('--onpu-score-paper').trim().toUpperCase(),
+        inkOnRainbow: style.getPropertyValue('--onpu-ink-on-rainbow').trim().toUpperCase(),
         colorScheme: style.colorScheme,
       };
     });
 
     expect(tokens.onpuPaper).toBe('#1A1228');
     expect(tokens.onpuScorePaper).toBe('#FFFBF4');
+    expect(tokens.inkOnRainbow).toBe('#3D2638');
     expect(tokens.colorScheme).toContain('dark');
 
-    const axeResults = await new AxeBuilder({ page })
+    // 1. Quest Map (includes world cards, spotlight card, floating Pipon, rainbow badges)
+    const mapAxe = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
-    expect(axeResults.violations).toEqual([]);
+    expect(mapAxe.violations, 'Quest Map dark mode contrast').toEqual([]);
+
+    // 2. Stage Arena (includes stage banner, ivory score paper, rhythm pad, floating Pipon)
+    await page.locator('[data-testid="map-play-cta"]').click();
+    await waitForHydratedScore(page, 'score-stage');
+    const stageIntro = page.locator('[data-testid="stage-intro-modal"]');
+    if ((await stageIntro.count()) > 0) {
+      await stageIntro.locator('[data-testid="stage-intro-start"]').click();
+    }
+    const stageAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(stageAxe.violations, 'Stage Arena dark mode contrast').toEqual([]);
+
+    // 3. Return to Map -> Clap Dojo & Prism Album
+    await page.locator('[data-testid="back-to-map-button"]').click();
+    await page.locator('#tab-rhythm-studio').click();
+    const dojoAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(dojoAxe.violations, 'Clap Dojo dark mode contrast').toEqual([]);
+
+    await page.locator('#tab-album').click();
+    const albumAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(albumAxe.violations, 'Prism Album dark mode contrast').toEqual([]);
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);

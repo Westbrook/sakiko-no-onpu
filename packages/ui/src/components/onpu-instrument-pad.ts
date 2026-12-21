@@ -74,7 +74,10 @@ export class OnpuInstrumentPad extends LitElement {
       padding: 14px 16px;
       border-radius: var(--onpu-radius-lg, 24px);
       border: 2px solid var(--onpu-border, #f2d8e6);
-      background: linear-gradient(180deg, #ffffff 0%, var(--onpu-paper, #fffbf4) 100%);
+      background: var(
+        --onpu-card-gradient,
+        linear-gradient(180deg, #ffffff 0%, var(--onpu-paper, #fffbf4) 100%)
+      );
       box-shadow: var(--onpu-shadow-sm);
       color: var(--onpu-ink, #3d2638);
       overflow: hidden;

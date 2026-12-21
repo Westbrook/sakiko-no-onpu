@@ -28,7 +28,7 @@ export class OnpuIntroModal extends LitElement {
   static override styles = css`
     :host {
       display: block;
-      color: var(--onpu-ink, #3d2638);
+      color: var(--onpu-ink-on-light, #3d2638);
       font-family: var(--onpu-font-sans, 'Zen Maru Gothic', system-ui, sans-serif);
     }
 

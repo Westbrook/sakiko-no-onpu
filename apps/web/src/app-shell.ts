@@ -685,7 +685,7 @@ export class OnpuAppShell extends LitElement {
       padding: 1px 8px;
       border-radius: var(--onpu-radius-pill, 9999px);
       background: var(--onpu-rainbow-pill);
-      color: var(--onpu-ink, #3d2638);
+      color: var(--onpu-ink-on-rainbow, #3d2638);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.66rem;
       font-weight: 900;
@@ -711,7 +711,7 @@ export class OnpuAppShell extends LitElement {
       min-height: 32px;
       padding: 3px 10px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: #ffffff;
+      background: var(--onpu-pill-bg, #ffffff);
       border: 1.5px solid var(--onpu-border, #f2d8e6);
       box-shadow: 0 2px 0 rgba(105, 48, 195, 0.12);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
@@ -1066,15 +1066,15 @@ export class OnpuAppShell extends LitElement {
     }
 
     .candy-btn-ghost {
-      background-color: #ffffff;
-      background-image: linear-gradient(180deg, #ffffff 0%, #fdf6fc 100%);
+      background-color: var(--onpu-pill-bg, #ffffff);
+      background-image: var(--onpu-card-gradient, linear-gradient(180deg, #ffffff 0%, #fdf6fc 100%));
       color: var(--onpu-ink, #3d2638);
       border-color: var(--onpu-border, #f2d8e6);
-      box-shadow: 0 4px 0 #e2c7da;
+      box-shadow: 0 4px 0 rgba(142, 86, 242, 0.22);
     }
 
     .candy-btn-ghost:active:not(:disabled) {
-      box-shadow: 0 1px 0 #e2c7da;
+      box-shadow: 0 1px 0 rgba(142, 86, 242, 0.22);
     }
 
     .candy-btn-hero {
@@ -1125,11 +1125,11 @@ export class OnpuAppShell extends LitElement {
       border-radius: 24px;
       border: 2.5px solid var(--onpu-gold-rim, #d49514);
       background:
-        radial-gradient(circle at 92% 8%, rgba(245, 78, 162, 0.12) 0%, transparent 40%),
-        radial-gradient(circle at 10% 92%, rgba(22, 184, 229, 0.12) 0%, transparent 42%),
-        var(--onpu-paper, #fffbf4);
+        radial-gradient(circle at 92% 8%, rgba(245, 78, 162, 0.14) 0%, transparent 40%),
+        radial-gradient(circle at 10% 92%, rgba(22, 184, 229, 0.14) 0%, transparent 42%),
+        var(--onpu-surface, #fffbf4);
       box-shadow:
-        inset 0 0 0 3px #ffffff,
+        inset 0 0 0 3px rgba(255, 255, 255, 0.18),
         inset 0 0 0 4.5px rgba(212, 149, 20, 0.35),
         var(--onpu-shadow-md);
       overflow: hidden;
@@ -1160,7 +1160,7 @@ export class OnpuAppShell extends LitElement {
       padding: 3px 11px;
       border-radius: var(--onpu-radius-pill, 9999px);
       background: var(--onpu-rainbow-pill);
-      color: var(--onpu-ink, #3d2638);
+      color: var(--onpu-ink-on-rainbow, #3d2638);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.74rem;
       font-weight: 900;
@@ -1175,7 +1175,7 @@ export class OnpuAppShell extends LitElement {
       font-size: 0.76rem;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
-      color: #7c5200;
+      color: var(--onpu-gold-strong, #7c5200);
       padding: 3px 10px;
       border-radius: var(--onpu-radius-pill, 9999px);
       background: var(--onpu-brick-buttercream, #fff8e6);
@@ -1245,7 +1245,7 @@ export class OnpuAppShell extends LitElement {
       padding: 6px 14px;
       border-radius: var(--onpu-radius-pill, 9999px);
       border: 1.5px solid var(--onpu-border, #f2d8e6);
-      background: #ffffff;
+      background: var(--onpu-pill-bg, #ffffff);
       color: var(--onpu-ink, #3d2638);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.84rem;
@@ -1301,7 +1301,7 @@ export class OnpuAppShell extends LitElement {
       border-radius: var(--onpu-radius-pill, 9999px);
       background-color: #fff4b8;
       background-image: var(--onpu-rainbow-pill);
-      color: var(--onpu-ink, #3d2638);
+      color: var(--onpu-ink-on-rainbow, #3d2638);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.94rem;
       font-weight: 900;
@@ -1323,7 +1323,7 @@ export class OnpuAppShell extends LitElement {
       padding: 4px 6px;
       border-radius: var(--onpu-radius-pill, 9999px);
       background: var(--onpu-brick-lavender, #f7f1ff);
-      border: 1.5px solid #e4d4f8;
+      border: 1.5px solid var(--onpu-border, #e4d4f8);
     }
 
     .stage-gem-btn {
@@ -1382,8 +1382,8 @@ export class OnpuAppShell extends LitElement {
       min-height: 38px;
       padding: 5px 14px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: #f7f1ff;
-      border: 2px solid #d9c4f7;
+      background: var(--onpu-brick-lavender, #f7f1ff);
+      border: 2px solid var(--onpu-border, #d9c4f7);
       color: var(--onpu-orchid-strong, #6930c3);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.86rem;
@@ -2123,7 +2123,7 @@ export class OnpuAppShell extends LitElement {
       gap: 10px;
       padding: 12px 16px;
       border-radius: 16px;
-      background: #ffffff;
+      background: var(--onpu-surface, #ffffff);
       border: 1.5px solid var(--onpu-border, #f2d8e6);
       box-shadow: var(--onpu-shadow-sm);
     }
@@ -2907,6 +2907,41 @@ export class OnpuAppShell extends LitElement {
         background: #3c1f40;
         border-color: #ff7cc0;
         color: #ffd6ec;
+      }
+
+      .stage-guide-pill {
+        background: #1a3347;
+        border-color: #4dd2f7;
+        color: #b7f0ff;
+        box-shadow: 0 2px 0 rgba(5, 2, 12, 0.45);
+      }
+
+      .candy-play-deck,
+      .notebook-card,
+      .fluency-card,
+      .emblem-card,
+      .emblem-tile,
+      .keepsake-card,
+      .keepsake-shell,
+      .keepsake-charm,
+      .trophy-stat,
+      .etude-card,
+      .world-album-card,
+      .list-row {
+        background: var(--onpu-card-gradient);
+        border-color: var(--onpu-border, #493663);
+        color: var(--onpu-ink, #f7eeff);
+      }
+
+      .chapter-star-badge {
+        background: #342818;
+        border-color: #e8ae2e;
+        color: #ffe394;
+      }
+
+      .emblem-tile[data-locked='true'] {
+        background: var(--onpu-surface-soft, #221734);
+        border-color: var(--onpu-border, #493663);
       }
     }
 

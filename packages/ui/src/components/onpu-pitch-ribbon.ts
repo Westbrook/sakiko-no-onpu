@@ -71,7 +71,10 @@ export class OnpuPitchRibbon extends LitElement {
       padding-inline: 20px;
       border-radius: var(--onpu-radius-lg, 26px);
       border: 2.5px solid var(--onpu-gold-rim, #d49514);
-      background: linear-gradient(180deg, #ffffff 0%, var(--onpu-paper, #fffbf4) 100%);
+      background: var(
+        --onpu-card-gradient,
+        linear-gradient(180deg, #ffffff 0%, var(--onpu-paper, #fffbf4) 100%)
+      );
       box-shadow:
         inset 0 0 0 3px #ffffff,
         inset 0 0 0 4.5px rgba(212, 149, 20, 0.32),

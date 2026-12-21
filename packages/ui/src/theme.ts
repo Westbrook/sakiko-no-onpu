@@ -187,7 +187,13 @@ export function emitPrismThemeCSS(
   --onpu-mint-soft: rgba(25, 184, 122, 0.15);
   --onpu-ink: ${palette.ink};
   --onpu-ink-muted: ${palette.mutedInk};
+  --onpu-ink-on-light: #3D2638;
+  --onpu-ink-on-rainbow: #3D2638;
   --onpu-surface: ${palette.surface};
+  --onpu-surface-elevated: #FFFFFF;
+  --onpu-surface-soft: #FFF6FC;
+  --onpu-card-gradient: linear-gradient(180deg, #FFFFFF 0%, #FFF8FC 62%, #F9F2FF 100%);
+  --onpu-pill-bg: #FFFFFF;
   --onpu-border: ${palette.border};
 
   /* Precure candy, prism, metallic gold & cosmos surfaces */
@@ -262,7 +268,13 @@ ${extraTokens}
     --onpu-mint-soft: rgba(60, 214, 154, 0.2);
     --onpu-ink: ${PRISM_FANFARE_DARK_PALETTE.ink};
     --onpu-ink-muted: ${PRISM_FANFARE_DARK_PALETTE.mutedInk};
+    --onpu-ink-on-light: #3D2638;
+    --onpu-ink-on-rainbow: #3D2638;
     --onpu-surface: ${PRISM_FANFARE_DARK_PALETTE.surface};
+    --onpu-surface-elevated: #2E2144;
+    --onpu-surface-soft: #221734;
+    --onpu-card-gradient: linear-gradient(180deg, #2C1F40 0%, #241935 62%, #1E1430 100%);
+    --onpu-pill-bg: #2E2144;
     --onpu-border: ${PRISM_FANFARE_DARK_PALETTE.border};
     --onpu-brick-lavender: #221734;
     --onpu-brick-buttercream: #281D38;

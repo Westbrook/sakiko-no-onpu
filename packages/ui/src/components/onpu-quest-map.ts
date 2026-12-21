@@ -116,7 +116,10 @@ export class OnpuQuestMap extends LitElement {
       padding-inline: 10px;
       border-radius: 18px;
       border: 2px solid var(--onpu-border, #f2d8e6);
-      background: linear-gradient(180deg, #ffffff 0%, #fffbf4 100%);
+      background: var(
+        --onpu-card-gradient,
+        linear-gradient(180deg, #ffffff 0%, #fffbf4 100%)
+      );
       box-shadow:
         0 4px 0 rgba(212, 149, 20, 0.22),
         var(--onpu-shadow-sm, 0 2px 4px rgba(61, 38, 56, 0.06));
@@ -151,9 +154,12 @@ export class OnpuQuestMap extends LitElement {
 
     .world-card[aria-pressed='true'] {
       border-color: var(--onpu-gold-rim, #d49514);
-      background: linear-gradient(180deg, #ffffff 0%, #fff7ec 100%);
+      background: var(
+        --onpu-card-gradient,
+        linear-gradient(180deg, #ffffff 0%, #fff7ec 100%)
+      );
       box-shadow:
-        inset 0 0 0 2px #ffffff,
+        inset 0 0 0 2px rgba(255, 255, 255, 0.2),
         inset 0 0 0 3.5px rgba(242, 183, 41, 0.42),
         0 4px 0 #d49514,
         var(--onpu-shadow-md, 0 3px 6px rgba(61, 38, 56, 0.07), 0 10px 24px rgba(196, 29, 114, 0.1));
@@ -183,15 +189,15 @@ export class OnpuQuestMap extends LitElement {
     .world-card[data-locked='true'],
     .world-card:disabled {
       cursor: not-allowed;
-      border-color: #dfd4ea;
-      background: linear-gradient(180deg, #f7f3fb 0%, #eee7f6 100%);
+      border-color: var(--onpu-border, #dfd4ea);
+      background: var(--onpu-surface-soft, linear-gradient(180deg, #f7f3fb 0%, #eee7f6 100%));
       box-shadow: 0 3px 0 rgba(130, 108, 155, 0.16);
-      opacity: 0.86;
+      opacity: 0.88;
     }
 
     .world-card[data-locked='true']::before,
     .world-card:disabled::before {
-      background: linear-gradient(90deg, #d7c9e6 0%, #c8b8da 100%);
+      background: linear-gradient(90deg, #a796bc 0%, #8b78a3 100%);
     }
 
     .world-card[data-locked='true'] onpu-prism-emblem {
@@ -204,8 +210,8 @@ export class OnpuQuestMap extends LitElement {
       gap: 3px;
       padding: 2px 7px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: #e6dcf0;
-      color: #5d4772;
+      background: var(--onpu-orchid-soft, #e6dcf0);
+      color: var(--onpu-ink, #5d4772);
       font-size: 0.7rem;
       font-weight: 800;
       white-space: nowrap;
@@ -214,7 +220,7 @@ export class OnpuQuestMap extends LitElement {
     .world-unlock-hint {
       font-size: 0.69rem;
       font-weight: 700;
-      color: #6a537f;
+      color: var(--onpu-ink-muted, #6a537f);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -372,7 +378,7 @@ export class OnpuQuestMap extends LitElement {
         --onpu-rainbow-pill,
         linear-gradient(90deg, #ffe44d 0%, #7cefd4 34%, #82b6ff 67%, #ff72b6 100%)
       );
-      color: var(--onpu-ink, #3d2638);
+      color: var(--onpu-ink-on-rainbow, #3d2638);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.74rem;
       font-weight: 800;

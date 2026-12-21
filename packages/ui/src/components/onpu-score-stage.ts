@@ -449,7 +449,7 @@ export class OnpuScoreStage extends LitElement {
         inset 0 0 0 3px var(--onpu-score-paper, #fffbf4),
         inset 0 0 0 4.5px rgba(212, 149, 20, 0.38),
         var(--onpu-shadow-md, 0 3px 6px rgba(61, 38, 56, 0.07), 0 10px 24px rgba(196, 29, 114, 0.1));
-      color: var(--onpu-ink, #3d2638);
+      color: var(--onpu-ink-on-light, #3d2638);
       overflow: hidden;
     }
 

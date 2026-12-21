@@ -88,8 +88,11 @@ export class OnpuRhythmPad extends LitElement {
       padding-inline: 22px;
       border-radius: var(--onpu-radius-lg, 26px);
       border: 2.5px solid #e7b9d2;
-      background-color: #ffffff;
-      background-image: linear-gradient(180deg, #ffffff 0%, #fff4fa 65%, #fce4f2 100%);
+      background-color: var(--onpu-surface, #ffffff);
+      background-image: var(
+        --onpu-card-gradient,
+        linear-gradient(180deg, #ffffff 0%, #fff4fa 65%, #fce4f2 100%)
+      );
       box-shadow:
         inset 0 2px 0 rgba(255, 255, 255, 0.92),
         0 6px 0 #d59aba,
