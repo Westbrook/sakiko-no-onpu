@@ -190,15 +190,12 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     expect(localeToggle ? getAttr(localeToggle, 'label') : undefined).toBe('');
     expect(localeToggle ? getAttr(localeToggle, 'aria-label') : undefined).toBe('言語切替');
 
-    // Japanese locale includes the Furigana toggle
-    const jaToggleButtons = findElements(appShells[0] as AstNode, 'en-toggle-button');
-    expect(jaToggleButtons.some((el) => getAttr(el, 'data-testid') === 'furigana-toggle')).toBe(
-      true,
-    );
-
-    // Settings dialog & Prism Album deep-link buttons
+    // Japanese locale includes the Furigana toggle (now an en-switch inside Settings)
     const settingSwitches = findElements(appShells[0] as AstNode, 'en-switch');
     const switchIds = settingSwitches.map((el) => getAttr(el, 'data-testid'));
+    expect(switchIds).toContain('furigana-toggle');
+
+    // Settings dialog & Prism Album deep-link buttons
     expect(switchIds).toContain('setting-fingerings');
     expect(switchIds).toContain('setting-counting');
     expect(switchIds).toContain('setting-playhead');

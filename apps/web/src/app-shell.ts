@@ -35,7 +35,6 @@ import {
   type OnpuReviewHearMeasureDetail,
   type OnpuReviewSelectEventDetail,
   type OnpuRhythmPad,
-  type OnpuValvesChangeDetail,
   type PracticeStore,
   resolvePrintedEventEvaluation,
   type ScopeFilter,
@@ -514,7 +513,9 @@ export class OnpuAppShell extends LitElement {
     }
 
     .app-frame {
-      min-height: 100dvh;
+      height: 100dvh;
+      max-height: 100dvh;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
       padding-top: env(safe-area-inset-top, 0px);
@@ -890,17 +891,25 @@ export class OnpuAppShell extends LitElement {
      * ============================================================ */
     .main-shell {
       flex: 1;
+      min-height: 0;
       width: 100%;
       max-width: 1200px;
       margin-inline: auto;
-      padding-block: 10px 24px;
-      padding-inline: 16px;
+      padding-block: 8px 10px;
+      padding-inline: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
 
     .nav-tabs {
+      flex: 1;
+      min-height: 0;
       width: 100%;
       max-width: 100%;
-      display: block;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
       --en-tab-selected-background: #c41d72;
       --en-tab-selected-color: #ffffff;
       --en-tab-indicator-color: #f2b729;
@@ -908,6 +917,14 @@ export class OnpuAppShell extends LitElement {
       --en-tab-hover-color: #c41d72;
       --en-tab-pressed-scale: 0.96;
       --en-color-line: #f2d8e6;
+    }
+
+    .nav-tabs en-tab-panel {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-bottom: 12px;
     }
 
     .nav-tabs en-tab {
@@ -2325,52 +2342,108 @@ export class OnpuAppShell extends LitElement {
      * ============================================================ */
     .game-arena-shell {
       flex: 1;
+      min-height: 0;
       width: 100%;
-      max-width: 1180px;
-      min-height: calc(100dvh - 68px);
+      max-width: 1240px;
       margin-inline: auto;
-      padding: 6px 14px 14px;
-      display: flex;
-      flex-direction: column;
+      padding: 6px 12px 10px;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
       gap: 8px;
       min-width: 0;
+      overflow: hidden;
     }
 
     .arena-stage-center {
-      flex: 1;
+      min-height: 0;
       width: 100%;
       display: flex;
       flex-direction: column;
       justify-content: safe center;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       min-width: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     .arena-stage-center > onpu-score-stage,
+    .arena-stage-center > .game-play-deck,
     .arena-stage-center > .candy-play-deck,
     .arena-stage-center > .modality-deck {
       width: 100%;
+      flex: 0 0 auto;
+    }
+
+    .arena-stage-center > onpu-score-stage {
+      animation: onpu-hud-reveal 260ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
     }
 
     .game-arena-header {
       display: grid;
-      grid-template-columns: auto minmax(180px, 1fr) auto;
+      grid-template-columns: auto minmax(140px, 1fr) auto;
       align-items: center;
-      gap: 8px 12px;
-      padding: 6px 12px;
+      gap: 6px 10px;
+      padding: 6px 10px;
       border-radius: 18px;
       border: 2px solid var(--onpu-gold-rim, #d49514);
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(252, 246, 255, 0.96) 100%);
+      background: var(
+        --onpu-card-gradient,
+        linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(252, 246, 255, 0.96) 100%)
+      );
       box-shadow:
-        inset 0 0 0 2px #ffffff,
-        0 4px 14px rgba(105, 48, 195, 0.1);
+        inset 0 0 0 2px rgba(255, 255, 255, 0.16),
+        0 4px 14px rgba(105, 48, 195, 0.14);
+      animation: onpu-hud-part-top 240ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
     }
 
     @media (max-width: 860px) {
       .game-arena-header {
         grid-template-columns: 1fr;
-        gap: 8px;
+        gap: 6px;
+        padding: 6px 8px;
+      }
+    }
+
+    @keyframes onpu-hud-part-top {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes onpu-hud-part-bottom {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes onpu-hud-reveal {
+      from {
+        opacity: 0;
+        transform: scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .arena-stage-center > onpu-score-stage,
+      .game-arena-header,
+      .game-play-deck,
+      .pipon-float-layer {
+        animation: none;
       }
     }
 
@@ -2498,11 +2571,12 @@ export class OnpuAppShell extends LitElement {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      padding: 10px 14px;
+      padding: 8px 12px;
       border-radius: 20px;
-      background: linear-gradient(180deg, #ffffff 0%, #fff8fc 100%);
+      background: var(--onpu-card-gradient, linear-gradient(180deg, #ffffff 0%, #fff8fc 100%));
       border: 2px solid var(--onpu-border, #f2d8e6);
       box-shadow: var(--onpu-shadow-sm);
+      animation: onpu-hud-part-bottom 240ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
     }
 
     .game-play-row {
@@ -2569,7 +2643,7 @@ export class OnpuAppShell extends LitElement {
       height: 28px;
       border-radius: 50%;
       border: 1.5px solid rgba(212, 149, 20, 0.45);
-      background: #ffffff;
+      background: var(--onpu-pill-bg, #ffffff);
       color: var(--onpu-ink, #3d2638);
       font-weight: 900;
       font-size: 0.9rem;
@@ -2752,20 +2826,14 @@ export class OnpuAppShell extends LitElement {
       z-index: 35;
       pointer-events: none;
       max-width: min(340px, calc(100vw - 24px));
+      animation: onpu-hud-part-bottom 220ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
     }
 
     @media (max-width: 680px) {
       .pipon-float-layer {
-        position: static;
-        inset: auto;
-        width: 100%;
-        max-width: none;
-        margin-inline: auto;
-        padding-inline: 12px;
-        padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-        pointer-events: auto;
-        display: flex;
-        justify-content: flex-end;
+        inset-block-end: calc(12px + env(safe-area-inset-bottom, 0px));
+        inset-inline-end: 12px;
+        max-width: min(310px, calc(100vw - 24px));
       }
     }
 
@@ -4111,17 +4179,6 @@ export class OnpuAppShell extends LitElement {
     this.scrollToTop();
   }
 
-  private handleValvesChange(e: CustomEvent<OnpuValvesChangeDetail>): void {
-    this.pressedValves = e.detail.valves;
-    if (this.previewSoundEnabled && e.detail.writtenMidi !== null) {
-      void this.engine.playMutedPreview(
-        e.detail.writtenMidi,
-        this.store.concertPitchHz.get(),
-        this.store.instrument.get(),
-      );
-    }
-  }
-
   private triggerInstrumentTap(writtenMidi: number): void {
     const isTakeActive =
       this.telemetry.phase === 'recording' || this.telemetry.phase === 'counting-in';
@@ -4450,50 +4507,18 @@ export class OnpuAppShell extends LitElement {
           </div>
 
           <div class="header-controls">
-            ${
-              locale === 'ja'
-                ? html`
-                  <en-toggle-button
-                    data-testid="furigana-toggle"
-                    variant="secondary"
-                    .pressed=${furigana}
-                    @en-change=${this.handleFuriganaToggle}
-                  >
-                    ふりがな
-                  </en-toggle-button>
-                `
-                : nothing
-            }
-
-            <en-segmented-control
-              class="lang-toggle compact-segmented"
-              data-testid="locale-toggle"
-              label=""
-              aria-label=${locale === 'ja' ? '言語切替' : 'Language'}
-              .value=${locale}
-              @en-change=${this.handleLocaleChange}
-            >
-              <en-segmented-item value="ja">日本語</en-segmented-item>
-              <en-segmented-item value="en">EN</en-segmented-item>
-            </en-segmented-control>
-
             <en-button
-              class="settings-btn"
+              class="settings-btn settings-icon-btn"
               data-testid="settings-button"
               variant="ghost"
+              icon-only
+              aria-label=${locale === 'ja' ? 'せってい' : 'Settings'}
               @click=${() => {
                 this.settingsOpen = true;
                 this.playUiPop();
               }}
             >
-              <span class="settings-trigger">
-                ${this.renderGearSvg(15)}
-                <span class="label-sizer">
-                  <span>${locale === 'ja' ? 'せってい' : 'Settings'}</span>
-                  <span class="sizer-ghost" aria-hidden="true">せってい</span>
-                  <span class="sizer-ghost" aria-hidden="true">Settings</span>
-                </span>
-              </span>
+              ${this.renderGearSvg(18)}
             </en-button>
           </div>
         </div>
@@ -5219,12 +5244,11 @@ export class OnpuAppShell extends LitElement {
         <section
           class="modality-deck"
           data-split=${
-            !showReviewBar &&
-            modality === 'trumpet-mic' &&
-            (instrument !== 'trumpet' || effectiveShowFingerings)
+            !showReviewBar && modality === 'trumpet-mic' && instrument !== 'trumpet'
               ? 'true'
               : 'false'
           }
+          data-instrument-track=${!showReviewBar && modality === 'trumpet-mic' ? 'true' : 'false'}
         >
           ${
             showReviewBar && reviewTake
@@ -5291,20 +5315,7 @@ export class OnpuAppShell extends LitElement {
 
                     ${
                       instrument === 'trumpet'
-                        ? effectiveShowFingerings
-                          ? html`
-                            <onpu-trumpet-valves
-                              data-testid="trumpet-valves"
-                              .locale=${locale}
-                              .pressedValves=${this.pressedValves}
-                              .targetMidi=${this.telemetry.targetWrittenMidi}
-                              .showConcertBadge=${showConcertBadge}
-                              .showFingerings=${effectiveShowFingerings}
-                              .concertPitchHz=${concertPitchHz}
-                              @onpu-valves-change=${this.handleValvesChange}
-                            ></onpu-trumpet-valves>
-                          `
-                          : nothing
+                        ? nothing
                         : html`
                           <onpu-instrument-pad
                             data-testid="instrument-pad"
@@ -6012,6 +6023,56 @@ export class OnpuAppShell extends LitElement {
         }}
       >
         <div class="settings-body">
+          <div class="setting-row">
+            <div class="setting-copy">
+              <div class="setting-label">
+                ${locale === 'ja' ? '言語 / Language' : 'Language'}
+              </div>
+              <div class="setting-desc">
+                ${
+                  locale === 'ja'
+                    ? '表示する言葉（日本語・英語）を切り替え'
+                    : 'Switch interface language between Japanese and English'
+                }
+              </div>
+            </div>
+            <div class="setting-control">
+              <en-segmented-control
+                class="lang-toggle compact-segmented"
+                data-testid="locale-toggle"
+                label=""
+                aria-label=${locale === 'ja' ? '言語切替' : 'Language'}
+                .value=${locale}
+                @en-change=${this.handleLocaleChange}
+              >
+                <en-segmented-item value="ja">日本語</en-segmented-item>
+                <en-segmented-item value="en">EN</en-segmented-item>
+              </en-segmented-control>
+            </div>
+          </div>
+
+          ${
+            locale === 'ja'
+              ? html`
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <div class="setting-label">ふりがな</div>
+                    <div class="setting-desc">漢字に読みがなを表示</div>
+                  </div>
+                  <div class="setting-control">
+                    <en-switch
+                      data-testid="furigana-toggle"
+                      .checked=${this.storeView.value.furiganaEnabled}
+                      @en-change=${this.handleFuriganaToggle}
+                    >
+                      ふりがな
+                    </en-switch>
+                  </div>
+                </div>
+              `
+              : nothing
+          }
+
           <div class="setting-row">
             <div class="setting-copy">
               <div class="setting-label">

@@ -367,11 +367,11 @@ export class OnpuVictoryCurtain extends LitElement {
       padding-block: 10px 12px;
       padding-inline: 14px;
       border-radius: 16px;
-      background: #ffffff;
+      background: var(--onpu-card-gradient, #ffffff);
       border: 2px solid var(--onpu-gold-rim, #d49514);
       box-shadow:
-        inset 0 0 0 3px #fffbf4,
-        inset 0 0 0 4.5px rgba(212, 149, 20, 0.3),
+        inset 0 0 0 2px rgba(255, 255, 255, 0.16),
+        inset 0 0 0 3.5px rgba(212, 149, 20, 0.28),
         var(--onpu-shadow-sm, 0 2px 4px rgba(61, 38, 56, 0.06));
     }
 
@@ -541,8 +541,11 @@ export class OnpuVictoryCurtain extends LitElement {
     }
 
     .candy-btn-pin {
-      background-color: #ffffff;
-      background-image: linear-gradient(180deg, #ffffff 0%, #fff6e6 100%);
+      background-color: var(--onpu-pill-bg, #ffffff);
+      background-image: var(
+        --onpu-card-gradient,
+        linear-gradient(180deg, #ffffff 0%, #fff6e6 100%)
+      );
       color: var(--onpu-ink, #3d2638);
       border: 2px solid var(--onpu-gold-rim, #d49514);
       box-shadow:
@@ -571,7 +574,10 @@ export class OnpuVictoryCurtain extends LitElement {
       gap: 6px;
       padding: 10px 12px;
       border-radius: 16px;
-      background: linear-gradient(180deg, #fffdf6 0%, #f9f2ff 100%);
+      background: var(
+        --onpu-surface-soft,
+        linear-gradient(180deg, #fffdf6 0%, #f9f2ff 100%)
+      );
       border: 1.5px solid rgba(142, 86, 242, 0.35);
     }
 
@@ -597,7 +603,7 @@ export class OnpuVictoryCurtain extends LitElement {
       padding: 5px 12px;
       border-radius: var(--onpu-radius-pill, 9999px);
       border: 1.5px solid var(--onpu-orchid, #8e56f2);
-      background: #ffffff;
+      background: var(--onpu-pill-bg, #ffffff);
       color: var(--onpu-ink, #3d2638);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.8rem;
@@ -610,7 +616,7 @@ export class OnpuVictoryCurtain extends LitElement {
     }
 
     .suggestion-chip-btn:hover {
-      background: #f5ecff;
+      background: var(--onpu-orchid-soft, #f5ecff);
       transform: translateY(-1px);
     }
 

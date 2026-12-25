@@ -175,6 +175,21 @@ export class OnpuPitchRibbon extends LitElement {
       overflow: hidden;
     }
 
+    @media (prefers-color-scheme: dark) {
+      .ribbon-card {
+        box-shadow:
+          inset 0 0 0 2px rgba(255, 255, 255, 0.14),
+          inset 0 0 0 3.5px rgba(212, 149, 20, 0.28),
+          var(--onpu-shadow-md);
+      }
+
+      .meter-track {
+        background: linear-gradient(180deg, #1b1229 0%, #261b38 100%);
+        border-color: #574175;
+        box-shadow: inset 0 2px 8px rgba(5, 2, 12, 0.45);
+      }
+    }
+
     .sweet-zone {
       position: absolute;
       inset-block: 0;

@@ -103,6 +103,16 @@ async function expectTranscriptHidden(
   }
 }
 
+async function dismissPiponIfMobile(page: Page): Promise<void> {
+  const vp = page.viewportSize();
+  if (!vp || vp.width > 680) return;
+  const dismissBtn = page.locator('[data-testid="pipon-float-layer"] button.dismiss-btn');
+  if ((await dismissBtn.count()) > 0 && (await dismissBtn.first().isVisible())) {
+    await dismissBtn.first().click();
+    await expect(page.locator('[data-testid="pipon-float-layer"]')).toHaveCount(0);
+  }
+}
+
 async function expectNoDialogHorizontalOverflow(page: Page, label: string): Promise<void> {
   const metrics = await page.evaluate(() => {
     const shell = document.querySelector('onpu-app-shell');
@@ -191,7 +201,15 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await waitForHydratedScore(page, 'map-score-preview');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    await expect(page.locator('[data-testid="settings-button"]')).toHaveAttribute(
+      'aria-label',
+      'せってい',
+    );
+    await page.locator('[data-testid="settings-button"]').click();
+    await expect(page.locator('[data-testid="settings-dialog"]')).toHaveAttribute('open', '');
     await expect(page.locator('[data-testid="furigana-toggle"]')).toBeVisible();
+    await page.locator('[data-testid="settings-dialog"] en-button[variant="primary"]').click();
+    await expect(page.locator('[data-testid="settings-dialog"] dialog')).not.toBeVisible();
 
     // Adventure HUD pills are visible with initial stats
     const hud = page.locator('[data-testid="adventure-hud"]');
@@ -276,11 +294,19 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await waitForHydratedScore(page, 'map-score-preview');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
-    await expect(page.locator('[data-testid="furigana-toggle"]')).toBeVisible();
+    await expect(page.locator('[data-testid="settings-button"]')).toHaveAttribute(
+      'aria-label',
+      'せってい',
+    );
 
     // Verify furigana <rt> elements are rendered in Japanese default mode
     const initialRtCount = await countVisibleRubyRt(page);
     expect(initialRtCount).toBeGreaterThan(0);
+
+    // Open Settings to access language & furigana controls
+    await page.locator('[data-testid="settings-button"]').click();
+    await expect(page.locator('[data-testid="settings-dialog"]')).toHaveAttribute('open', '');
+    await expect(page.locator('[data-testid="furigana-toggle"]')).toBeVisible();
 
     // Toggle furigana OFF
     await page.locator('[data-testid="furigana-toggle"]').click();
@@ -295,14 +321,20 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.locator('[data-testid="furigana-toggle"]')).toHaveCount(0);
     await expect(page.locator('h1.brand-title')).toContainText("Sakiko's Notes");
-    await expect(page.locator('[data-testid="settings-button"]')).toContainText('Settings');
+    await expect(page.locator('[data-testid="settings-button"]')).toHaveAttribute(
+      'aria-label',
+      'Settings',
+    );
     await expect(page.locator('[data-testid="map-play-cta"]')).toContainText('PLAY THIS STAGE!');
 
     // Switch locale back to JA -> furigana toggle reappears
     await page.locator('[data-testid="locale-toggle"] en-segmented-item[value="ja"]').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
     await expect(page.locator('[data-testid="furigana-toggle"]')).toBeVisible();
-    await expect(page.locator('[data-testid="settings-button"]')).toContainText('せってい');
+    await expect(page.locator('[data-testid="settings-button"]')).toHaveAttribute(
+      'aria-label',
+      'せってい',
+    );
     await expect(page.locator('[data-testid="map-play-cta"]')).toContainText(
       'このステージにちょうせん！',
     );
@@ -323,10 +355,12 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(page.locator('[data-testid="hud-streak"]')).toContainText('0日');
 
     // Launch Focused Game Arena via Stage Spotlight CTA
+    await dismissPiponIfMobile(page);
     await page.locator('[data-testid="map-play-cta"]').click();
     await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
     await expect(page.locator('[data-testid="main-tabs"]')).toHaveCount(0);
     await waitForHydratedScore(page, 'score-stage');
+    await dismissPiponIfMobile(page);
 
     const staffInfo = await readScoreStaffInfo(page, 'score-stage');
     expect(staffInfo.hasSvg).toBe(true);
@@ -479,16 +513,55 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(spotlightCoach).toBeVisible();
     await expect(stageCoach).toHaveCount(0);
 
-    // Floating Pipon must NOT block clicking map-play-cta -> enters Game Arena where floating stage Pipon appears
+    // On mobile, floating Pipon intentionally sits prominently over content until dismissed via ×
+    const isMobile = (page.viewportSize()?.width ?? 1440) <= 680;
+    if (isMobile) {
+      await spotlightCoach.locator('button.dismiss-btn').click();
+      await expect(spotlightCoach).toHaveCount(0);
+      await page.locator('[data-testid="settings-button"]').click();
+      const restoreDialog = page.locator('[data-testid="settings-dialog"]');
+      await expect(restoreDialog).toHaveAttribute('open', '');
+      await restoreDialog.locator('[data-testid="restore-pipon-tips"]').click();
+      await restoreDialog.locator('en-button[variant="primary"]', { hasText: 'Close' }).click();
+      await expect(restoreDialog.locator('dialog')).not.toBeVisible();
+      await expect(spotlightCoach).toBeVisible();
+      await spotlightCoach.locator('button.dismiss-btn').click();
+      await expect(spotlightCoach).toHaveCount(0);
+    }
+
+    // Clicking map-play-cta enters Game Arena where floating stage Pipon appears
     await page.locator('[data-testid="map-play-cta"]').click();
     await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
     await waitForHydratedScore(page, 'score-stage');
 
+    if (isMobile) {
+      await page.locator('[data-testid="settings-button"]').click();
+      const restoreDialog = page.locator('[data-testid="settings-dialog"]');
+      await expect(restoreDialog).toHaveAttribute('open', '');
+      await restoreDialog.locator('[data-testid="restore-pipon-tips"]').click();
+      await restoreDialog.locator('en-button[variant="primary"]', { hasText: 'Close' }).click();
+      await expect(restoreDialog.locator('dialog')).not.toBeVisible();
+    }
+
     await expect(stageCoach).toBeVisible();
     await expect(spotlightCoach).toHaveCount(0);
 
-    // Floating Pipon must NOT block clicking the Rhythm Pad inside Game Arena
+    if (isMobile) {
+      await stageCoach.locator('button.dismiss-btn').click();
+      await expect(stageCoach).toHaveCount(0);
+    }
+
+    // Clicking the Rhythm Pad inside Game Arena works cleanly
     await page.locator('[data-testid="rhythm-pad"] button.pad-shell').click();
+
+    if (isMobile) {
+      await page.locator('[data-testid="settings-button"]').click();
+      const restoreDialog = page.locator('[data-testid="settings-dialog"]');
+      await expect(restoreDialog).toHaveAttribute('open', '');
+      await restoreDialog.locator('[data-testid="restore-pipon-tips"]').click();
+      await restoreDialog.locator('en-button[variant="primary"]', { hasText: 'Close' }).click();
+      await expect(restoreDialog.locator('dialog')).not.toBeVisible();
+    }
 
     // Return to Quest Map -> previous stage Pipon is dismissed and map spotlight appears
     await page.locator('[data-testid="back-to-map-button"]').click();
@@ -545,25 +618,24 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await waitForHydratedScore(page, 'map-score-preview');
       await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
 
-      const jaLocale = await readRect('locale-toggle');
       const jaSettings = await readRect('settings-button');
-      if (!jaLocale || !jaSettings) {
-        throw new Error(`${vp.label}: missing ja header controls`);
+      if (!jaSettings) {
+        throw new Error(`${vp.label}: missing ja header settings-button`);
       }
 
+      await page.locator('[data-testid="settings-button"]').click();
+      await expect(page.locator('[data-testid="settings-dialog"]')).toHaveAttribute('open', '');
       await page.locator('[data-testid="locale-toggle"] en-segmented-item[value="en"]').click();
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+      await page.locator('[data-testid="settings-dialog"] en-button[variant="primary"]').click();
+      await expect(page.locator('[data-testid="settings-dialog"] dialog')).not.toBeVisible();
 
-      const enLocale = await readRect('locale-toggle');
       const enSettings = await readRect('settings-button');
-      if (!enLocale || !enSettings) {
-        throw new Error(`${vp.label}: missing en header controls`);
+      if (!enSettings) {
+        throw new Error(`${vp.label}: missing en header settings-button`);
       }
 
-      for (const [name, ja, en] of [
-        ['locale-toggle', jaLocale, enLocale],
-        ['settings-button', jaSettings, enSettings],
-      ] as const) {
+      for (const [name, ja, en] of [['settings-button', jaSettings, enSettings]] as const) {
         expect(
           Math.abs(ja.x - en.x),
           `${vp.label} ${name} x shift (${ja.x} -> ${en.x})`,
@@ -588,26 +660,26 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await page.goto('/?lang=ja');
     await waitForHydratedScore(page, 'map-score-preview');
 
-    const mapLocaleRect = await readRect('locale-toggle');
-    if (!mapLocaleRect) {
-      throw new Error('Missing locale-toggle on Quest Map');
+    const mapSettingsRect = await readRect('settings-button');
+    if (!mapSettingsRect) {
+      throw new Error('Missing settings-button on Quest Map');
     }
 
     await page.locator('[data-testid="map-play-cta"]').click();
     await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
     await waitForHydratedScore(page, 'score-stage');
 
-    const arenaLocaleRect = await readRect('locale-toggle');
-    if (!arenaLocaleRect) {
-      throw new Error('Missing locale-toggle in Focused Game Arena');
+    const arenaSettingsRect = await readRect('settings-button');
+    if (!arenaSettingsRect) {
+      throw new Error('Missing settings-button in Focused Game Arena');
     }
     expect(
-      Math.abs(mapLocaleRect.x - arenaLocaleRect.x),
-      `stage visit locale-toggle x shift (${mapLocaleRect.x} -> ${arenaLocaleRect.x})`,
+      Math.abs(mapSettingsRect.x - arenaSettingsRect.x),
+      `stage visit settings-button x shift (${mapSettingsRect.x} -> ${arenaSettingsRect.x})`,
     ).toBeLessThanOrEqual(1.5);
     expect(
-      Math.abs(mapLocaleRect.y - arenaLocaleRect.y),
-      `stage visit locale-toggle y shift (${mapLocaleRect.y} -> ${arenaLocaleRect.y})`,
+      Math.abs(mapSettingsRect.y - arenaSettingsRect.y),
+      `stage visit settings-button y shift (${mapSettingsRect.y} -> ${arenaSettingsRect.y})`,
     ).toBeLessThanOrEqual(1.5);
 
     expect(errors.pageErrors).toEqual([]);
@@ -811,6 +883,19 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
         .click();
       await expect(page.locator('[data-testid="settings-dialog"] dialog')).not.toBeVisible();
 
+      // Verify Pipon floats over content (fixed positioning) on mobile and can be dismissed to tap behind it
+      const piponLayer = page.locator('[data-testid="pipon-float-layer"]');
+      if ((await piponLayer.count()) > 0) {
+        const piponPos = await piponLayer.evaluate((el) => getComputedStyle(el).position);
+        expect(piponPos, `Pipon float layer should be fixed @ ${vp.width}x${vp.height}`).toBe(
+          'fixed',
+        );
+        if (vp.width <= 680) {
+          await piponLayer.locator('button.dismiss-btn').click();
+          await expect(piponLayer).toHaveCount(0);
+        }
+      }
+
       // Focused Game Arena
       await page.locator('[data-testid="map-play-cta"]').click();
       await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
@@ -854,12 +939,14 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await expect(page.locator('[data-testid="settings-dialog"] dialog')).not.toBeVisible();
 
       // Scan Focused Game Arena
+      await dismissPiponIfMobile(page);
       await page.locator('[data-testid="map-play-cta"]').click();
       await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
       await waitForHydratedScore(page, 'score-stage');
       await expectNoBlockingAxeViolations(page, `Focused Game Arena (${localeCase.url})`);
 
       // Complete a quick take so Victory Overlay Modal and In-Stage Record Review are both scanned by axe-core
+      await dismissPiponIfMobile(page);
       await page.locator('[data-testid="record-button"]').click();
       await page.locator('[data-testid="rhythm-pad"] button.pad-shell').click();
       await finishTakeNow(page);
@@ -908,10 +995,10 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await expect(page.locator('[data-testid="album-view"]')).toBeVisible();
       await expectNoBlockingAxeViolations(page, `Prism Album (${localeCase.url})`);
 
-      // Launch Instrument track via Prism Album so the pitch ribbon + <onpu-trumpet-valves> fingering guide are scanned by axe-core
+      // Launch Instrument track via Prism Album so the pitch ribbon is scanned by axe-core (onscreen trumpet valves removed)
       await page.locator('[data-testid="album-practice-trumpet"]').click();
       await expect(page.locator('[data-testid="pitch-ribbon"]')).toBeVisible();
-      await expect(page.locator('[data-testid="trumpet-valves"]')).toBeVisible();
+      await expect(page.locator('[data-testid="trumpet-valves"]')).toHaveCount(0);
       await expectNoBlockingAxeViolations(
         page,
         `Focused Game Arena Instrument Track (${localeCase.url})`,
@@ -959,11 +1046,13 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await waitForHydratedScore(page, 'map-score-preview');
 
     // Launch Stage 1 into Focused Game Arena
+    await dismissPiponIfMobile(page);
     await page.locator('[data-testid="map-play-cta"]').click();
     await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
     await waitForHydratedScore(page, 'score-stage');
 
     // Complete a take (record -> tap rhythm pad -> finish & score)
+    await dismissPiponIfMobile(page);
     await page.locator('[data-testid="record-button"]').click();
 
     const padButton = page.locator('[data-testid="rhythm-pad"] button.pad-shell');
@@ -1148,12 +1237,12 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       );
       const modalityDeck = page.locator('section.modality-deck');
 
-      // Default (Show Fingerings ON): Pipon tip includes (open 0) and (1-2), tuner shows valve chip, valves panel & score lane visible
+      // Default (Show Fingerings ON): Pipon tip includes (open 0) and (1-2), tuner shows valve chip, score lane visible; onscreen valve UI removed
       await expect(piponText).toContainText('(open 0)');
       await expect(piponText).toContainText('(1-2)');
       await expect(valveChip).toBeVisible();
-      await expect(trumpetValves).toBeVisible();
-      await expect(modalityDeck).toHaveAttribute('data-split', 'true');
+      await expect(trumpetValves).toHaveCount(0);
+      await expect(modalityDeck).toHaveAttribute('data-split', 'false');
       expect(
         await fingeringLane.count(),
         `${vp.label}: score stage should show fingering lane labels when Show Fingerings is ON`,
@@ -1169,7 +1258,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await dialog.locator('en-button[variant="primary"]', { hasText: 'Close' }).click();
       await expect(dialog.locator('dialog')).not.toBeVisible();
 
-      // Immediately after toggling OFF: Pipon tip omits (open 0)/(1-2), pitch ribbon hides .valve-chip, valves panel hidden & deck collapses, score hides lane labels
+      // Immediately after toggling OFF: Pipon tip omits (open 0)/(1-2), pitch ribbon hides .valve-chip, score hides lane labels
       await expect(piponText).toHaveText(
         'Just two friendly notes—written C4 and E4. Blow a warm, steady airstream!',
       );
@@ -1191,8 +1280,8 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await expect(piponText).toContainText('(open 0)');
       await expect(piponText).toContainText('(1-2)');
       await expect(valveChip).toBeVisible();
-      await expect(trumpetValves).toBeVisible();
-      await expect(modalityDeck).toHaveAttribute('data-split', 'true');
+      await expect(trumpetValves).toHaveCount(0);
+      await expect(modalityDeck).toHaveAttribute('data-split', 'false');
       await expect.poll(async () => fingeringLane.count()).toBeGreaterThan(0);
     }
 
@@ -1610,6 +1699,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await page.locator('[data-testid="back-to-map-button"]').click();
     await page.locator('[data-testid="quest-map"] button.node-btn').first().click();
     await waitForHydratedScore(page, 'score-stage');
+    await dismissPiponIfMobile(page);
     await page.locator('[data-testid="record-button"]').click();
     await page.locator('[data-testid="rhythm-pad"] button.pad-shell').click();
     await finishTakeNow(page);
@@ -1760,6 +1850,7 @@ test.describe('Stage Concept Intro Modal', () => {
     await waitForHydratedScore(page, 'map-score-preview');
 
     // Enter Stage 1 for the first time -> stage intro modal opens automatically
+    await dismissPiponIfMobile(page);
     await page.locator('[data-testid="map-play-cta"]').click();
     await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
     await waitForHydratedScore(page, 'score-stage');
@@ -1840,6 +1931,7 @@ test.describe('OS-Preference Dark Theme', () => {
     expect(mapAxe.violations, 'Quest Map dark mode contrast').toEqual([]);
 
     // 2. Stage Arena (includes stage banner, ivory score paper, rhythm pad, floating Pipon)
+    await dismissPiponIfMobile(page);
     await page.locator('[data-testid="map-play-cta"]').click();
     await waitForHydratedScore(page, 'score-stage');
     const stageIntro = page.locator('[data-testid="stage-intro-modal"]');
