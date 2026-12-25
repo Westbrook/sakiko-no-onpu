@@ -27,6 +27,7 @@ export class OnpuPitchRibbon extends LitElement {
     showConcertBadge: { type: Boolean, attribute: 'show-concert-badge' },
     showFingerings: { type: Boolean, attribute: 'show-fingerings' },
     toleranceCents: { type: Number, attribute: 'tolerance-cents' },
+    orientation: { type: String, reflect: true },
   };
 
   declare locale: Locale;
@@ -40,6 +41,7 @@ export class OnpuPitchRibbon extends LitElement {
   declare showConcertBadge: boolean;
   declare showFingerings: boolean;
   declare toleranceCents: number;
+  declare orientation: 'horizontal' | 'vertical';
 
   constructor() {
     super();
@@ -54,6 +56,7 @@ export class OnpuPitchRibbon extends LitElement {
     this.showConcertBadge = true;
     this.showFingerings = true;
     this.toleranceCents = 25;
+    this.orientation = 'horizontal';
   }
 
   static override styles = css`
@@ -324,10 +327,136 @@ export class OnpuPitchRibbon extends LitElement {
         transition: none;
       }
     }
+
+    /* Compact Vertical Pitch Accuracy HUD Meter */
+    :host([orientation='vertical']) {
+      height: 100%;
+    }
+
+    :host([orientation='vertical']) .ribbon-card {
+      height: 100%;
+      box-sizing: border-box;
+      padding-block: 10px 8px;
+      padding-inline: 8px;
+      gap: 6px;
+      align-items: center;
+      border-radius: 22px;
+      text-align: center;
+    }
+
+    :host([orientation='vertical']) .header-row {
+      flex-direction: column;
+      gap: 4px;
+      width: 100%;
+    }
+
+    :host([orientation='vertical']) .target-group {
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    :host([orientation='vertical']) .target-note {
+      font-size: 0.88rem;
+      line-height: 1.15;
+    }
+
+    :host([orientation='vertical']) .valve-chip {
+      font-size: 0.66rem;
+      padding-block: 1px;
+      padding-inline: 7px;
+    }
+
+    :host([orientation='vertical']) .badges {
+      display: none;
+    }
+
+    :host([orientation='vertical']) .meter-track {
+      width: 34px;
+      min-height: 92px;
+      flex: 1;
+      height: auto;
+      border-radius: 9999px;
+    }
+
+    :host([orientation='vertical']) .sweet-zone {
+      inset-block: auto;
+      inset-inline: 0;
+      left: 0;
+      top: 50%;
+      width: 100%;
+      height: var(--sweet-width, 40%);
+      transform: translateY(-50%);
+      background: linear-gradient(
+        180deg,
+        rgba(22, 184, 229, 0.12) 0%,
+        rgba(124, 239, 212, 0.34) 50%,
+        rgba(22, 184, 229, 0.12) 100%
+      );
+      border-inline: none;
+      border-block: 1.5px dashed rgba(10, 122, 158, 0.5);
+    }
+
+    :host([orientation='vertical']) .center-tick {
+      inset-block: auto;
+      inset-inline: 4px;
+      left: 4px;
+      top: 50%;
+      width: auto;
+      height: 2.5px;
+      transform: translateY(-50%);
+      background: linear-gradient(90deg, #16b8e5 0%, #0e7d52 100%);
+    }
+
+    :host([orientation='vertical']) .center-star {
+      width: 15px;
+      height: 15px;
+    }
+
+    :host([orientation='vertical']) .needle {
+      top: 50%;
+      bottom: auto;
+      left: 4px;
+      right: 4px;
+      width: auto;
+      height: 12px;
+      transform: translateY(-50%);
+      transition:
+        top 75ms linear,
+        background 100ms ease-out,
+        box-shadow 100ms ease-out;
+    }
+
+    :host([orientation='vertical']) .footer-row {
+      flex-direction: column;
+      gap: 3px;
+      width: 100%;
+      font-size: 0.7rem;
+    }
+
+    :host([orientation='vertical']) .status-text {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    :host([orientation='vertical']) .readouts {
+      flex-direction: column;
+      gap: 2px;
+      font-size: 0.7rem;
+    }
+
+    :host([orientation='vertical']) .hz-readout,
+    :host([orientation='vertical']) .star-bar {
+      display: none;
+    }
   `;
 
   override render() {
     const isJa = this.locale === 'ja';
+    const isVertical = this.orientation === 'vertical';
     const profile = getInstrumentProfile(this.instrument);
     const info = getPitchDisplayLabels(this.targetWrittenMidi, profile.transposeSemitones);
     const targetHz = writtenMidiToSoundingFrequency(
@@ -340,6 +469,8 @@ export class OnpuPitchRibbon extends LitElement {
     const clampedCents = hasSignal ? Math.max(-50, Math.min(50, this.centsOffset ?? 0)) : 0;
     const isLocked = hasSignal && Math.abs(this.centsOffset ?? 999) <= this.toleranceCents;
     const pctPosition = 50 + (clampedCents / 50) * 44;
+    // In vertical orientation: sharp (+cents) moves UP (lower top%), flat (-cents) moves DOWN (higher top%)
+    const verticalTopPct = 50 - (clampedCents / 50) * 44;
     const sweetWidthPct = Math.min(80, Math.max(16, (this.toleranceCents / 50) * 88));
     const starPct = Math.round(Math.max(0, Math.min(1, this.stabilityProgress || 0)) * 100);
 
@@ -378,7 +509,7 @@ export class OnpuPitchRibbon extends LitElement {
             ${
               profile.supportsFingerings && this.showFingerings && info.valveLabel
                 ? html`<span class="valve-chip"
-                  >${isJa ? `運指 ${info.valveLabel}` : `Valves ${info.valveLabel}`}</span
+                  >${isVertical ? info.valveLabel : isJa ? `運指 ${info.valveLabel}` : `Valves ${info.valveLabel}`}</span
                 >`
                 : null
             }
@@ -422,7 +553,7 @@ export class OnpuPitchRibbon extends LitElement {
             class="needle"
             data-locked=${isLocked ? 'true' : 'false'}
             data-idle=${hasSignal ? 'false' : 'true'}
-            style="left: ${pctPosition.toFixed(1)}%;"
+            style=${isVertical ? `top: ${verticalTopPct.toFixed(1)}%;` : `left: ${pctPosition.toFixed(1)}%;`}
           ></div>
         </div>
 
@@ -431,7 +562,7 @@ export class OnpuPitchRibbon extends LitElement {
 
           <div class="readouts">
             <span>${centsFormatted}</span>
-            <span>${hzFormatted}</span>
+            <span class="hz-readout">${hzFormatted}</span>
             <div class="star-bar" aria-label=${starBarLabel}>
               ${svg`
                 <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">

@@ -105,7 +105,7 @@ async function expectTranscriptHidden(
 
 async function dismissPiponIfMobile(page: Page): Promise<void> {
   const vp = page.viewportSize();
-  if (!vp || vp.width > 680) return;
+  if (!vp || vp.width > 900) return;
   const dismissBtn = page.locator('[data-testid="pipon-float-layer"] button.dismiss-btn');
   if ((await dismissBtn.count()) > 0 && (await dismissBtn.first().isVisible())) {
     await dismissBtn.first().click();
@@ -1741,6 +1741,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(page.locator('[data-testid="arena-stage-center"]')).toBeVisible();
 
     // Complete Stage 1 with accurate claps to unlock Stage 2
+    await dismissPiponIfMobile(page);
     await page.locator('[data-testid="record-button"]').click();
     await page.waitForTimeout(250);
     for (let i = 0; i < 8; i++) {
@@ -1930,12 +1931,17 @@ test.describe('OS-Preference Dark Theme', () => {
       .analyze();
     expect(mapAxe.violations, 'Quest Map dark mode contrast').toEqual([]);
 
-    // 2. Stage Arena (includes stage banner, ivory score paper, rhythm pad, floating Pipon)
+    // 2. Stage Concept Guide Modal in dark mode -> then Stage Arena
     await dismissPiponIfMobile(page);
     await page.locator('[data-testid="map-play-cta"]').click();
     await waitForHydratedScore(page, 'score-stage');
     const stageIntro = page.locator('[data-testid="stage-intro-modal"]');
     if ((await stageIntro.count()) > 0) {
+      await expect(stageIntro).toBeVisible();
+      const guideAxe = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(guideAxe.violations, 'Stage Guide modal dark mode contrast').toEqual([]);
       await stageIntro.locator('[data-testid="stage-intro-start"]').click();
     }
     const stageAxe = await new AxeBuilder({ page })
@@ -1944,6 +1950,7 @@ test.describe('OS-Preference Dark Theme', () => {
     expect(stageAxe.violations, 'Stage Arena dark mode contrast').toEqual([]);
 
     // 3. Return to Map -> Clap Dojo & Prism Album
+    await dismissPiponIfMobile(page);
     await page.locator('[data-testid="back-to-map-button"]').click();
     await page.locator('#tab-rhythm-studio').click();
     const dojoAxe = await new AxeBuilder({ page })
@@ -1956,6 +1963,141 @@ test.describe('OS-Preference Dark Theme', () => {
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
     expect(albumAxe.violations, 'Prism Album dark mode contrast').toEqual([]);
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
+
+  test('persists ?lang=en across reloads, keeps Settings icon visible top-right, puts HUD pills on one row, scrolls Quest Map, and fits 3-column Stage Arena on one mobile screen', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+    await page.addInitScript(() => {
+      window.localStorage.setItem('sakiko-onpu-intro-seen', 'true');
+    });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    // 1. Load /?lang=en then navigate to bare / -> English persists!
+    await page.goto('/?lang=en');
+    await waitForHydratedScore(page, 'map-score-preview');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+    await page.goto('/');
+    await waitForHydratedScore(page, 'map-score-preview');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('h1.brand-title')).toContainText("Sakiko's Notes");
+
+    // 2. Settings icon is rendered visibly in slot="prefix" and pinned in the top-right corner
+    const headerGeom = await page.evaluate(() => {
+      const shell = document.querySelector('onpu-app-shell');
+      const root = shell?.shadowRoot;
+      const settingsBtn = root?.querySelector('[data-testid="settings-button"]');
+      const gearSvg = settingsBtn?.querySelector('svg');
+      const pills = Array.from(root?.querySelectorAll('.adventure-hud .hud-pill') ?? []);
+      return {
+        settingsRect: settingsBtn?.getBoundingClientRect().toJSON() ?? null,
+        gearRect: gearSvg?.getBoundingClientRect().toJSON() ?? null,
+        pillTops: pills.map((p) => p.getBoundingClientRect().top),
+      };
+    });
+
+    expect(headerGeom.gearRect).not.toBeNull();
+    expect(headerGeom.gearRect.width).toBeGreaterThanOrEqual(16);
+    expect(headerGeom.gearRect.height).toBeGreaterThanOrEqual(16);
+    expect(headerGeom.settingsRect.right).toBeGreaterThan(310);
+    expect(headerGeom.settingsRect.top).toBeLessThan(72);
+
+    // All 4 user metadata pills sit on a single horizontal row
+    expect(headerGeom.pillTops.length).toBe(4);
+    const minTop = Math.min(...headerGeom.pillTops);
+    const maxTop = Math.max(...headerGeom.pillTops);
+    expect(maxTop - minTop, 'All 4 HUD pills should sit on one single row').toBeLessThanOrEqual(4);
+
+    // 3. Main page tabs panel scrolls vertically
+    const scrollCheck = await page.evaluate(() => {
+      const shell = document.querySelector('onpu-app-shell');
+      const tabs = shell?.shadowRoot?.querySelector('en-tabs.nav-tabs');
+      const panels = tabs?.shadowRoot?.querySelector('[part="panels"]') as HTMLElement | null;
+      if (!panels) return { canScroll: false, moved: false };
+      const canScroll = panels.scrollHeight > panels.clientHeight + 20;
+      panels.scrollTop = 120;
+      const moved = panels.scrollTop > 0;
+      panels.scrollTop = 0;
+      return { canScroll, moved };
+    });
+    expect(scrollCheck.canScroll, 'Quest Map panels container should be scrollable').toBe(true);
+    expect(scrollCheck.moved, 'Quest Map panels container should actually scroll').toBe(true);
+
+    // 4. Enter Stage Arena (Clap track): dismiss Stage Guide if shown, verify single-screen fit & 3-column bottom HUD
+    await dismissPiponIfMobile(page);
+    await page.locator('[data-testid="map-play-cta"]').click();
+    await waitForHydratedScore(page, 'score-stage');
+    const stageIntro = page.locator('[data-testid="stage-intro-modal"]');
+    if ((await stageIntro.count()) > 0) {
+      await stageIntro.locator('[data-testid="stage-intro-start"]').click();
+      await expect(stageIntro).toHaveCount(0);
+    }
+    await dismissPiponIfMobile(page);
+
+    const clapLayout = await page.evaluate(() => {
+      const shell = document.querySelector('onpu-app-shell');
+      const root = shell?.shadowRoot;
+      const left = root?.querySelector('[data-testid="hud-bottom-left"]')?.getBoundingClientRect();
+      const center = root
+        ?.querySelector('[data-testid="hud-bottom-center"]')
+        ?.getBoundingClientRect();
+      const right = root
+        ?.querySelector('[data-testid="hud-bottom-right"]')
+        ?.getBoundingClientRect();
+      const hud = root?.querySelector('.arena-bottom-hud')?.getBoundingClientRect();
+      return {
+        left: left?.toJSON() ?? null,
+        center: center?.toJSON() ?? null,
+        right: right?.toJSON() ?? null,
+        hudBottom: hud?.bottom ?? 9999,
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      };
+    });
+
+    expect(clapLayout.scrollWidth).toBeLessThanOrEqual(clapLayout.innerWidth);
+    expect(
+      clapLayout.hudBottom,
+      'Stage Arena should fit within 844px mobile viewport',
+    ).toBeLessThanOrEqual(845);
+    expect(clapLayout.left.right).toBeLessThanOrEqual(clapLayout.center.left + 2);
+    expect(clapLayout.center.right).toBeLessThanOrEqual(clapLayout.right.left + 2);
+
+    // 5. Launch Instrument track via Prism Album -> vertical pitch ribbon in bottom-right!
+    await page.locator('[data-testid="back-to-map-button"]').click();
+    await page.locator('#tab-album').click();
+    await page.locator('[data-testid="album-practice-trumpet"]').click();
+    await waitForHydratedScore(page, 'score-stage');
+    if ((await stageIntro.count()) > 0) {
+      await stageIntro.locator('[data-testid="stage-intro-start"]').click();
+      await expect(stageIntro).toHaveCount(0);
+    }
+    await dismissPiponIfMobile(page);
+
+    const pitchRibbon = page.locator('[data-testid="pitch-ribbon"]');
+    await expect(pitchRibbon).toHaveAttribute('orientation', 'vertical');
+    const pitchGeom = await page.evaluate(() => {
+      const shell = document.querySelector('onpu-app-shell');
+      const ribbon = shell?.shadowRoot?.querySelector('onpu-pitch-ribbon');
+      const track = ribbon?.shadowRoot?.querySelector('.meter-track')?.getBoundingClientRect();
+      const needle = ribbon?.shadowRoot?.querySelector('.needle')?.getBoundingClientRect();
+      if (!track || !needle) return null;
+      return {
+        isVertical: track.height > track.width,
+        yDelta: Math.abs(needle.top + needle.height / 2 - (track.top + track.height / 2)),
+      };
+    });
+    expect(pitchGeom?.isVertical, 'Pitch accuracy track should be vertical').toBe(true);
+    expect(
+      pitchGeom?.yDelta,
+      'Vertical pitch needle should be centered at rest',
+    ).toBeLessThanOrEqual(1.5);
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);

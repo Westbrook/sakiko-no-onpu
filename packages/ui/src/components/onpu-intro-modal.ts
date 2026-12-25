@@ -269,6 +269,66 @@ export class OnpuIntroModal extends LitElement {
       outline: 3px solid var(--onpu-cyan, #16b8e5);
       outline-offset: 3px;
     }
+
+    @media (prefers-color-scheme: dark) {
+      :host {
+        color: var(--onpu-ink, #f7eefc);
+      }
+
+      .intro-card {
+        background:
+          radial-gradient(circle at 14% 8%, rgba(255, 228, 77, 0.14), transparent 44%),
+          radial-gradient(circle at 88% 12%, rgba(255, 114, 182, 0.14), transparent 46%),
+          var(--onpu-card-gradient, linear-gradient(180deg, #271b3c 0%, #1d142e 100%));
+        box-shadow:
+          inset 0 0 0 2px rgba(255, 255, 255, 0.14),
+          0 18px 42px rgba(5, 2, 12, 0.56);
+      }
+
+      .intro-badge {
+        border-color: rgba(242, 183, 41, 0.55);
+        background: linear-gradient(90deg, #3c2b17 0%, #3a1f39 55%, #163348 100%);
+        color: #ffe8a3;
+      }
+
+      .intro-title,
+      .step-heading {
+        color: var(--onpu-ink, #f7eefc);
+      }
+
+      .intro-subtitle,
+      .step-body {
+        color: var(--onpu-ink-muted, #cbb9dc);
+      }
+
+      .step-card,
+      .instrument-section {
+        border-color: rgba(190, 152, 226, 0.28);
+        background: rgba(20, 13, 33, 0.72);
+        box-shadow: 0 3px 0 rgba(5, 2, 12, 0.35);
+      }
+
+      .instrument-label {
+        color: #e2c8ff;
+      }
+
+      .inst-btn {
+        border-color: rgba(190, 152, 226, 0.32);
+        background: var(--onpu-pill-bg, #2e2046);
+        color: var(--onpu-ink, #f7eefc);
+      }
+
+      .inst-btn[aria-pressed='true'] {
+        border-color: #f2b729;
+        background: linear-gradient(180deg, #432c52 0%, #351f49 100%);
+        color: #ffe8a3;
+        box-shadow: 0 3px 0 rgba(212, 149, 20, 0.32);
+      }
+
+      .start-btn {
+        border-color: rgba(255, 255, 255, 0.78);
+      }
+    }
   `;
 
   private handleSelectInstrument(next: InstrumentId): void {

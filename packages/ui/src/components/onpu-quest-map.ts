@@ -303,6 +303,20 @@ export class OnpuQuestMap extends LitElement {
       overflow: hidden;
     }
 
+    @media (prefers-color-scheme: dark) {
+      .map-board {
+        background:
+          radial-gradient(circle at 12% 14%, rgba(255, 228, 77, 0.08) 0%, transparent 36%),
+          radial-gradient(circle at 88% 18%, rgba(124, 239, 212, 0.09) 0%, transparent 38%),
+          radial-gradient(circle at 50% 96%, rgba(255, 114, 182, 0.1) 0%, transparent 45%),
+          linear-gradient(180deg, #211635 0%, #191028 100%);
+        box-shadow:
+          inset 0 0 0 2px rgba(255, 255, 255, 0.12),
+          inset 0 0 0 3.5px rgba(212, 149, 20, 0.3),
+          var(--onpu-shadow-md);
+      }
+    }
+
     .map-banner {
       display: flex;
       flex-wrap: wrap;

@@ -102,6 +102,14 @@ export function resolveRouteFromRequest(request: Request): AppRoute {
 }
 
 const BASE_DOCUMENT_CSS = `
+@font-face {
+  font-family: 'Zen Maru Gothic Fallback';
+  src: local('Hiragino Maru Gothic ProN'), local('Hiragino Kaku Gothic ProN'), local('BIZ UDPGothic'), local('Noto Sans JP'), local('Arial Rounded MT Bold'), local('Arial');
+  size-adjust: 100%;
+  ascent-override: 92%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
 html {
   color-scheme: light dark;
   scroll-padding-top: 108px;
@@ -112,7 +120,7 @@ html, body {
   min-height: 100dvh;
   background-color: var(--onpu-paper, #FFFBF4);
   color: var(--onpu-ink, #3D2638);
-  font-family: var(--onpu-font-sans, 'Zen Maru Gothic', 'Hiragino Kaku Gothic ProN', 'BIZ UDPGothic', 'Noto Sans JP', system-ui, sans-serif);
+  font-family: var(--onpu-font-sans, 'Zen Maru Gothic', 'Zen Maru Gothic Fallback', 'Hiragino Kaku Gothic ProN', 'BIZ UDPGothic', 'Noto Sans JP', system-ui, sans-serif);
   -webkit-font-smoothing: antialiased;
   text-size-adjust: 100%;
 }

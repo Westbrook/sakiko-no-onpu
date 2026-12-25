@@ -454,9 +454,9 @@ export class OnpuScoreStage extends LitElement {
     }
 
     :host([compact]) .stage-paper {
-      padding-block: 10px 14px;
-      padding-inline: 16px;
-      border-radius: 22px;
+      padding-block: 8px 8px;
+      padding-inline: 12px;
+      border-radius: 20px;
     }
 
     .stage-paper::before {
@@ -495,9 +495,9 @@ export class OnpuScoreStage extends LitElement {
     }
 
     :host([compact]) .stage-header {
-      gap: 8px;
-      margin-block-end: 8px;
-      padding-block-end: 6px;
+      gap: 6px;
+      margin-block-end: 5px;
+      padding-block-end: 5px;
     }
 
     .stage-title {
@@ -516,13 +516,14 @@ export class OnpuScoreStage extends LitElement {
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.94rem;
       font-weight: 800;
-      color: var(--onpu-ink, #3d2638);
+      font-variant-numeric: tabular-nums;
+      color: var(--onpu-ink-on-rainbow, #3d2638);
     }
 
     :host([compact]) .stage-title {
-      padding-block: 3px;
-      padding-inline: 11px;
-      font-size: 0.86rem;
+      padding-block: 2px;
+      padding-inline: 10px;
+      font-size: 0.8rem;
     }
 
     .stage-pills {
@@ -543,6 +544,12 @@ export class OnpuScoreStage extends LitElement {
       font-size: 0.76rem;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
+    }
+
+    :host([compact]) .pill {
+      padding-block: 2px;
+      padding-inline: 8px;
+      font-size: 0.7rem;
     }
 
     .pill-notation {
@@ -573,8 +580,8 @@ export class OnpuScoreStage extends LitElement {
     }
 
     :host([compact]) .canvas-wrap {
-      min-height: 104px;
-      padding-block-end: 4px;
+      min-height: 88px;
+      padding-block-end: 2px;
     }
 
     .staff-host {
@@ -611,7 +618,7 @@ export class OnpuScoreStage extends LitElement {
 
     .slur-path {
       fill: none;
-      stroke: var(--onpu-ink, #3d2638);
+      stroke: var(--onpu-ink-on-light, #3d2638);
       stroke-width: 1.8;
       stroke-linecap: round;
     }

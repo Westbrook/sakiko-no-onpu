@@ -34,6 +34,7 @@ export class OnpuRhythmPad extends LitElement {
     lastFeedback: { type: String, attribute: 'last-feedback', reflect: true },
     comboCount: { type: Number, attribute: 'combo-count' },
     disabled: { type: Boolean, reflect: true },
+    variant: { type: String, reflect: true },
     _pressed: { state: true },
     _lastHoldMs: { state: true },
   };
@@ -46,6 +47,7 @@ export class OnpuRhythmPad extends LitElement {
   declare lastFeedback: RhythmPadFeedback;
   declare comboCount: number;
   declare disabled: boolean;
+  declare variant: 'card' | 'orb';
   declare _pressed: boolean;
   declare _lastHoldMs: number | null;
 
@@ -63,6 +65,7 @@ export class OnpuRhythmPad extends LitElement {
     this.lastFeedback = '';
     this.comboCount = 0;
     this.disabled = false;
+    this.variant = 'card';
     this._pressed = false;
     this._lastHoldMs = null;
   }
@@ -346,6 +349,73 @@ export class OnpuRhythmPad extends LitElement {
       .pad-shell,
       .ring-pulse {
         transition: none;
+      }
+    }
+
+    /* Circular Bottom-Center Star-Drum Orb Variant */
+    :host([variant='orb']) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    :host([variant='orb']) .pad-shell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      width: clamp(78px, 21vw, 108px);
+      height: clamp(78px, 21vw, 108px);
+      min-height: 0;
+      padding: 6px;
+      border-radius: 50%;
+      text-align: center;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.72),
+        0 5px 0 #c786ab,
+        0 10px 22px rgba(196, 29, 114, 0.22);
+    }
+
+    :host([variant='orb']) .pad-shell::before {
+      top: 5px;
+      left: 18%;
+      right: 18%;
+      height: 30%;
+    }
+
+    :host([variant='orb']) .copy {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    :host([variant='orb']) .ring-meter {
+      width: clamp(58px, 16vw, 72px);
+      height: clamp(58px, 16vw, 72px);
+      border-width: 2.5px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .ring-meter {
+        background: radial-gradient(circle at 35% 30%, #3a2757 0%, #271a3f 72%, #1d122f 100%);
+        box-shadow:
+          inset 0 0 0 2px rgba(255, 255, 255, 0.14),
+          0 4px 12px rgba(5, 2, 12, 0.45);
+      }
+
+      .ring-label {
+        color: #ff9dd0;
+      }
+
+      :host([variant='orb']) .pad-shell {
+        box-shadow:
+          inset 0 2px 0 rgba(255, 255, 255, 0.18),
+          0 5px 0 #4d2859,
+          0 10px 22px rgba(5, 2, 12, 0.48);
       }
     }
   `;

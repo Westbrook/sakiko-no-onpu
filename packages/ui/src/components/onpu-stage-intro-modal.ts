@@ -273,6 +273,65 @@ export class OnpuStageIntroModal extends LitElement {
         transition: none;
       }
     }
+
+    @media (prefers-color-scheme: dark) {
+      :host {
+        color: var(--onpu-ink, #f7eefc);
+      }
+
+      .card {
+        background:
+          radial-gradient(circle at 12% 6%, rgba(255, 228, 77, 0.12), transparent 44%),
+          radial-gradient(circle at 90% 10%, rgba(37, 197, 240, 0.14), transparent 46%),
+          var(--onpu-card-gradient, linear-gradient(180deg, #271b3c 0%, #1d142e 100%));
+        box-shadow:
+          inset 0 0 0 2px rgba(255, 255, 255, 0.14),
+          0 18px 42px rgba(5, 2, 12, 0.56);
+      }
+
+      .badge {
+        border-color: rgba(242, 183, 41, 0.55);
+        background: linear-gradient(90deg, #3c2b17 0%, #3a1f39 100%);
+        color: #ffe8a3;
+      }
+
+      .badge-focus {
+        border-color: rgba(110, 217, 250, 0.48);
+        background: linear-gradient(90deg, #163348 0%, #2a2148 100%);
+        color: #a6ecff;
+      }
+
+      .story {
+        color: var(--onpu-ink-muted, #cbb9dc);
+      }
+
+      .section {
+        border-color: rgba(190, 152, 226, 0.28);
+        background: rgba(20, 13, 33, 0.72);
+      }
+
+      .section-heading {
+        color: #ff9dd0;
+      }
+
+      .section[data-kind='review'] .section-heading {
+        color: #7ee3ff;
+      }
+
+      .concept-desc {
+        color: var(--onpu-ink-muted, #cbb9dc);
+      }
+
+      .review-chip {
+        border-color: rgba(110, 217, 250, 0.35);
+        background: rgba(22, 51, 72, 0.65);
+        color: #dcf7ff;
+      }
+
+      .start-btn {
+        border-color: rgba(255, 255, 255, 0.78);
+      }
+    }
   `;
 
   /** Move focus to the primary action (used by the host when the modal opens). */
