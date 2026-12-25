@@ -2479,7 +2479,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .arena-stage-center > onpu-score-stage,
-    .arena-stage-center > onpu-instrument-pad {
+    .arena-stage-center > onpu-instrument-pad,
+    .arena-stage-center > onpu-take-review-bar {
       width: 100%;
       flex: 0 0 auto;
     }
@@ -2498,12 +2499,19 @@ export class OnpuAppShell extends LitElement {
       animation: onpu-hud-part-bottom 240ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
     }
 
-    .arena-bottom-hud[data-review='true'] {
-      grid-template-columns: 1fr;
-      align-items: stretch;
+    .hud-review-slot {
+      grid-column: 2 / -1;
+      justify-self: end;
+      align-self: end;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      min-width: 0;
     }
 
-    /* Frameless bottom-left stage metadata & quiet controls */
+    /* Frameless bottom-left stage metadata & quiet controls (static across Play & Review) */
     .hud-bottom-left {
       justify-self: start;
       align-self: end;
@@ -2697,17 +2705,34 @@ export class OnpuAppShell extends LitElement {
       justify-content: flex-end;
       gap: 5px;
       width: 100%;
-      min-height: 144px;
+      min-height: 140px;
       padding: 4px 2px 2px;
       text-align: center;
       font-variant-numeric: tabular-nums;
     }
 
+    .v-meter-count {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.82rem;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--onpu-ink, #3d2638);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .v-meter-count[data-fever='true'] {
+      color: var(--onpu-pink-strong, #c41d72);
+    }
+
     .v-meter-kicker {
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.66rem;
-      font-weight: 900;
-      letter-spacing: 0.04em;
+      font-size: 0.62rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
       color: var(--onpu-ink-muted, #6b5066);
       text-transform: uppercase;
     }
@@ -2716,7 +2741,7 @@ export class OnpuAppShell extends LitElement {
       position: relative;
       flex: 1;
       min-height: 78px;
-      width: 26px;
+      width: 24px;
       border-radius: 9999px;
       background: linear-gradient(180deg, #f3ebff 0%, #fffbf4 100%);
       border: 1.5px solid #dfd0f2;
@@ -2751,7 +2776,7 @@ export class OnpuAppShell extends LitElement {
 
     .v-meter-feel {
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.66rem;
+      font-size: 0.68rem;
       font-weight: 800;
       color: var(--onpu-ink-muted, #6b5066);
       white-space: nowrap;
@@ -2768,13 +2793,6 @@ export class OnpuAppShell extends LitElement {
 
     .v-meter-feel[data-kind='rest-error'] {
       color: var(--onpu-pink-strong, #c41d72);
-    }
-
-    .vertical-combo-meter .combo-badge {
-      padding: 2px 6px;
-      font-size: 0.62rem;
-      min-height: 22px;
-      border-width: 1px;
     }
 
     @media (max-width: 680px) {
@@ -2795,7 +2813,7 @@ export class OnpuAppShell extends LitElement {
       }
 
       .hud-bottom-left {
-        gap: 4px;
+        gap: 5px;
       }
 
       .hud-bottom-center {
@@ -2809,7 +2827,7 @@ export class OnpuAppShell extends LitElement {
       }
 
       .hud-stage-title {
-        font-size: 0.74rem;
+        font-size: 0.76rem;
       }
 
       .hud-stage-sub {
@@ -2824,13 +2842,14 @@ export class OnpuAppShell extends LitElement {
       }
 
       .hud-bottom-left .hud-next-stage-btn,
-      .hud-bottom-left .reopen-results-btn {
-        min-height: 28px;
-        padding: 2px 9px;
-        font-size: 0.68rem;
+      .hud-review-slot .reopen-results-btn {
+        min-height: 30px;
+        padding: 2px 10px;
+        font-size: 0.7rem;
       }
 
       .hud-bottom-left .tempo-pill-group {
+        min-height: 30px;
         padding: 2px 4px;
         font-size: 0.68rem;
         gap: 3px;
@@ -2856,12 +2875,7 @@ export class OnpuAppShell extends LitElement {
       }
 
       .vertical-combo-meter {
-        min-height: 128px;
-      }
-
-      .vertical-combo-meter .combo-badge {
-        padding: 2px 5px;
-        font-size: 0.56rem;
+        min-height: 124px;
       }
     }
 
@@ -5582,84 +5596,10 @@ export class OnpuAppShell extends LitElement {
               : nothing
           }
           ${
-            !showReviewBar && modality === 'trumpet-mic' && instrument !== 'trumpet'
-              ? html`
-                <onpu-instrument-pad
-                  data-testid="instrument-pad"
-                  .mode=${instrument}
-                  .locale=${locale}
-                  .targetMidi=${this.telemetry.targetWrittenMidi}
-                  .concertPitchHz=${concertPitchHz}
-                  @onpu-instrument-note=${this.handleInstrumentNotePreview}
-                ></onpu-instrument-pad>
-              `
-              : nothing
-          }
-        </div>
-
-        <!-- Row 3: Frameless 3-Column Symmetric Bottom HUD (100% Centered Orb) -->
-        <section
-          class="arena-bottom-hud modality-deck"
-          data-review=${showReviewBar ? 'true' : 'false'}
-          data-split=${
-            !showReviewBar && modality === 'trumpet-mic' && instrument !== 'trumpet'
-              ? 'true'
-              : 'false'
-          }
-          data-instrument-track=${!showReviewBar && modality === 'trumpet-mic' ? 'true' : 'false'}
-          aria-label=${locale === 'ja' ? 'ステージ操作とライブメーター' : 'Stage Controls & Live Meter'}
-        >
-          ${
             showReviewBar && reviewTake
               ? html`
-                <div class="hud-left-row">
-                  <button
-                    type="button"
-                    class="hud-btn"
-                    data-testid="back-to-map-button"
-                    @click=${this.handleBackToMap}
-                  >
-                    <svg width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                      <path d="M12.5 4.5 L7 10 L12.5 15.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                    <span>${locale === 'ja' ? 'マップ' : 'Map'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="reopen-results-btn"
-                    data-testid="reopen-results-button"
-                    @click=${() => {
-                      this.resultsPopoverOpen = true;
-                      this.playUiPop();
-                    }}
-                  >
-                    <span class="reopen-stars" aria-hidden="true">${reviewStarGlyphs}</span>
-                    <span class="sr-only">
-                      ${locale === 'ja' ? `星${reviewStars}つ、` : `${reviewStars} stars, `}
-                    </span>
-                    <span>
-                      ${reviewAccuracyPct}% · ${locale === 'ja' ? '結果を見る' : 'Results'}
-                    </span>
-                  </button>
-                  ${
-                    hudNextStageLabel
-                      ? html`
-                        <button
-                          type="button"
-                          class="hud-next-stage-btn"
-                          data-testid="hud-next-stage-button"
-                          @click=${() => {
-                            this.playUiPop();
-                            this.handleVictoryNext();
-                          }}
-                        >
-                          <span>${hudNextStageLabel}</span>
-                        </button>
-                      `
-                      : nothing
-                  }
-                </div>
                 <onpu-take-review-bar
+                  embedded
                   data-testid="take-review-bar"
                   .locale=${locale}
                   .furigana=${furigana}
@@ -5687,160 +5627,210 @@ export class OnpuAppShell extends LitElement {
                   @onpu-review-slow-practice=${this.handleMicroRepair}
                 ></onpu-take-review-bar>
               `
-              : html`
-                <!-- Bottom-Left: Frameless Stage Metadata & Quiet Controls -->
-                <div
-                  class="hud-bottom-left"
-                  data-testid="hud-bottom-left"
-                  aria-label=${locale === 'ja' ? 'ステージ情報と設定' : 'Stage Metadata & Controls'}
+              : modality === 'trumpet-mic' && instrument !== 'trumpet'
+                ? html`
+                  <onpu-instrument-pad
+                    data-testid="instrument-pad"
+                    .mode=${instrument}
+                    .locale=${locale}
+                    .targetMidi=${this.telemetry.targetWrittenMidi}
+                    .concertPitchHz=${concertPitchHz}
+                    @onpu-instrument-note=${this.handleInstrumentNotePreview}
+                  ></onpu-instrument-pad>
+                `
+                : nothing
+          }
+        </div>
+
+        <!-- Row 3: Persistent 3-Column Bottom HUD (Bottom-Left stays static across Play & Review) -->
+        <section
+          class="arena-bottom-hud modality-deck"
+          data-review=${showReviewBar ? 'true' : 'false'}
+          data-split=${
+            !showReviewBar && modality === 'trumpet-mic' && instrument !== 'trumpet'
+              ? 'true'
+              : 'false'
+          }
+          data-instrument-track=${!showReviewBar && modality === 'trumpet-mic' ? 'true' : 'false'}
+          aria-label=${locale === 'ja' ? 'ステージ操作とライブメーター' : 'Stage Controls & Live Meter'}
+        >
+          <!-- Bottom-Left (Static across Play & Review): Identity -> Practice Controls -> Navigation -->
+          <div
+            class="hud-bottom-left"
+            data-testid="hud-bottom-left"
+            aria-label=${locale === 'ja' ? 'ステージ情報と設定' : 'Stage Metadata & Controls'}
+          >
+            <div class="hud-stage-meta">
+              <span class="hud-stage-title" data-testid="stage-title-pill">
+                ${
+                  activeEtude
+                    ? locale === 'ja'
+                      ? `ノート${activeEtude.order}：${activeEtude.title.ja}`
+                      : `Notebook ${activeEtude.order}: ${activeEtude.title.en}`
+                    : stageSpec
+                      ? html`
+                        <onpu-ruby-text
+                          .text=${stageSpec.name}
+                          .locale=${locale}
+                          .furigana=${furigana}
+                        ></onpu-ruby-text>
+                      `
+                      : nothing
+                }
+              </span>
+              ${
+                !isDualStage
+                  ? html`
+                    <span class="hud-stage-sub" data-testid="stage-focus-badge">
+                      ${
+                        activeEtude || scopeFilter === 'rhythm-only'
+                          ? locale === 'ja'
+                            ? '手拍子・読譜'
+                            : 'Rhythm Focus'
+                          : locale === 'ja'
+                            ? stagePolicy.badgeJa
+                            : stagePolicy.badgeEn
+                      }
+                    </span>
+                  `
+                  : nothing
+              }
+            </div>
+
+            <div class="hud-left-row">
+              <div
+                class="tempo-pill-group"
+                data-testid="tempo-pill"
+                role="group"
+                aria-label=${locale === 'ja' ? 'テンポ調整' : 'Tempo control'}
+              >
+                <button
+                  type="button"
+                  class="tempo-step-btn"
+                  aria-label=${locale === 'ja' ? 'テンポをさげる' : 'Slower tempo'}
+                  ?disabled=${tempoPct <= 60}
+                  @click=${() => this.handleAdjustTempo(-5)}
                 >
-                  <div class="hud-left-row">
+                  −
+                </button>
+                <span>♩=${effectiveBpm}<span class="tempo-pct-text"> (${tempoPct}%)</span></span>
+                <button
+                  type="button"
+                  class="tempo-step-btn"
+                  aria-label=${locale === 'ja' ? 'テンポをあげる' : 'Faster tempo'}
+                  ?disabled=${tempoPct >= 100}
+                  @click=${() => this.handleAdjustTempo(5)}
+                >
+                  +
+                </button>
+              </div>
+
+              ${
+                isDualStage
+                  ? html`
+                    <en-toggle-group
+                      joined
+                      class="compact-segmented"
+                      data-testid="modality-switch"
+                      label=""
+                      aria-label=${locale === 'ja' ? '練習トラック' : 'Stage Track'}
+                      .allowEmpty=${false}
+                      .items=${[
+                        {
+                          value: 'clap-read',
+                          label: locale === 'ja' ? '手拍子' : 'Clap',
+                        },
+                        {
+                          value: 'trumpet-mic',
+                          label:
+                            locale === 'ja'
+                              ? instProfile.modePlayLabel.ja
+                              : instProfile.modePlayLabel.en,
+                        },
+                      ]}
+                      .value=${[isInstrumentTrack ? 'trumpet-mic' : 'clap-read']}
+                      @en-change=${this.handleModalityChange}
+                    ></en-toggle-group>
+                  `
+                  : nothing
+              }
+            </div>
+
+            <div class="hud-left-row">
+              <button
+                type="button"
+                class="hud-btn"
+                data-testid="back-to-map-button"
+                @click=${this.handleBackToMap}
+              >
+                <svg width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M12.5 4.5 L7 10 L12.5 15.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span>${locale === 'ja' ? 'マップ' : 'Map'}</span>
+              </button>
+              ${
+                !activeEtude && stageSpec
+                  ? html`
                     <button
                       type="button"
                       class="hud-btn"
-                      data-testid="back-to-map-button"
-                      @click=${this.handleBackToMap}
+                      data-testid="stage-intro-button"
+                      aria-label=${locale === 'ja' ? 'このステージのガイドを見る' : 'Open stage concept guide'}
+                      @click=${this.handleOpenStageIntro}
                     >
-                      <svg width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                        <path d="M12.5 4.5 L7 10 L12.5 15.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-                      </svg>
-                      <span>${locale === 'ja' ? 'マップ' : 'Map'}</span>
+                      <span aria-hidden="true">?</span>
+                      <span>${locale === 'ja' ? 'ガイド' : 'Guide'}</span>
                     </button>
-                    ${
-                      !activeEtude && stageSpec
-                        ? html`
-                          <button
-                            type="button"
-                            class="hud-btn"
-                            data-testid="stage-intro-button"
-                            aria-label=${locale === 'ja' ? 'このステージのガイドを見る' : 'Open stage concept guide'}
-                            @click=${this.handleOpenStageIntro}
-                          >
-                            <span aria-hidden="true">?</span>
-                            <span>${locale === 'ja' ? 'ガイド' : 'Guide'}</span>
-                          </button>
-                        `
-                        : nothing
-                    }
-                  </div>
+                  `
+                  : nothing
+              }
+            </div>
 
-                  ${
-                    hudNextStageLabel
-                      ? html`
-                        <div class="hud-left-row">
-                          <button
-                            type="button"
-                            class="hud-next-stage-btn"
-                            data-testid="hud-next-stage-button"
-                            @click=${() => {
-                              this.playUiPop();
-                              this.handleVictoryNext();
-                            }}
-                          >
-                            <span>${hudNextStageLabel}</span>
-                          </button>
-                        </div>
-                      `
-                      : nothing
-                  }
-
-                  <div class="hud-stage-meta">
-                    <span class="hud-stage-title" data-testid="stage-title-pill">
-                      ${
-                        activeEtude
-                          ? locale === 'ja'
-                            ? `ノート${activeEtude.order}：${activeEtude.title.ja}`
-                            : `Notebook ${activeEtude.order}: ${activeEtude.title.en}`
-                          : stageSpec
-                            ? html`
-                              <onpu-ruby-text
-                                .text=${stageSpec.name}
-                                .locale=${locale}
-                                .furigana=${furigana}
-                              ></onpu-ruby-text>
-                            `
-                            : nothing
-                      }
-                    </span>
-                    ${
-                      !isDualStage
-                        ? html`
-                          <span class="hud-stage-sub" data-testid="stage-focus-badge">
-                            ${
-                              activeEtude || scopeFilter === 'rhythm-only'
-                                ? locale === 'ja'
-                                  ? '手拍子・読譜'
-                                  : 'Rhythm Focus'
-                                : locale === 'ja'
-                                  ? stagePolicy.badgeJa
-                                  : stagePolicy.badgeEn
-                            }
-                          </span>
-                        `
-                        : nothing
-                    }
-                  </div>
-
+            ${
+              hudNextStageLabel
+                ? html`
                   <div class="hud-left-row">
-                    <div
-                      class="tempo-pill-group"
-                      data-testid="tempo-pill"
-                      role="group"
-                      aria-label=${locale === 'ja' ? 'テンポ調整' : 'Tempo control'}
+                    <button
+                      type="button"
+                      class="hud-next-stage-btn"
+                      data-testid="hud-next-stage-button"
+                      @click=${() => {
+                        this.playUiPop();
+                        this.handleVictoryNext();
+                      }}
                     >
-                      <button
-                        type="button"
-                        class="tempo-step-btn"
-                        aria-label=${locale === 'ja' ? 'テンポをさげる' : 'Slower tempo'}
-                        ?disabled=${tempoPct <= 60}
-                        @click=${() => this.handleAdjustTempo(-5)}
-                      >
-                        −
-                      </button>
-                      <span>♩=${effectiveBpm}<span class="tempo-pct-text"> (${tempoPct}%)</span></span>
-                      <button
-                        type="button"
-                        class="tempo-step-btn"
-                        aria-label=${locale === 'ja' ? 'テンポをあげる' : 'Faster tempo'}
-                        ?disabled=${tempoPct >= 100}
-                        @click=${() => this.handleAdjustTempo(5)}
-                      >
-                        +
-                      </button>
-                    </div>
-
-                    ${
-                      isDualStage
-                        ? html`
-                          <en-toggle-group
-                            joined
-                            class="compact-segmented"
-                            data-testid="modality-switch"
-                            label=""
-                            aria-label=${locale === 'ja' ? '練習トラック' : 'Stage Track'}
-                            .allowEmpty=${false}
-                            .items=${[
-                              {
-                                value: 'clap-read',
-                                label: locale === 'ja' ? '手拍子' : 'Clap',
-                              },
-                              {
-                                value: 'trumpet-mic',
-                                label:
-                                  locale === 'ja'
-                                    ? instProfile.modePlayLabel.ja
-                                    : instProfile.modePlayLabel.en,
-                              },
-                            ]}
-                            .value=${[isInstrumentTrack ? 'trumpet-mic' : 'clap-read']}
-                            @en-change=${this.handleModalityChange}
-                          ></en-toggle-group>
-                        `
-                        : nothing
-                    }
+                      <span>${hudNextStageLabel}</span>
+                    </button>
                   </div>
-                </div>
+                `
+                : nothing
+            }
+          </div>
 
+          ${
+            showReviewBar && reviewTake
+              ? html`
+                <div class="hud-review-slot">
+                  <button
+                    type="button"
+                    class="reopen-results-btn"
+                    data-testid="reopen-results-button"
+                    @click=${() => {
+                      this.resultsPopoverOpen = true;
+                      this.playUiPop();
+                    }}
+                  >
+                    <span class="reopen-stars" aria-hidden="true">${reviewStarGlyphs}</span>
+                    <span class="sr-only">
+                      ${locale === 'ja' ? `星${reviewStars}つ、` : `${reviewStars} stars, `}
+                    </span>
+                    <span>
+                      ${reviewAccuracyPct}% · ${locale === 'ja' ? '結果を見る' : 'Results'}
+                    </span>
+                  </button>
+                </div>
+              `
+              : html`
                 <!-- Bottom-Center: Unified Play -> Tap Circular Orb + Single Fixed-Height Transport Slot -->
                 <div
                   class="hud-bottom-center"
@@ -5996,6 +5986,17 @@ export class OnpuAppShell extends LitElement {
                           data-testid="vertical-combo-meter"
                           aria-label=${locale === 'ja' ? 'リズム・コンボメーター' : 'Timing & Combo Meter'}
                         >
+                          <span
+                            class="v-meter-count"
+                            data-testid="combo-badge"
+                            data-active=${this.telemetry.comboCount > 0 ? 'true' : 'false'}
+                            data-fever=${this.telemetry.feverActive ? 'true' : 'false'}
+                            aria-live="polite"
+                          >
+                            ${this.renderSparkleSvg(11, this.telemetry.feverActive ? '#FF5AA5' : 'currentColor')}
+                            <span>×${this.telemetry.comboCount}</span>
+                            <span class="sr-only">${comboLabel}</span>
+                          </span>
                           <span class="v-meter-kicker">${locale === 'ja' ? 'コンボ' : 'COMBO'}</span>
                           <div class="v-meter-track" aria-hidden="true">
                             <div
@@ -6006,16 +6007,6 @@ export class OnpuAppShell extends LitElement {
                           </div>
                           <span class="v-meter-feel" data-kind=${this.telemetry.lastPadFeedback || 'idle'}>
                             ${padFeelText}
-                          </span>
-                          <span
-                            class="combo-badge"
-                            data-testid="combo-badge"
-                            data-active=${this.telemetry.comboCount > 0 ? 'true' : 'false'}
-                            data-fever=${this.telemetry.feverActive ? 'true' : 'false'}
-                            aria-live="polite"
-                          >
-                            ${this.renderSparkleSvg(12, this.telemetry.feverActive ? '#C41D72' : 'currentColor')}
-                            <span>${comboLabel}</span>
                           </span>
                         </div>
                       `

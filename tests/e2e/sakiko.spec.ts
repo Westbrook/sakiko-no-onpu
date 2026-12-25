@@ -1216,15 +1216,30 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(victoryCurtain).toBeVisible();
     await expect(breakdownStrip).toBeVisible();
 
-    // 6. Dismiss popover again via × and click "Done" (review-clear) -> review bar closes & Rhythm Pad returns
+    // 6. Dismiss popover again via × and click "Done" (review-clear) -> review bar closes, Play orb returns, and hud-bottom-left stays static
     await page.locator('[data-testid="victory-dismiss-button"]').click();
     await expect(victoryModal).toHaveCount(0);
     await expect(reviewBar).toBeVisible();
+
+    const reviewLeftBox = await page.locator('[data-testid="hud-bottom-left"]').boundingBox();
+    expect(reviewLeftBox).not.toBeNull();
 
     await reviewBar.locator('[data-testid="review-clear"]').click();
     await expect(reviewBar).toHaveCount(0);
     await expect(reopenResultsBtn).toHaveCount(0);
     await expect(page.locator('[data-testid="record-button"]')).toBeVisible();
+
+    const playLeftBox = await page.locator('[data-testid="hud-bottom-left"]').boundingBox();
+    expect(playLeftBox).not.toBeNull();
+    expect(
+      Math.abs((playLeftBox?.x ?? 0) - (reviewLeftBox?.x ?? 0)),
+      'Bottom-left HUD should not shift horizontally between Review and Play',
+    ).toBeLessThanOrEqual(1.5);
+    expect(
+      Math.abs((playLeftBox?.y ?? 0) - (reviewLeftBox?.y ?? 0)),
+      'Bottom-left HUD should not shift vertically between Review and Play',
+    ).toBeLessThanOrEqual(1.5);
+
     await assertNoOverflow('Game Arena After Review Clear');
 
     expect(errors.pageErrors).toEqual([]);

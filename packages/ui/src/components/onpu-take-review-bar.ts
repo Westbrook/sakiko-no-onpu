@@ -61,6 +61,7 @@ export class OnpuTakeReviewBar extends LitElement {
   static override properties = {
     locale: { type: String, reflect: true },
     furigana: { type: Boolean, reflect: true },
+    embedded: { type: Boolean, reflect: true },
     showFingerings: { type: Boolean, attribute: 'show-fingerings' },
     evaluations: { attribute: false },
     selectedEventIndex: { attribute: 'selected-event-index', converter: nullableNumberConverter },
@@ -73,6 +74,7 @@ export class OnpuTakeReviewBar extends LitElement {
 
   declare locale: Locale;
   declare furigana: boolean;
+  declare embedded: boolean;
   declare showFingerings: boolean;
   declare evaluations: readonly NoteEvaluation[];
   declare selectedEventIndex: number | null;
@@ -86,6 +88,7 @@ export class OnpuTakeReviewBar extends LitElement {
     super();
     this.locale = 'ja';
     this.furigana = true;
+    this.embedded = false;
     this.showFingerings = true;
     this.evaluations = [];
     this.selectedEventIndex = null;
@@ -113,6 +116,12 @@ export class OnpuTakeReviewBar extends LitElement {
       border: 1.5px solid var(--onpu-border, #e7cde0);
       background: var(--onpu-surface, #fffbf4);
       box-shadow: var(--onpu-shadow-sm, 0 4px 16px rgba(61, 38, 56, 0.08));
+    }
+
+    :host([embedded]) .review-bar {
+      gap: 9px;
+      padding: 11px 14px;
+      border-radius: 18px;
     }
 
     .review-top-row {
@@ -660,10 +669,16 @@ export class OnpuTakeReviewBar extends LitElement {
       >
         <div class="review-top-row">
           <div class="legend-cluster">
-            <span class="score-pill">
-              <span aria-hidden="true">★</span>
-              ${safeStars}/3 · ${safeAccuracy}%
-            </span>
+            ${
+              !this.embedded
+                ? html`
+                  <span class="score-pill">
+                    <span aria-hidden="true">★</span>
+                    ${safeStars}/3 · ${safeAccuracy}%
+                  </span>
+                `
+                : null
+            }
 
             <button
               type="button"
@@ -748,14 +763,20 @@ export class OnpuTakeReviewBar extends LitElement {
                 : null
             }
 
-            <button
-              type="button"
-              class="action-btn btn-ghost-gold"
-              data-testid="review-open-popover"
-              @click=${() => this.emitSimple('onpu-review-open-popover')}
-            >
-              ${isJa ? '結果を見る' : 'Summary'}
-            </button>
+            ${
+              !this.embedded
+                ? html`
+                  <button
+                    type="button"
+                    class="action-btn btn-ghost-gold"
+                    data-testid="review-open-popover"
+                    @click=${() => this.emitSimple('onpu-review-open-popover')}
+                  >
+                    ${isJa ? '結果を見る' : 'Summary'}
+                  </button>
+                `
+                : null
+            }
 
             <button
               type="button"
