@@ -351,7 +351,7 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     const { renderToString } = await import('@en-reve/ssr');
     const { ONPU_ELEMENT_TAGS } = await import('../src/define.ts');
 
-    expect(ONPU_ELEMENT_TAGS).toHaveLength(14);
+    expect(ONPU_ELEMENT_TAGS).toHaveLength(15);
 
     const pack = createFixturePack();
     const sampleRuby: RubyText = {
@@ -552,6 +552,19 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
           locale="ja"
           instrument="trumpet"
         ></onpu-intro-modal>
+        <onpu-stage-concepts-preview
+          locale="ja"
+          ?furigana=${true}
+          focus-label="リズムじゅうし"
+          .newConcepts=${[
+            {
+              id: 'rhythm:quarter-pulse',
+              pillar: 'rhythm-reading',
+              name: { ja: '四分音符の拍', en: 'Quarter-Note Pulse' },
+            },
+          ]}
+          .reviewConcepts=${[]}
+        ></onpu-stage-concepts-preview>
         <onpu-stage-intro-modal
           locale="ja"
           ?furigana=${true}

@@ -284,6 +284,7 @@ export class OnpuAppShell extends LitElement {
     calibratedLatencyMs: { state: true },
     calibrationStatus: { state: true },
     toastMessage: { state: true },
+    swUpdateAvailable: { state: true },
   };
 
   declare initialLocale: Locale;
@@ -313,6 +314,7 @@ export class OnpuAppShell extends LitElement {
   declare calibratedLatencyMs: number;
   declare calibrationStatus: string;
   declare toastMessage: string;
+  declare swUpdateAvailable: boolean;
   declare telemetry: LivePracticeTelemetry;
 
   private store: PracticeStore;
@@ -358,6 +360,7 @@ export class OnpuAppShell extends LitElement {
   private readonly repo: PracticeRepository;
   private readonly engine: PracticeSessionEngine;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private swApplyUpdate: (() => void) | null = null;
   private spaceClapHeld = false;
   private seenStageIntros = new Set<string>();
   private lastStageIntroKey: string | null = null;
@@ -373,6 +376,7 @@ export class OnpuAppShell extends LitElement {
     this.sfxEnabled = true;
     this.audioLevels = { playback: 1, backing: 1, metronome: 1, sfx: 1 };
     this.settingsOpen = false;
+    this.swUpdateAvailable = false;
     this.introOpen = false;
     this.stageIntroOpen = false;
     this.pressedValves = [];
@@ -1024,9 +1028,19 @@ export class OnpuAppShell extends LitElement {
       min-width: 0;
     }
 
-    @media (max-width: 640px) {
+    @media (max-width: 680px) {
+      .scallop-ribbon {
+        height: 8px;
+      }
+
       .main-shell {
-        padding-inline: 12px;
+        padding-block: 2px 0;
+        padding-inline: 8px;
+      }
+
+      .tab-content {
+        padding-top: 6px;
+        gap: 8px;
       }
 
       .tab-label {
@@ -2476,30 +2490,30 @@ export class OnpuAppShell extends LitElement {
 
     .arena-bottom-hud {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-      align-items: stretch;
-      gap: 12px;
+      grid-template-columns: minmax(0, 1fr) 160px minmax(0, 1fr);
+      align-items: end;
+      gap: 10px;
       min-width: 0;
+      padding-block: 2px 4px;
       animation: onpu-hud-part-bottom 240ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
     }
 
     .arena-bottom-hud[data-review='true'] {
       grid-template-columns: 1fr;
+      align-items: stretch;
     }
 
+    /* Frameless bottom-left stage metadata & quiet controls */
     .hud-bottom-left {
       justify-self: start;
-      width: min(100%, 340px);
+      align-self: end;
+      width: 100%;
+      max-width: 300px;
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
       gap: 6px;
       min-width: 0;
-      padding: 8px 10px;
-      border-radius: 20px;
-      border: 1.5px solid var(--onpu-border, #f2d8e6);
-      background: var(--onpu-card-gradient, linear-gradient(180deg, #ffffff 0%, #fff8fc 100%));
-      box-shadow: var(--onpu-shadow-sm);
     }
 
     .hud-left-row {
@@ -2510,26 +2524,98 @@ export class OnpuAppShell extends LitElement {
       min-width: 0;
     }
 
+    .hud-stage-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .hud-stage-title {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.88rem;
+      font-weight: 900;
+      line-height: 1.2;
+      color: var(--onpu-ink, #3d2638);
+      overflow-wrap: anywhere;
+    }
+
+    .hud-stage-sub {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--onpu-ink-muted, #6b5066);
+      line-height: 1.2;
+    }
+
+    /* Unified quiet secondary HUD control (1 consistent secondary button kind) */
+    .hud-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 34px;
+      padding: 4px 11px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      border: 1.5px solid var(--onpu-border, #e7cde0);
+      background: var(--onpu-pill-bg, #ffffff);
+      color: var(--onpu-ink, #3d2638);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.78rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition:
+        transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
+        border-color var(--onpu-duration-instant, 90ms) ease-out,
+        background-color var(--onpu-duration-instant, 90ms) ease-out;
+    }
+
+    .hud-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .hud-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .hud-btn:focus-visible {
+      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline-offset: 2px;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .hud-btn:hover:not(:disabled) {
+        border-color: var(--onpu-pink, #f54ea2);
+      }
+    }
+
+    .hud-btn[data-active='true'] {
+      border-color: var(--onpu-cyan, #16b8e5);
+    }
+
+    /* Frameless bottom-center: 100% viewport-centered circular Play/Tap orb + single transport row */
     .hud-bottom-center {
       justify-self: center;
+      align-self: end;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: flex-end;
-      gap: 6px;
+      gap: 8px;
       min-width: 0;
-      padding: 6px 12px;
-      border-radius: 22px;
-      border: 1.5px solid var(--onpu-border, #f2d8e6);
-      background: var(--onpu-card-gradient, linear-gradient(180deg, #ffffff 0%, #fff8fc 100%));
-      box-shadow: var(--onpu-shadow-sm);
+      --onpu-orb-size: 104px;
     }
 
     .hud-center-orb-wrap {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: var(--onpu-orb-size, 104px);
+      height: var(--onpu-orb-size, 104px);
+      flex-shrink: 0;
     }
 
     .stage-start-orb {
@@ -2538,40 +2624,35 @@ export class OnpuAppShell extends LitElement {
       align-items: center;
       justify-content: center;
       gap: 3px;
-      width: clamp(92px, 22vw, 114px);
-      height: clamp(92px, 22vw, 114px);
+      width: 100%;
+      height: 100%;
       padding: 8px;
       border-radius: 50%;
-      border: 2.5px solid #ffffff;
+      border: 2.5px solid rgba(255, 255, 255, 0.9);
       background: linear-gradient(180deg, #ff5aa5 0%, #d41b77 62%, #9e35d8 100%);
       color: #ffffff;
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.78rem;
+      font-size: 0.82rem;
       font-weight: 900;
       line-height: 1.15;
       text-align: center;
       cursor: pointer;
       touch-action: manipulation;
       box-shadow:
-        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
-        inset 0 2px 0 rgba(255, 255, 255, 0.55),
-        0 5px 0 #8b1455,
-        0 10px 22px rgba(196, 29, 114, 0.28);
+        0 0 0 2px var(--onpu-gold-rim, #d49514),
+        inset 0 2px 0 rgba(255, 255, 255, 0.48),
+        0 8px 20px rgba(196, 29, 114, 0.34);
       transition:
         transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
-        box-shadow var(--onpu-duration-instant, 90ms) ease-out,
         filter var(--onpu-duration-instant, 90ms) ease-out;
     }
 
     .stage-start-orb:active:not(:disabled) {
-      transform: translateY(3px) scale(0.96);
-      box-shadow:
-        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
-        0 2px 0 #8b1455;
+      transform: scale(0.96);
     }
 
     .stage-start-orb:disabled {
-      opacity: 0.6;
+      opacity: 0.55;
       cursor: not-allowed;
     }
 
@@ -2583,74 +2664,48 @@ export class OnpuAppShell extends LitElement {
     .stage-start-orb[data-live='true'] {
       background: linear-gradient(180deg, #43dfa4 0%, #19b87a 58%, #0e7d52 100%);
       box-shadow:
-        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
-        inset 0 2px 0 rgba(255, 255, 255, 0.5),
-        0 5px 0 #09593a,
-        0 10px 22px rgba(25, 184, 122, 0.32);
+        0 0 0 2px var(--onpu-gold-rim, #d49514),
+        inset 0 2px 0 rgba(255, 255, 255, 0.45),
+        0 8px 20px rgba(25, 184, 122, 0.34);
       cursor: default;
     }
 
     .hud-transport-row {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: center;
       gap: 6px;
+      min-height: 34px;
     }
 
-    .hud-transport-row .candy-btn {
-      min-height: 36px;
-      padding: 5px 11px;
-      font-size: 0.76rem;
-    }
-
+    /* Frameless bottom-right vertical pitch / combo meter */
     .hud-bottom-right {
       justify-self: end;
-      width: min(100%, 116px);
+      align-self: end;
+      width: 78px;
       display: flex;
       flex-direction: column;
-      align-items: stretch;
+      align-items: center;
       justify-content: flex-end;
       min-width: 0;
     }
 
-    /* Vertical Timing / Combo Energy Meter for Clap Stages (matches Vertical Pitch Accuracy silhouette) */
     .vertical-combo-meter {
-      position: relative;
-      height: 100%;
-      min-height: 148px;
-      box-sizing: border-box;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      padding: 10px 8px 8px;
-      border-radius: 22px;
-      border: 2.5px solid var(--onpu-gold-rim, #d49514);
-      background: var(
-        --onpu-card-gradient,
-        linear-gradient(180deg, #ffffff 0%, var(--onpu-paper, #fffbf4) 100%)
-      );
-      box-shadow: var(--onpu-shadow-sm);
+      justify-content: flex-end;
+      gap: 5px;
+      width: 100%;
+      min-height: 144px;
+      padding: 4px 2px 2px;
       text-align: center;
-      overflow: hidden;
       font-variant-numeric: tabular-nums;
-    }
-
-    .vertical-combo-meter::before {
-      content: '';
-      position: absolute;
-      inset-block-start: 0;
-      inset-inline: 0;
-      height: 5px;
-      background: var(--onpu-rainbow-pill);
-      pointer-events: none;
     }
 
     .v-meter-kicker {
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.68rem;
+      font-size: 0.66rem;
       font-weight: 900;
       letter-spacing: 0.04em;
       color: var(--onpu-ink-muted, #6b5066);
@@ -2660,11 +2715,11 @@ export class OnpuAppShell extends LitElement {
     .v-meter-track {
       position: relative;
       flex: 1;
-      min-height: 68px;
-      width: 28px;
+      min-height: 78px;
+      width: 26px;
       border-radius: 9999px;
       background: linear-gradient(180deg, #f3ebff 0%, #fffbf4 100%);
-      border: 2px solid #dfd0f2;
+      border: 1.5px solid #dfd0f2;
       box-shadow: inset 0 2px 6px rgba(61, 38, 56, 0.08);
       overflow: hidden;
       display: flex;
@@ -2696,7 +2751,7 @@ export class OnpuAppShell extends LitElement {
 
     .v-meter-feel {
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.68rem;
+      font-size: 0.66rem;
       font-weight: 800;
       color: var(--onpu-ink-muted, #6b5066);
       white-space: nowrap;
@@ -2716,9 +2771,10 @@ export class OnpuAppShell extends LitElement {
     }
 
     .vertical-combo-meter .combo-badge {
-      padding: 2px 7px;
-      font-size: 0.66rem;
-      min-height: 24px;
+      padding: 2px 6px;
+      font-size: 0.62rem;
+      min-height: 22px;
+      border-width: 1px;
     }
 
     @media (max-width: 680px) {
@@ -2732,68 +2788,51 @@ export class OnpuAppShell extends LitElement {
         gap: 7px;
       }
 
+      /* Fixed symmetric center track keeps orb 100% centered and prevents 0px shift when Listen/Stop label width changes */
       .arena-bottom-hud {
-        grid-template-columns: minmax(112px, 1fr) minmax(126px, 150px) 74px;
+        grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr);
         gap: 6px;
       }
 
       .hud-bottom-left {
-        padding: 6px 6px;
         gap: 4px;
-        border-radius: 16px;
-        overflow: hidden;
       }
 
       .hud-bottom-center {
-        padding: 6px 6px;
-        gap: 5px;
-        border-radius: 18px;
-        overflow: hidden;
-      }
-
-      .hud-bottom-center onpu-rhythm-pad {
-        max-width: 100%;
+        gap: 6px;
+        --onpu-orb-size: 90px;
       }
 
       .stage-start-orb {
-        width: 82px;
-        height: 82px;
-        font-size: 0.68rem;
+        font-size: 0.74rem;
         padding: 6px;
       }
 
-      .hud-bottom-left .back-pill {
-        min-height: 28px;
+      .hud-stage-title {
+        font-size: 0.74rem;
+      }
+
+      .hud-stage-sub {
+        font-size: 0.64rem;
+      }
+
+      .hud-btn {
+        min-height: 30px;
         padding: 2px 8px;
         font-size: 0.7rem;
-        gap: 3px;
-      }
-
-      .hud-bottom-left .stage-guide-pill {
-        min-height: 28px;
-        padding: 2px 7px;
-        font-size: 0.68rem;
-        gap: 3px;
-      }
-
-      .hud-bottom-left .stage-rainbow-banner {
-        max-width: 100%;
-        padding: 2px 7px;
-        font-size: 0.68rem;
         gap: 4px;
-        overflow: hidden;
       }
 
       .hud-bottom-left .hud-next-stage-btn,
       .hud-bottom-left .reopen-results-btn {
         min-height: 28px;
-        padding: 2px 7px;
-        font-size: 0.66rem;
+        padding: 2px 9px;
+        font-size: 0.68rem;
       }
 
       .hud-bottom-left .tempo-pill-group {
         padding: 2px 4px;
-        font-size: 0.66rem;
+        font-size: 0.68rem;
         gap: 3px;
       }
 
@@ -2807,29 +2846,17 @@ export class OnpuAppShell extends LitElement {
         font-size: 0.76rem;
       }
 
-      .hud-bottom-left .stage-focus-badge,
-      .hud-bottom-left .mic-status-pill {
-        min-height: 24px;
-        padding: 2px 6px;
-        font-size: 0.62rem;
-      }
-
       .hud-transport-row {
+        min-height: 30px;
         gap: 4px;
-        width: 100%;
       }
 
-      .hud-transport-row .candy-btn {
-        min-height: 28px;
-        padding: 2px 7px;
-        font-size: 0.66rem;
-        gap: 3px;
+      .hud-bottom-right {
+        width: 68px;
       }
 
       .vertical-combo-meter {
-        min-height: 132px;
-        padding: 8px 4px 6px;
-        border-radius: 18px;
+        min-height: 128px;
       }
 
       .vertical-combo-meter .combo-badge {
@@ -2895,45 +2922,39 @@ export class OnpuAppShell extends LitElement {
       align-items: center;
       justify-content: center;
       gap: 5px;
-      min-height: 38px;
-      padding: 5px 14px;
+      min-height: 34px;
+      padding: 4px 13px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      border: 2px solid #ffffff;
-      background: linear-gradient(180deg, #ff5aa5 0%, #e0227c 100%);
+      border: 1.5px solid transparent;
+      background: linear-gradient(180deg, #ff5aa5 0%, #c41d72 100%);
       color: #ffffff;
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.83rem;
-      font-weight: 900;
+      font-size: 0.78rem;
+      font-weight: 800;
       white-space: nowrap;
       cursor: pointer;
       touch-action: manipulation;
-      box-shadow:
-        0 0 0 2px rgba(224, 34, 124, 0.25),
-        inset 0 1px 0 rgba(255, 255, 255, 0.55),
-        0 3px 0 #9f1458;
+      box-shadow: 0 4px 12px rgba(196, 29, 114, 0.28);
       transition:
         transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
-        box-shadow var(--onpu-duration-instant, 90ms) ease-out,
         filter var(--onpu-duration-instant, 90ms) ease-out;
     }
 
     .hud-next-stage-btn::after {
       content: '';
       position: absolute;
-      inset-block: -3px;
+      inset-block: -4px;
       inset-inline: -2px;
     }
 
-    .hud-next-stage-btn:hover {
-      filter: brightness(1.06);
-      transform: translateY(-1px);
+    @media (hover: hover) and (pointer: fine) {
+      .hud-next-stage-btn:hover {
+        filter: brightness(1.06);
+      }
     }
 
     .hud-next-stage-btn:active {
-      transform: translateY(2px) scale(0.97);
-      box-shadow:
-        0 0 0 2px rgba(224, 34, 124, 0.25),
-        0 1px 0 #9f1458;
+      transform: scale(0.97);
     }
 
     .hud-next-stage-btn:focus-visible {
@@ -3057,13 +3078,14 @@ export class OnpuAppShell extends LitElement {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 3px 6px;
+      min-height: 34px;
+      padding: 2px 5px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: var(--onpu-brick-buttercream, #fff8e6);
-      border: 1.5px solid rgba(212, 149, 20, 0.45);
+      background: var(--onpu-pill-bg, #ffffff);
+      border: 1.5px solid var(--onpu-border, #e7cde0);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.82rem;
-      font-weight: 900;
+      font-size: 0.78rem;
+      font-weight: 800;
       font-variant-numeric: tabular-nums;
       color: var(--onpu-ink, #3d2638);
       white-space: nowrap;
@@ -3072,38 +3094,39 @@ export class OnpuAppShell extends LitElement {
     .tempo-step-btn {
       display: inline-grid;
       place-items: center;
-      width: 28px;
-      height: 28px;
+      width: 26px;
+      height: 26px;
       border-radius: 50%;
-      border: 1.5px solid rgba(212, 149, 20, 0.45);
-      background: var(--onpu-pill-bg, #ffffff);
+      border: 1px solid var(--onpu-border, #e7cde0);
+      background: transparent;
       color: var(--onpu-ink, #3d2638);
-      font-weight: 900;
-      font-size: 0.9rem;
+      font-weight: 800;
+      font-size: 0.86rem;
       line-height: 1;
       cursor: pointer;
       touch-action: manipulation;
     }
 
     .tempo-step-btn:disabled {
-      opacity: 0.45;
+      opacity: 0.4;
       cursor: not-allowed;
     }
 
     .mic-status-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      min-height: 32px;
-      padding: 4px 10px;
+      gap: 5px;
+      min-height: 24px;
+      padding: 2px 9px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      border: 1.5px solid #cde8d8;
-      background: #eefcf4;
+      border: 1px solid #96d9b8;
+      background: #e9fbf2;
       color: #0e6b48;
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.78rem;
+      font-size: 0.7rem;
       font-weight: 800;
       white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .mic-status-pill[data-mode='pad'] {
@@ -3113,8 +3136,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .mic-dot {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background: #14a66d;
       flex-shrink: 0;
@@ -3122,6 +3145,28 @@ export class OnpuAppShell extends LitElement {
 
     .mic-status-pill[data-mode='pad'] .mic-dot {
       background: #d49514;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .mic-status-pill {
+        border-color: #2ea877;
+        background: #133126;
+        color: #9bf2cc;
+      }
+
+      .mic-status-pill[data-mode='pad'] {
+        border-color: #c99224;
+        background: #332613;
+        color: #ffe394;
+      }
+
+      .mic-dot {
+        background: #3de09d;
+      }
+
+      .mic-status-pill[data-mode='pad'] .mic-dot {
+        background: #ffd15c;
+      }
     }
 
     .stage-focus-badge {
@@ -3260,6 +3305,12 @@ export class OnpuAppShell extends LitElement {
       pointer-events: none;
       max-width: min(340px, calc(100vw - 24px));
       animation: onpu-hud-part-bottom 220ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+    }
+
+    @media (min-width: 681px) {
+      .pipon-float-layer[data-in-stage='true'] {
+        inset-block-end: 204px;
+      }
     }
 
     @media (max-width: 680px) {
@@ -3636,6 +3687,22 @@ export class OnpuAppShell extends LitElement {
     this.syncStageIntroForCurrentStage();
   }
 
+  private readonly handleSwUpdateAvailable = (e: Event): void => {
+    const ce = e as CustomEvent<{ applyUpdate?: () => void }>;
+    this.swApplyUpdate =
+      typeof ce.detail?.applyUpdate === 'function' ? ce.detail.applyUpdate : null;
+    this.swUpdateAvailable = true;
+  };
+
+  private handleApplySwUpdate(): void {
+    this.swUpdateAvailable = false;
+    if (this.swApplyUpdate) {
+      this.swApplyUpdate();
+    } else if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     if (typeof window !== 'undefined') {
@@ -3653,6 +3720,7 @@ export class OnpuAppShell extends LitElement {
       window.addEventListener('keydown', this.handleWindowKeyDown, { capture: true });
       window.addEventListener('keyup', this.handleWindowKeyUp, { capture: true });
       window.addEventListener('blur', this.handleWindowBlur);
+      window.addEventListener('onpu-sw-update-available', this.handleSwUpdateAvailable);
       void this.hydrateFromRepository();
     }
   }
@@ -3756,6 +3824,7 @@ export class OnpuAppShell extends LitElement {
       window.removeEventListener('keydown', this.handleWindowKeyDown, { capture: true });
       window.removeEventListener('keyup', this.handleWindowKeyUp, { capture: true });
       window.removeEventListener('blur', this.handleWindowBlur);
+      window.removeEventListener('onpu-sw-update-available', this.handleSwUpdateAvailable);
     }
     this.spaceClapHeld = false;
     this.engine.stop();
@@ -4008,6 +4077,22 @@ export class OnpuAppShell extends LitElement {
   }
 
   private handleBackToMap(): void {
+    const song = this.store.selectedSong.get();
+    if (song) {
+      const unlocked = this.storeView.value.unlockedStagesMap[song.id] ?? (1 as ThroughLineStage);
+      const currentStage = this.store.selectedStage.get();
+      const stars = this.storeView.value.songStarsMap[song.id];
+      const currentCleared = (stars?.byStage[currentStage]?.best ?? 0) > 0;
+      if (currentCleared) {
+        const frontier = song.stages.find((s) => {
+          const b = stars?.byStage[s.stage]?.best ?? 0;
+          return s.stage <= unlocked && b === 0;
+        });
+        if (frontier && frontier.stage !== currentStage) {
+          this.store.selectSong(song.id, frontier.stage);
+        }
+      }
+    }
     this.clearActiveTakeReview();
     this.stageIntroOpen = false;
     this.lastStageIntroKey = null;
@@ -5046,18 +5131,13 @@ export class OnpuAppShell extends LitElement {
       selectedSong: song,
       selectedStage: stageNum,
       selectedStageSpec: stageSpec,
-      selectedEtudeId,
-      activeExercise: exercise,
       songStarsMap,
       unlockedStagesMap,
       unlockedWorldsMap,
-      showRhythmSyllables,
       showFingerings,
-      showPlayhead,
     } = this.storeView.value;
 
     const instProfile = getInstrumentProfile(instrument);
-    const effectiveShowFingerings = showFingerings && instProfile.supportsFingerings;
     const currentSongStars = song ? songStarsMap[song.id] : undefined;
     const currentStageStars = currentSongStars?.byStage[stageNum] ?? {
       rhythm: 0,
@@ -5065,20 +5145,25 @@ export class OnpuAppShell extends LitElement {
       best: 0,
     };
 
-    const spotlightExercise =
-      selectedEtudeId === null
-        ? (exercise ?? stageSpec?.rhythmExercise ?? null)
-        : (stageSpec?.rhythmExercise ?? exercise);
-
-    const syllables = spotlightExercise
-      ? deriveRhythmSyllablesForExercise(spotlightExercise, locale)
+    const conceptSummary = song
+      ? resolveStageConcepts(this.store.pack, this.store.dag, song.id, stageNum)
+      : null;
+    const conceptDisplayOpts = { instrument, showFingerings };
+    const newConcepts = conceptSummary
+      ? conceptSummary.newAtoms.map((atom) => formatStageConcept(atom, conceptDisplayOpts))
       : [];
-    const fingerings = spotlightExercise
-      ? this.computeFingeringsForExercise(spotlightExercise)
+    const reviewConcepts = conceptSummary
+      ? conceptSummary.reviewAtoms.map((atom) => formatStageConcept(atom, conceptDisplayOpts))
       : [];
-    const previewTimeline = spotlightExercise
-      ? this.computeTimelineForExercise(spotlightExercise, 1)
-      : [];
+    const stagePolicy = getStageModalityProfile(stageNum);
+    const focusLabel =
+      scope === 'rhythm-only'
+        ? locale === 'ja'
+          ? '手拍子・読譜'
+          : 'Rhythm Focus'
+        : locale === 'ja'
+          ? stagePolicy.badgeJa
+          : stagePolicy.badgeEn;
 
     return html`
       <div class="tab-content" data-testid="quest-map-view">
@@ -5159,29 +5244,17 @@ export class OnpuAppShell extends LitElement {
             }
 
             ${
-              spotlightExercise
+              conceptSummary
                 ? html`
                   <div class="score-preview-box">
-                    <onpu-score-stage
-                      compact
-                      data-testid="map-score-preview"
-                      .scoreHtml=${spotlightExercise.scoreHtml}
+                    <onpu-stage-concepts-preview
+                      data-testid="map-concept-preview"
                       .locale=${locale}
-                      .instrument=${instrument}
-                      .notation=${spotlightExercise.staffNotation}
-                      .title=${locale === 'ja' ? spotlightExercise.title.ja : spotlightExercise.title.en}
-                      .timeline=${previewTimeline}
-                      .showPlayhead=${showPlayhead}
-                      .showRhythmSyllables=${showRhythmSyllables}
-                      .showFingerings=${effectiveShowFingerings && spotlightExercise.staffNotation === 'treble'}
-                      .rhythmSyllables=${syllables}
-                      .fingerings=${fingerings}
-                      .accessibleSummary=${
-                        locale === 'ja'
-                          ? `${spotlightExercise.title.ja}の楽譜プレビュー`
-                          : `Score preview for ${spotlightExercise.title.en}`
-                      }
-                    ></onpu-score-stage>
+                      .furigana=${furigana}
+                      .focusLabel=${focusLabel}
+                      .newConcepts=${newConcepts}
+                      .reviewConcepts=${reviewConcepts}
+                    ></onpu-stage-concepts-preview>
                   </div>
                 `
                 : nothing
@@ -5420,7 +5493,7 @@ export class OnpuAppShell extends LitElement {
 
     return html`
       <main class="game-arena-shell" data-testid="practice-view">
-        <!-- Row 1: Slim Full-Width Play Progress Strip -->
+        <!-- Row 1: Slim Full-Width Play Progress Strip (also hosts Mic status so bottom HUD never shifts) -->
         <section
           class="arena-progress-strip"
           data-testid="beat-energy-bar"
@@ -5436,6 +5509,31 @@ export class OnpuAppShell extends LitElement {
             max="100"
             label=${locale === 'ja' ? '演奏の進行エネルギー' : 'Live Beat Energy Progress'}
           ></en-progress-bar>
+          ${
+            showMicBadge
+              ? html`
+                <span
+                  class="mic-status-pill"
+                  data-testid="mic-status-badge"
+                  data-mode=${this.telemetry.micActive ? 'mic' : 'pad'}
+                  role="status"
+                >
+                  <span class="mic-dot" aria-hidden="true"></span>
+                  <span>
+                    ${
+                      this.telemetry.micActive
+                        ? locale === 'ja'
+                          ? 'マイク'
+                          : 'Mic'
+                        : locale === 'ja'
+                          ? 'タップ'
+                          : 'Pad'
+                    }
+                  </span>
+                </span>
+              `
+              : nothing
+          }
           <span class="energy-readout">${beatReadout}</span>
         </section>
 
@@ -5495,7 +5593,7 @@ export class OnpuAppShell extends LitElement {
           }
         </div>
 
-        <!-- Row 3: 3-Column Parting Bottom HUD (Meta/Controls | Start & Tap Orb | Vertical Pitch/Combo) -->
+        <!-- Row 3: Frameless 3-Column Symmetric Bottom HUD (100% Centered Orb) -->
         <section
           class="arena-bottom-hud modality-deck"
           data-review=${showReviewBar ? 'true' : 'false'}
@@ -5513,11 +5611,11 @@ export class OnpuAppShell extends LitElement {
                 <div class="hud-left-row">
                   <button
                     type="button"
-                    class="back-pill"
+                    class="hud-btn"
                     data-testid="back-to-map-button"
                     @click=${this.handleBackToMap}
                   >
-                    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                       <path d="M12.5 4.5 L7 10 L12.5 15.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
                     <span>${locale === 'ja' ? 'マップ' : 'Map'}</span>
@@ -5586,7 +5684,7 @@ export class OnpuAppShell extends LitElement {
                 ></onpu-take-review-bar>
               `
               : html`
-                <!-- Bottom-Left: Current Stage Metadata & Controls -->
+                <!-- Bottom-Left: Frameless Stage Metadata & Quiet Controls -->
                 <div
                   class="hud-bottom-left"
                   data-testid="hud-bottom-left"
@@ -5595,7 +5693,7 @@ export class OnpuAppShell extends LitElement {
                   <div class="hud-left-row">
                     <button
                       type="button"
-                      class="back-pill"
+                      class="hud-btn"
                       data-testid="back-to-map-button"
                       @click=${this.handleBackToMap}
                     >
@@ -5609,7 +5707,7 @@ export class OnpuAppShell extends LitElement {
                         ? html`
                           <button
                             type="button"
-                            class="stage-guide-pill"
+                            class="hud-btn"
                             data-testid="stage-intro-button"
                             aria-label=${locale === 'ja' ? 'このステージのガイドを見る' : 'Open stage concept guide'}
                             @click=${this.handleOpenStageIntro}
@@ -5620,9 +5718,12 @@ export class OnpuAppShell extends LitElement {
                         `
                         : nothing
                     }
-                    ${
-                      hudNextStageLabel
-                        ? html`
+                  </div>
+
+                  ${
+                    hudNextStageLabel
+                      ? html`
+                        <div class="hud-left-row">
                           <button
                             type="button"
                             class="hud-next-stage-btn"
@@ -5634,25 +5735,18 @@ export class OnpuAppShell extends LitElement {
                           >
                             <span>${hudNextStageLabel}</span>
                           </button>
-                        `
-                        : nothing
-                    }
-                  </div>
+                        </div>
+                      `
+                      : nothing
+                  }
 
-                  <div class="hud-left-row">
-                    <span class="stage-rainbow-banner" data-testid="stage-title-pill">
-                      ${this.renderStarSvg(true, 13)}
+                  <div class="hud-stage-meta">
+                    <span class="hud-stage-title" data-testid="stage-title-pill">
                       ${
                         activeEtude
-                          ? html`
-                            <span>
-                              ${
-                                locale === 'ja'
-                                  ? `ノート${activeEtude.order}：${activeEtude.title.ja}`
-                                  : `Notebook ${activeEtude.order}: ${activeEtude.title.en}`
-                              }
-                            </span>
-                          `
+                          ? locale === 'ja'
+                            ? `ノート${activeEtude.order}：${activeEtude.title.ja}`
+                            : `Notebook ${activeEtude.order}: ${activeEtude.title.en}`
                           : stageSpec
                             ? html`
                               <onpu-ruby-text
@@ -5664,6 +5758,23 @@ export class OnpuAppShell extends LitElement {
                             : nothing
                       }
                     </span>
+                    ${
+                      !isDualStage
+                        ? html`
+                          <span class="hud-stage-sub" data-testid="stage-focus-badge">
+                            ${
+                              activeEtude || scopeFilter === 'rhythm-only'
+                                ? locale === 'ja'
+                                  ? '手拍子・読譜'
+                                  : 'Rhythm Focus'
+                                : locale === 'ja'
+                                  ? stagePolicy.badgeJa
+                                  : stagePolicy.badgeEn
+                            }
+                          </span>
+                        `
+                        : nothing
+                    }
                   </div>
 
                   <div class="hud-left-row">
@@ -5721,50 +5832,12 @@ export class OnpuAppShell extends LitElement {
                             @en-change=${this.handleModalityChange}
                           ></en-toggle-group>
                         `
-                        : html`
-                          <span class="stage-focus-badge" data-testid="stage-focus-badge">
-                            ${
-                              activeEtude || scopeFilter === 'rhythm-only'
-                                ? locale === 'ja'
-                                  ? '手拍子・読譜'
-                                  : 'Rhythm Focus'
-                                : locale === 'ja'
-                                  ? stagePolicy.badgeJa
-                                  : stagePolicy.badgeEn
-                            }
-                          </span>
-                        `
-                    }
-
-                    ${
-                      showMicBadge
-                        ? html`
-                          <span
-                            class="mic-status-pill"
-                            data-testid="mic-status-badge"
-                            data-mode=${this.telemetry.micActive ? 'mic' : 'pad'}
-                            role="status"
-                          >
-                            <span class="mic-dot" aria-hidden="true"></span>
-                            <span>
-                              ${
-                                this.telemetry.micActive
-                                  ? locale === 'ja'
-                                    ? 'マイク認識中'
-                                    : 'Mic Live'
-                                  : locale === 'ja'
-                                    ? 'タップパッド'
-                                    : 'Tap Pad'
-                              }
-                            </span>
-                          </span>
-                        `
                         : nothing
                     }
                   </div>
                 </div>
 
-                <!-- Bottom-Center: Unified Circular Start / Tap Interface + Compact Listen & Stop -->
+                <!-- Bottom-Center: Unified Play -> Tap Circular Orb + Single Fixed-Height Transport Slot -->
                 <div
                   class="hud-bottom-center"
                   data-testid="hud-bottom-center"
@@ -5772,31 +5845,55 @@ export class OnpuAppShell extends LitElement {
                 >
                   <div class="hud-center-orb-wrap">
                     ${
-                      modality === 'clap-read'
+                      !isRecording
                         ? html`
-                          <onpu-rhythm-pad
-                            variant="orb"
-                            data-testid="rhythm-pad"
-                            .locale=${locale}
-                            .mode=${padMode}
-                            .active=${isRecording}
-                            .micLevel=${this.telemetry.micLevel}
-                            .lastDynamic=${this.telemetry.lastDynamic}
-                            .lastFeedback=${this.telemetry.lastPadFeedback}
-                            .comboCount=${this.telemetry.comboCount}
-                            @onpu-rhythm-down=${() => this.engine.recordPadDown()}
-                            @onpu-rhythm-up=${() => this.engine.recordPadUp()}
-                          ></onpu-rhythm-pad>
+                          <button
+                            type="button"
+                            class="stage-start-orb"
+                            data-testid="record-button"
+                            ?disabled=${this.stageIntroOpen}
+                            @click=${this.handleStartTake}
+                          >
+                            ${this.renderPlayTriangleSvg(22)}
+                            <span>${locale === 'ja' ? 'スタート' : 'Play'}</span>
+                            <span class="sr-only">${recordLabel}</span>
+                          </button>
                         `
-                        : isRecording
+                        : modality === 'clap-read'
                           ? html`
+                            <span class="sr-only" role="status" data-testid="take-in-progress">
+                              ${
+                                this.telemetry.phase === 'warming-up'
+                                  ? locale === 'ja'
+                                    ? '準備中…'
+                                    : 'Getting ready…'
+                                  : locale === 'ja'
+                                    ? '演奏中…タップしてね！'
+                                    : 'Playing… tap in time!'
+                              }
+                            </span>
+                            <onpu-rhythm-pad
+                              variant="orb"
+                              data-testid="rhythm-pad"
+                              .locale=${locale}
+                              .mode=${padMode}
+                              .active=${true}
+                              .micLevel=${this.telemetry.micLevel}
+                              .lastDynamic=${this.telemetry.lastDynamic}
+                              .lastFeedback=${this.telemetry.lastPadFeedback}
+                              .comboCount=${this.telemetry.comboCount}
+                              @onpu-rhythm-down=${() => this.engine.recordPadDown()}
+                              @onpu-rhythm-up=${() => this.engine.recordPadUp()}
+                            ></onpu-rhythm-pad>
+                          `
+                          : html`
                             <span
                               class="stage-start-orb"
                               data-live="true"
                               role="status"
                               data-testid="take-in-progress"
                             >
-                              ${this.renderStarSvg(true, 20)}
+                              ${this.renderStarSvg(true, 22)}
                               <span>
                                 ${
                                   this.telemetry.phase === 'warming-up'
@@ -5810,104 +5907,65 @@ export class OnpuAppShell extends LitElement {
                               </span>
                             </span>
                           `
-                          : html`
-                            <button
-                              type="button"
-                              class="stage-start-orb"
-                              data-testid="record-button"
-                              ?disabled=${this.stageIntroOpen}
-                              @click=${this.handleStartTake}
-                            >
-                              ${this.renderPlayTriangleSvg(20)}
-                              <span>${recordLabel}</span>
-                            </button>
-                          `
                     }
                   </div>
 
                   <div class="hud-transport-row">
-                    <button
-                      type="button"
-                      class="candy-btn candy-btn-cyan"
-                      data-testid="listen-button"
-                      data-state=${isListening ? 'listening' : isPaused ? 'paused' : 'idle'}
-                      ?disabled=${isRecording}
-                      @click=${this.handleListenToggle}
-                    >
-                      ${
-                        isListening
-                          ? this.renderPauseBarsSvg(14)
-                          : isPaused
-                            ? this.renderPlayTriangleSvg(13)
-                            : html`
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                <path d="M5 9 H9 L14 5 V19 L9 15 H5 Z" fill="currentColor" />
-                                <path d="M17.5 8.5 Q20.5 12 17.5 15.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                              </svg>
-                            `
-                      }
-                      <span class="label-sizer">
-                        <span>${locale === 'ja' ? listenLabelJa : listenLabelEn}</span>
-                        <span class="sizer-ghost" aria-hidden="true">${locale === 'ja' ? 'お手本をきく' : 'Listen'}</span>
-                        <span class="sizer-ghost" aria-hidden="true">${locale === 'ja' ? '一時停止' : 'Pause'}</span>
-                        <span class="sizer-ghost" aria-hidden="true">${locale === 'ja' ? 'つづける' : 'Resume'}</span>
-                      </span>
-                    </button>
-
                     ${
-                      modality === 'clap-read'
-                        ? isRecording
-                          ? html`
-                            <span
-                              class="candy-btn candy-btn-mint take-status-pill"
-                              role="status"
-                              data-testid="take-in-progress"
-                            >
-                              ${this.renderStarSvg(true, 14)}
-                              <span>
-                                ${
-                                  this.telemetry.phase === 'warming-up'
-                                    ? locale === 'ja'
-                                      ? '準備中…'
-                                      : 'Ready…'
-                                    : locale === 'ja'
-                                      ? '演奏中！'
-                                      : 'Live!'
-                                }
-                              </span>
+                      !isRecording
+                        ? html`
+                          <button
+                            type="button"
+                            class="hud-btn"
+                            data-testid="listen-button"
+                            data-state=${isListening ? 'listening' : isPaused ? 'paused' : 'idle'}
+                            data-active=${isListening || isPaused ? 'true' : 'false'}
+                            @click=${this.handleListenToggle}
+                          >
+                            ${
+                              isListening
+                                ? this.renderPauseBarsSvg(14)
+                                : isPaused
+                                  ? this.renderPlayTriangleSvg(13)
+                                  : html`
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                      <path d="M5 9 H9 L14 5 V19 L9 15 H5 Z" fill="currentColor" />
+                                      <path d="M17.5 8.5 Q20.5 12 17.5 15.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+                                    </svg>
+                                  `
+                            }
+                            <span class="label-sizer">
+                              <span>${locale === 'ja' ? listenLabelJa : listenLabelEn}</span>
+                              <span class="sizer-ghost" aria-hidden="true">${locale === 'ja' ? 'お手本をきく' : 'Listen'}</span>
+                              <span class="sizer-ghost" aria-hidden="true">${locale === 'ja' ? '一時停止' : 'Pause'}</span>
+                              <span class="sizer-ghost" aria-hidden="true">${locale === 'ja' ? 'つづける' : 'Resume'}</span>
                             </span>
-                          `
-                          : html`
-                            <button
-                              type="button"
-                              class="candy-btn candy-btn-primary"
-                              data-testid="record-button"
-                              ?disabled=${this.stageIntroOpen}
-                              @click=${this.handleStartTake}
-                            >
-                              ${this.renderPlayTriangleSvg(13)}
-                              <span>${recordLabel}</span>
-                            </button>
-                          `
+                          </button>
+                        `
                         : nothing
                     }
 
-                    <button
-                      type="button"
-                      class="candy-btn candy-btn-ghost"
-                      data-testid="stop-button"
-                      ?disabled=${!isBusy}
-                      @click=${this.handleStop}
-                    >
-                      <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
-                        <rect x="3" y="3" width="10" height="10" rx="2.5" fill="currentColor" />
-                      </svg>
-                      <span>${locale === 'ja' ? 'ストップ' : 'Stop'}</span>
-                    </button>
+                    ${
+                      isBusy
+                        ? html`
+                          <button
+                            type="button"
+                            class="hud-btn"
+                            data-testid="stop-button"
+                            @click=${this.handleStop}
+                          >
+                            <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+                              <rect x="3" y="3" width="10" height="10" rx="2.5" fill="currentColor" />
+                            </svg>
+                            <span>${locale === 'ja' ? 'ストップ' : 'Stop'}</span>
+                          </button>
+                        `
+                        : nothing
+                    }
                   </div>
                 </div>
 
-                <!-- Bottom-Right: Vertical Pitch Accuracy (Instrument) or Vertical Timing/Combo Meter (Clap) -->
+                <!-- Bottom-Right: Frameless Vertical Pitch Accuracy (Instrument) or Vertical Timing/Combo Meter (Clap) -->
                 <div class="hud-bottom-right" data-testid="hud-bottom-right">
                   ${
                     modality === 'trumpet-mic'
@@ -7217,7 +7275,7 @@ export class OnpuAppShell extends LitElement {
       return keyed(
         `stage:${tipId}`,
         html`
-          <div class="pipon-float-layer" data-testid="pipon-float-layer">
+          <div class="pipon-float-layer" data-in-stage="true" data-testid="pipon-float-layer">
             <onpu-mascot-coach
               floating
               dismissable
@@ -7463,6 +7521,37 @@ export class OnpuAppShell extends LitElement {
           placement="bottom-center"
           label=${locale === 'ja' ? 'おしらせ' : 'Notifications'}
         >
+          ${
+            this.swUpdateAvailable
+              ? html`
+                <en-toast
+                  class="onpu-toast"
+                  data-testid="sw-update-toast"
+                  variant="info"
+                  ?open=${true}
+                  duration="0"
+                  dismiss-label=${locale === 'ja' ? 'あとで' : 'Dismiss'}
+                  @en-change=${() => {
+                    this.swUpdateAvailable = false;
+                  }}
+                >
+                  ${
+                    locale === 'ja'
+                      ? '新しいバージョンがあります。再読み込みして更新できます。'
+                      : 'An update is available. Reload to get the latest version.'
+                  }
+                  <en-button
+                    slot="actions"
+                    variant="primary"
+                    data-testid="sw-update-reload"
+                    @click=${this.handleApplySwUpdate}
+                  >
+                    ${locale === 'ja' ? '更新する' : 'Reload'}
+                  </en-button>
+                </en-toast>
+              `
+              : nothing
+          }
           ${
             this.toastMessage
               ? html`

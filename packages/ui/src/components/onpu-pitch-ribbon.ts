@@ -328,7 +328,7 @@ export class OnpuPitchRibbon extends LitElement {
       }
     }
 
-    /* Compact Vertical Pitch Accuracy HUD Meter */
+    /* Compact Frameless Vertical Pitch Accuracy HUD Meter */
     :host([orientation='vertical']) {
       height: 100%;
     }
@@ -336,12 +336,19 @@ export class OnpuPitchRibbon extends LitElement {
     :host([orientation='vertical']) .ribbon-card {
       height: 100%;
       box-sizing: border-box;
-      padding-block: 10px 8px;
-      padding-inline: 8px;
-      gap: 6px;
+      padding-block: 4px 2px;
+      padding-inline: 4px;
+      gap: 5px;
       align-items: center;
-      border-radius: 22px;
+      border-radius: 0;
+      border: none;
+      background: transparent;
+      box-shadow: none;
       text-align: center;
+    }
+
+    :host([orientation='vertical']) .ribbon-card::before {
+      display: none;
     }
 
     :host([orientation='vertical']) .header-row {

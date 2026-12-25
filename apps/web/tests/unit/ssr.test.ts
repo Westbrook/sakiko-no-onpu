@@ -157,15 +157,11 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     expect(mascotCoaches.length).toBeGreaterThanOrEqual(1);
     expect(mascotCoaches.some((el) => getAttr(el, 'floating') !== undefined)).toBe(true);
 
-    const scoreStages = findElements(appShells[0] as AstNode, 'onpu-score-stage');
-    expect(scoreStages.length).toBeGreaterThanOrEqual(1);
-    expect(
-      scoreStages.some(
-        (el) =>
-          getAttr(el, 'data-testid') === 'map-score-preview' &&
-          getAttr(el, 'compact') !== undefined,
-      ),
-    ).toBe(true);
+    const conceptPreviews = findElements(appShells[0] as AstNode, 'onpu-stage-concepts-preview');
+    expect(conceptPreviews.length).toBeGreaterThanOrEqual(1);
+    expect(conceptPreviews.some((el) => getAttr(el, 'data-testid') === 'map-concept-preview')).toBe(
+      true,
+    );
 
     const renderedText = collectText(appShells[0] as AstNode);
     expect(renderedText).toContain('咲子');

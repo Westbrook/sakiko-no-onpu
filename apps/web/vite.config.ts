@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -124,6 +124,20 @@ function sakikoSsrPlugin(): Plugin {
           next(err);
         }
       });
+    },
+    closeBundle() {
+      const swPath = resolve(__dirname, 'dist/client/sw.js');
+      if (!existsSync(swPath)) return;
+      try {
+        const entry = readBuiltClientEntry();
+        const rev = entry.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'v2';
+        const src = readFileSync(swPath, 'utf8');
+        if (src.includes('__SAKIKO_SW_REVISION__')) {
+          writeFileSync(swPath, src.replace('__SAKIKO_SW_REVISION__', rev), 'utf8');
+        }
+      } catch {
+        // Ignore SW stamping errors
+      }
     },
   };
 }

@@ -45,4 +45,13 @@ mkdirSync(resolve(clientDist, 'admin'), { recursive: true });
 writeFileSync(resolve(clientDist, 'admin/index.html'), adminHtml, 'utf8');
 writeFileSync(resolve(clientDist, '.nojekyll'), '', 'utf8');
 
+const swPath = resolve(clientDist, 'sw.js');
+try {
+  const swSource = readFileSync(swPath, 'utf8');
+  const buildRev = entry.file.replace(/[^a-zA-Z0-9_-]+/g, '-');
+  writeFileSync(swPath, swSource.replace('__SAKIKO_SW_REVISION__', buildRev), 'utf8');
+} catch {
+  // Ignore if sw.js was not copied
+}
+
 console.log(`Prerendered GitHub Pages static site (base=${basePath}) -> ${clientDist}`);

@@ -1,21 +1,42 @@
 const CACHE_PREFIX = 'sakiko-onpu-';
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const BUILD_REVISION = '__SAKIKO_SW_REVISION__';
+const CACHE_NAME = `${CACHE_PREFIX}${BUILD_REVISION}`;
 
-const PRECACHE_URLS = [
-  '/manifest.json',
-  '/favicon.svg',
-  '/favicon.ico',
-  '/icons/apple-touch-icon.png',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-];
+function getScopePath() {
+  try {
+    const scopeUrl = new URL(self.registration?.scope ?? self.location.href);
+    return scopeUrl.pathname.endsWith('/') ? scopeUrl.pathname : `${scopeUrl.pathname}/`;
+  } catch {
+    return '/';
+  }
+}
+
+function scopeUrl(relativePath) {
+  const base = getScopePath();
+  return `${base}${relativePath.replace(/^\/+/, '')}`;
+}
+
+function getPrecacheUrls() {
+  return [
+    scopeUrl('manifest.json'),
+    scopeUrl('favicon.svg'),
+    scopeUrl('favicon.ico'),
+    scopeUrl('icons/apple-touch-icon.png'),
+    scopeUrl('icons/icon-192.png'),
+    scopeUrl('icons/icon-512.png'),
+  ];
+}
 
 function isCacheableStaticPath(pathname) {
+  const base = getScopePath();
+  const rel = pathname.startsWith(base)
+    ? pathname.slice(base.length)
+    : pathname.replace(/^\/+/, '');
   return (
-    pathname.startsWith('/assets/') ||
-    pathname.startsWith('/icons/') ||
-    pathname.startsWith('/favicon.') ||
-    pathname === '/manifest.json'
+    rel.startsWith('assets/') ||
+    rel.startsWith('icons/') ||
+    rel.startsWith('favicon.') ||
+    rel === 'manifest.json'
   );
 }
 
@@ -25,11 +46,22 @@ function isCacheableResponse(response) {
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
-      .then(() => self.skipWaiting()),
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(
+        getPrecacheUrls().map((url) =>
+          cache.add(url).catch(() => {
+            // Ignore missing optional assets during dev or subpath previews.
+          }),
+        ),
+      ),
+    ),
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -60,7 +92,7 @@ self.addEventListener('fetch', (event) => {
 
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
   if (url.origin !== self.location.origin) return;
-  if (url.pathname === '/sw.js') return;
+  if (url.pathname.endsWith('/sw.js') || url.pathname === '/sw.js') return;
 
   if (request.mode === 'navigate') {
     event.respondWith(
@@ -73,7 +105,10 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         } catch {
-          const cached = (await caches.match(request)) || (await caches.match('/'));
+          const cached =
+            (await caches.match(request)) ||
+            (await caches.match(getScopePath())) ||
+            (await caches.match('/'));
           if (cached) return cached;
           return new Response('Offline', {
             status: 503,

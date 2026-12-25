@@ -1255,30 +1255,26 @@ export class OnpuScoreStage extends LitElement {
         <div class="stage-header">
           <span class="stage-title">${this.title || (isJa ? '楽譜ステージ' : 'Score Stage')}</span>
           <div class="stage-pills">
-            <span class="pill pill-notation">
-              ${
-                this.notation === 'rhythm'
-                  ? isJa
-                    ? '1線リズム譜'
-                    : '1-Line Rhythm'
-                  : isJa
-                    ? profile.staffBadge.ja
-                    : profile.staffBadge.en
-              }
-            </span>
             ${
               this.countInBeat > 0
                 ? html`<span class="pill pill-countin" role="status" aria-live="polite">
                   ${isJa ? `カウント ${this.countInBeat}` : `Count-in ${this.countInBeat}`}
                 </span>`
-                : null
-            }
-            ${
-              this.isSilentBar
-                ? html`<span class="pill pill-silent" role="status">
-                  ${isJa ? '体内テンポ区間' : 'Internal Pulse Bar'}
-                </span>`
-                : null
+                : this.isSilentBar
+                  ? html`<span class="pill pill-silent" role="status">
+                    ${isJa ? '体内テンポ区間' : 'Internal Pulse Bar'}
+                  </span>`
+                  : html`<span class="pill pill-notation">
+                    ${
+                      this.notation === 'rhythm'
+                        ? isJa
+                          ? '1線リズム譜'
+                          : '1-Line Rhythm'
+                        : isJa
+                          ? profile.staffBadge.ja
+                          : profile.staffBadge.en
+                    }
+                  </span>`
             }
           </div>
         </div>

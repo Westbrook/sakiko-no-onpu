@@ -27,12 +27,24 @@ function attachErrorCollectors(page: Page): ConsoleCollector {
 
 async function waitForHydratedScore(
   page: Page,
-  scoreStageTestId: 'map-score-preview' | 'score-stage' = 'map-score-preview',
+  scoreStageTestId:
+    | 'map-score-preview'
+    | 'map-concept-preview'
+    | 'score-stage' = 'map-concept-preview',
 ): Promise<void> {
   await page.waitForFunction((testId) => {
     const shell = document.querySelector('onpu-app-shell');
     if (!shell?.shadowRoot) return false;
     if (!customElements.get('onpu-app-shell')) return false;
+    if (testId === 'map-score-preview' || testId === 'map-concept-preview') {
+      if (!customElements.get('onpu-quest-map')) return false;
+      if (!customElements.get('onpu-stage-concepts-preview')) return false;
+      const preview = shell.shadowRoot.querySelector(
+        'onpu-stage-concepts-preview[data-testid="map-concept-preview"]',
+      );
+      if (!preview?.shadowRoot) return false;
+      return preview.shadowRoot.querySelectorAll('.concept-tile').length > 0;
+    }
     if (!customElements.get('music-staff')) return false;
     const stage = shell.shadowRoot.querySelector(`onpu-score-stage[data-testid="${testId}"]`);
     if (!stage?.shadowRoot) return false;
@@ -239,14 +251,12 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(page.locator('[data-testid="practice-view"]')).toHaveCount(0);
     await expect(questMap).toBeVisible();
 
-    // Stage Spotlight live <onpu-score-stage data-testid="map-score-preview"> engraves music-notes SVG with hidden transcript
-    const jaScore = await readScoreStaffInfo(page, 'map-score-preview');
-    expect(jaScore.shellDefined).toBe(true);
-    expect(jaScore.staffDefined).toBe(true);
-    expect(jaScore.hasSvg).toBe(true);
-    expect(jaScore.svgWidth).toBeGreaterThan(50);
-    expect(jaScore.svgHeight).toBeGreaterThan(20);
-    await expectTranscriptHidden(page, 'map-score-preview');
+    // Stage Spotlight shows compact <onpu-stage-concepts-preview> (new notation symbols & skills) rather than the full stage score
+    const jaConceptPreview = page.locator('[data-testid="map-concept-preview"]');
+    await expect(jaConceptPreview).toBeVisible();
+    expect(await jaConceptPreview.locator('.concept-tile').count()).toBeGreaterThanOrEqual(1);
+    expect(await jaConceptPreview.locator('.notation-glyph svg').count()).toBeGreaterThanOrEqual(1);
+    await expect(page.locator('onpu-score-stage[data-testid="map-score-preview"]')).toHaveCount(0);
 
     // World 2 and World 3 are progressively locked until the previous world's Stage 5 is cleared
     await expect(worldCards.nth(1)).toBeDisabled();
@@ -258,7 +268,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
 
     // English SSR + DSD landing: no Furigana toggle, World 2 "Duet with Pipon", locked Stages 2-5
     await page.goto('/?lang=en');
-    await waitForHydratedScore(page, 'map-score-preview');
+    await waitForHydratedScore(page, 'map-concept-preview');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.locator('h1.brand-title')).toContainText("Sakiko's Notes");
@@ -277,10 +287,10 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await expect(enStageNodes.nth(idx)).toHaveAttribute('aria-disabled', 'true');
     }
 
-    const enScore = await readScoreStaffInfo(page, 'map-score-preview');
-    expect(enScore.hasSvg).toBe(true);
-    expect(enScore.svgWidth).toBeGreaterThan(50);
-    await expectTranscriptHidden(page, 'map-score-preview');
+    const enConceptPreview = page.locator('[data-testid="map-concept-preview"]');
+    await expect(enConceptPreview).toBeVisible();
+    await expect(enConceptPreview).toContainText('New notation & skills');
+    expect(await enConceptPreview.locator('.concept-tile').count()).toBeGreaterThanOrEqual(1);
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
@@ -367,14 +377,16 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     expect(staffInfo.svgWidth).toBeGreaterThan(50);
     await expectTranscriptHidden(page, 'score-stage');
 
-    // Core Game Arena controls are cleanly visible
+    // Core Game Arena controls: Play orb + Listen when idle; Tap pad & Stop only while playing/listening
     const listenButton = page.locator('[data-testid="listen-button"]');
     const recordButton = page.locator('[data-testid="record-button"]');
     const rhythmPad = page.locator('[data-testid="rhythm-pad"]');
+    const stopButton = page.locator('[data-testid="stop-button"]');
     const backToMapBtn = page.locator('[data-testid="back-to-map-button"]');
     await expect(listenButton).toBeVisible();
     await expect(recordButton).toBeVisible();
-    await expect(rhythmPad).toBeVisible();
+    await expect(rhythmPad).toHaveCount(0);
+    await expect(stopButton).toHaveCount(0);
     await expect(backToMapBtn).toBeVisible();
     await expect(page.locator('[data-testid="beat-energy-bar"]')).toBeVisible();
     await expect(page.locator('[data-testid="combo-badge"]')).toBeVisible();
@@ -388,6 +400,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await listenButton.click();
     await expect(listenButton).toHaveAttribute('data-state', 'listening');
     await expect(listenLabel).toHaveText('一時停止');
+    await expect(stopButton).toBeVisible();
     const listeningBox = await listenButton.boundingBox();
     expect(listeningBox).not.toBeNull();
     expect(Math.abs((listeningBox?.width ?? 0) - (idleBox?.width ?? 0))).toBeLessThanOrEqual(2);
@@ -399,16 +412,27 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     expect(pausedBox).not.toBeNull();
     expect(Math.abs((pausedBox?.width ?? 0) - (idleBox?.width ?? 0))).toBeLessThanOrEqual(2);
 
-    await page.locator('[data-testid="stop-button"]').click();
+    await stopButton.click();
     await expect(listenButton).toHaveAttribute('data-state', 'idle');
+    await expect(stopButton).toHaveCount(0);
 
-    // Start live take and tap Rhythm Pad via pointer & Spacebar
+    // Start live take: Play orb swaps in-place to Tap orb with <= 2px shift
+    const playOrbBox = await recordButton.boundingBox();
+    const leftBeforeBox = await page.locator('[data-testid="hud-bottom-left"]').boundingBox();
     await recordButton.click();
-    await expect(page.locator('[data-testid="take-in-progress"]')).toBeVisible();
+    await expect(page.locator('[data-testid="take-in-progress"]')).toHaveCount(1);
     await expect(page.locator('[data-testid="finish-score-button"]')).toHaveCount(0);
+    await expect(stopButton).toBeVisible();
 
     const padButton = rhythmPad.locator('button.pad-shell');
     await expect(padButton).toBeVisible();
+    const tapOrbBox = await padButton.boundingBox();
+    const leftAfterBox = await page.locator('[data-testid="hud-bottom-left"]').boundingBox();
+    expect(Math.abs((tapOrbBox?.x ?? 0) - (playOrbBox?.x ?? 0))).toBeLessThanOrEqual(2);
+    expect(Math.abs((tapOrbBox?.y ?? 0) - (playOrbBox?.y ?? 0))).toBeLessThanOrEqual(2);
+    expect(Math.abs((tapOrbBox?.width ?? 0) - (playOrbBox?.width ?? 0))).toBeLessThanOrEqual(2);
+    expect(Math.abs((leftAfterBox?.y ?? 0) - (leftBeforeBox?.y ?? 0))).toBeLessThanOrEqual(2);
+
     await padButton.click();
     await page.waitForTimeout(120);
     await padButton.focus();
@@ -551,8 +575,10 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await expect(stageCoach).toHaveCount(0);
     }
 
-    // Clicking the Rhythm Pad inside Game Arena works cleanly
+    // Starting the stage swaps the center orb to the Rhythm Pad and taps cleanly
+    await page.locator('[data-testid="record-button"]').click();
     await page.locator('[data-testid="rhythm-pad"] button.pad-shell').click();
+    await page.locator('[data-testid="stop-button"]').click();
 
     if (isMobile) {
       await page.locator('[data-testid="settings-button"]').click();
@@ -981,7 +1007,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       // Clear review bar cleanly before switching modality
       await page.locator('[data-testid="take-review-bar"] [data-testid="review-clear"]').click();
       await expect(page.locator('[data-testid="take-review-bar"]')).toHaveCount(0);
-      await expect(page.locator('[data-testid="rhythm-pad"]')).toBeVisible();
+      await expect(page.locator('[data-testid="record-button"]')).toBeVisible();
 
       // Return to Hub -> scan Clap Dojo and Prism Album
       await page.locator('[data-testid="back-to-map-button"]').click();
@@ -1198,7 +1224,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await reviewBar.locator('[data-testid="review-clear"]').click();
     await expect(reviewBar).toHaveCount(0);
     await expect(reopenResultsBtn).toHaveCount(0);
-    await expect(page.locator('[data-testid="rhythm-pad"]')).toBeVisible();
+    await expect(page.locator('[data-testid="record-button"]')).toBeVisible();
     await assertNoOverflow('Game Arena After Review Clear');
 
     expect(errors.pageErrors).toEqual([]);
@@ -1407,29 +1433,37 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await waitForHydratedScore(page, 'score-stage');
 
     const padShell = page.locator('[data-testid="rhythm-pad"] button.pad-shell');
+    const recordBtn = page.locator('[data-testid="record-button"]');
+    const stopBtn = page.locator('[data-testid="stop-button"]');
+    const takeStatus = page.locator('[data-testid="take-in-progress"]');
+
+    await expect(recordBtn).toBeVisible();
+    await expect(padShell).toHaveCount(0);
+    await expect(stopBtn).toHaveCount(0);
+
+    // 1. Click Play -> center orb swaps in-place to Rhythm Pad & Stop button appears
+    await recordBtn.click();
+    await expect(takeStatus).toHaveCount(1);
     await expect(padShell).toBeVisible();
     await expect(padShell).toHaveAttribute('data-pressed', 'false');
-
-    // 1. Click Start / Clap (focus remains on the Stop button, NOT on the rhythm pad)
-    const recordBtn = page.locator('[data-testid="record-button"]');
-    const takeStatus = page.locator('[data-testid="take-in-progress"]');
-    await recordBtn.click();
-    await expect(takeStatus).toBeVisible();
+    await expect(stopBtn).toBeVisible();
     // No Score control is offered while the learner is actively playing
     await expect(page.locator('[data-testid="finish-score-button"]')).toHaveCount(0);
 
     // Press Space while focus is still outside the pad -> must press the pad and NOT trigger Stop
     await page.keyboard.down('Space');
     await expect(padShell).toHaveAttribute('data-pressed', 'true');
-    await expect(takeStatus).toBeVisible();
+    await expect(takeStatus).toHaveCount(1);
 
     await page.keyboard.up('Space');
     await expect(padShell).toHaveAttribute('data-pressed', 'false');
-    await expect(takeStatus).toBeVisible();
+    await expect(takeStatus).toHaveCount(1);
 
-    // Stop the take cleanly (abort without scoring)
-    await page.locator('[data-testid="stop-button"]').click();
+    // Stop the take cleanly (abort without scoring) -> Play orb returns, Stop disappears
+    await stopBtn.click();
     await expect(recordBtn).toBeVisible();
+    await expect(padShell).toHaveCount(0);
+    await expect(stopBtn).toHaveCount(0);
     await expect(page.locator('[data-testid="victory-modal"]')).toHaveCount(0);
 
     expect(errors.pageErrors).toEqual([]);
@@ -1878,6 +1912,7 @@ test.describe('Stage Concept Intro Modal', () => {
     await expect(stageIntro).toHaveCount(0);
     await expect(page.locator('[data-testid="record-button"]')).toBeEnabled();
     await expect(page.locator('onpu-mascot-coach[floating][tip-id^="stage-"]')).toBeVisible();
+    await dismissPiponIfMobile(page);
 
     // Return to map and re-enter Stage 1 -> does not reopen automatically
     await page.locator('[data-testid="back-to-map-button"]').click();
@@ -2014,22 +2049,40 @@ test.describe('OS-Preference Dark Theme', () => {
     const maxTop = Math.max(...headerGeom.pillTops);
     expect(maxTop - minTop, 'All 4 HUD pills should sit on one single row').toBeLessThanOrEqual(4);
 
-    // 3. Main page tabs panel scrolls vertically
-    const scrollCheck = await page.evaluate(() => {
+    // 3. Main page tabs panel scrolls vertically, 3 worlds sit on one compact horizontal row, and .map-banner is sticky
+    const mapMetrics = await page.evaluate(() => {
       const shell = document.querySelector('onpu-app-shell');
       const tabs = shell?.shadowRoot?.querySelector('en-tabs.nav-tabs');
       const panels = tabs?.shadowRoot?.querySelector('[part="panels"]') as HTMLElement | null;
-      if (!panels) return { canScroll: false, moved: false };
-      const canScroll = panels.scrollHeight > panels.clientHeight + 20;
-      panels.scrollTop = 120;
-      const moved = panels.scrollTop > 0;
-      panels.scrollTop = 0;
-      return { canScroll, moved };
+      const questMap = shell?.shadowRoot?.querySelector('onpu-quest-map');
+      const worldCards = Array.from(
+        questMap?.shadowRoot?.querySelectorAll('button.world-card') ?? [],
+      );
+      const banner = questMap?.shadowRoot?.querySelector('.map-banner') as HTMLElement | null;
+      const canScroll = panels ? panels.scrollHeight > panels.clientHeight + 20 : false;
+      let moved = false;
+      if (panels) {
+        panels.scrollTop = 120;
+        moved = panels.scrollTop > 0;
+        panels.scrollTop = 0;
+      }
+      return {
+        canScroll,
+        moved,
+        worldTops: worldCards.map((c) => c.getBoundingClientRect().top),
+        bannerPosition: banner ? window.getComputedStyle(banner).position : '',
+      };
     });
-    expect(scrollCheck.canScroll, 'Quest Map panels container should be scrollable').toBe(true);
-    expect(scrollCheck.moved, 'Quest Map panels container should actually scroll').toBe(true);
+    expect(mapMetrics.canScroll, 'Quest Map panels container should be scrollable').toBe(true);
+    expect(mapMetrics.moved, 'Quest Map panels container should actually scroll').toBe(true);
+    expect(mapMetrics.worldTops.length).toBe(3);
+    expect(
+      Math.max(...mapMetrics.worldTops) - Math.min(...mapMetrics.worldTops),
+      'All 3 World buttons should sit on one compact horizontal row on mobile',
+    ).toBeLessThanOrEqual(2);
+    expect(mapMetrics.bannerPosition, 'Map banner should stay sticky on scroll').toBe('sticky');
 
-    // 4. Enter Stage Arena (Clap track): dismiss Stage Guide if shown, verify single-screen fit & 3-column bottom HUD
+    // 4. Enter Stage Arena (Clap track): dismiss Stage Guide if shown, verify single-screen fit, 100% centered Play orb & zero-shift Play -> Tap swap
     await dismissPiponIfMobile(page);
     await page.locator('[data-testid="map-play-cta"]').click();
     await waitForHydratedScore(page, 'score-stage');
@@ -2040,6 +2093,9 @@ test.describe('OS-Preference Dark Theme', () => {
     }
     await dismissPiponIfMobile(page);
 
+    await expect(page.locator('[data-testid="stop-button"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="rhythm-pad"]')).toHaveCount(0);
+
     const clapLayout = await page.evaluate(() => {
       const shell = document.querySelector('onpu-app-shell');
       const root = shell?.shadowRoot;
@@ -2047,6 +2103,7 @@ test.describe('OS-Preference Dark Theme', () => {
       const center = root
         ?.querySelector('[data-testid="hud-bottom-center"]')
         ?.getBoundingClientRect();
+      const orb = root?.querySelector('[data-testid="record-button"]')?.getBoundingClientRect();
       const right = root
         ?.querySelector('[data-testid="hud-bottom-right"]')
         ?.getBoundingClientRect();
@@ -2054,6 +2111,7 @@ test.describe('OS-Preference Dark Theme', () => {
       return {
         left: left?.toJSON() ?? null,
         center: center?.toJSON() ?? null,
+        orb: orb?.toJSON() ?? null,
         right: right?.toJSON() ?? null,
         hudBottom: hud?.bottom ?? 9999,
         scrollWidth: document.documentElement.scrollWidth,
@@ -2068,6 +2126,21 @@ test.describe('OS-Preference Dark Theme', () => {
     ).toBeLessThanOrEqual(845);
     expect(clapLayout.left.right).toBeLessThanOrEqual(clapLayout.center.left + 2);
     expect(clapLayout.center.right).toBeLessThanOrEqual(clapLayout.right.left + 2);
+    const orbCenterX = clapLayout.orb.left + clapLayout.orb.width / 2;
+    expect(
+      Math.abs(orbCenterX - clapLayout.innerWidth / 2),
+      'Middle Play orb should be 100% horizontally centered in the mobile viewport',
+    ).toBeLessThanOrEqual(2);
+
+    // Click Play -> swaps to Tap orb in exact same spot with Stop button visible
+    await page.locator('[data-testid="record-button"]').click();
+    await expect(page.locator('[data-testid="rhythm-pad"]')).toBeVisible();
+    await expect(page.locator('[data-testid="stop-button"]')).toBeVisible();
+    const tapOrb = await page.locator('[data-testid="rhythm-pad"] button.pad-shell').boundingBox();
+    expect(Math.abs((tapOrb?.x ?? 0) - clapLayout.orb.left)).toBeLessThanOrEqual(2);
+    expect(Math.abs((tapOrb?.y ?? 0) - clapLayout.orb.top)).toBeLessThanOrEqual(2);
+    await page.locator('[data-testid="stop-button"]').click();
+    await expect(page.locator('[data-testid="stop-button"]')).toHaveCount(0);
 
     // 5. Launch Instrument track via Prism Album -> vertical pitch ribbon in bottom-right!
     await page.locator('[data-testid="back-to-map-button"]').click();
@@ -2098,6 +2171,104 @@ test.describe('OS-Preference Dark Theme', () => {
       pitchGeom?.yDelta,
       'Vertical pitch needle should be centered at rest',
     ).toBeLessThanOrEqual(1.5);
+
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
+
+  test('shows Service Worker update-available toast with Reload action and advances frontier PLAY! sticker to Stage 2 once Stage 1 clears', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+    await page.addInitScript(() => {
+      window.localStorage.setItem('sakiko-onpu-intro-seen', 'true');
+      window.localStorage.setItem(
+        'sakiko-onpu-stage-intros-seen',
+        JSON.stringify(['prism-march:1', 'prism-march:2']),
+      );
+    });
+    await page.goto('/?lang=en');
+    await waitForHydratedScore(page, 'map-concept-preview');
+
+    // 1. Service Worker update-available UI surfaces on demand and invokes applyUpdate on Reload
+    await expect(page.locator('[data-testid="sw-update-toast"]')).toHaveCount(0);
+    await page.evaluate(() => {
+      (window as unknown as { __swApplyCount?: number }).__swApplyCount = 0;
+      window.dispatchEvent(
+        new CustomEvent('onpu-sw-update-available', {
+          detail: {
+            applyUpdate: () => {
+              (window as unknown as { __swApplyCount?: number }).__swApplyCount =
+                ((window as unknown as { __swApplyCount?: number }).__swApplyCount ?? 0) + 1;
+            },
+          },
+        }),
+      );
+    });
+
+    const swToast = page.locator('[data-testid="sw-update-toast"]');
+    const reloadBtn = page.locator('[data-testid="sw-update-reload"]');
+    await expect(swToast).toBeVisible();
+    await expect(swToast).toContainText('update is available');
+    await expect(reloadBtn).toBeVisible();
+    await expectNoBlockingAxeViolations(page, 'Service Worker Update Available Toast');
+
+    await reloadBtn.click();
+    const applyCount = await page.evaluate(
+      () => (window as unknown as { __swApplyCount?: number }).__swApplyCount ?? 0,
+    );
+    expect(applyCount).toBe(1);
+
+    // 2. Clear Stage 1 -> return to Quest Map -> PLAY! sticker hovers on Stage 2 (not completed Stage 1)
+    await dismissPiponIfMobile(page);
+    await page.locator('[data-testid="map-play-cta"]').click();
+    await waitForHydratedScore(page, 'score-stage');
+    const stageIntro = page.locator('[data-testid="stage-intro-modal"]');
+    if ((await stageIntro.count()) > 0) {
+      await stageIntro.locator('[data-testid="stage-intro-start"]').click();
+      await expect(stageIntro).toHaveCount(0);
+    }
+    await dismissPiponIfMobile(page);
+
+    await page.locator('[data-testid="record-button"]').click();
+    await page.waitForTimeout(200);
+    await page.keyboard.press('Space');
+    await finishTakeNow(page);
+    await expect(page.locator('[data-testid="victory-modal"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // Ensure Stage 1 has a deterministic 3-star clear so Stage 2 is unlocked
+    await page.evaluate(() => {
+      const shell = document.querySelector('onpu-app-shell') as
+        | (HTMLElement & {
+            store?: {
+              markStageCompleted: (songId: string, stage: 1, pillar: 'rhythm-reading') => void;
+              recordTakeReward: (input: {
+                key: string;
+                kind: 'song-stage';
+                accuracyScore: number;
+                restOrTieErrors: number;
+                maxCombo: number;
+              }) => unknown;
+            };
+          })
+        | null;
+      shell?.store?.markStageCompleted('sparkling-prism-march', 1, 'rhythm-reading');
+      shell?.store?.recordTakeReward({
+        key: 'sparkling-prism-march:1:rhythm',
+        kind: 'song-stage',
+        accuracyScore: 0.96,
+        restOrTieErrors: 0,
+        maxCombo: 8,
+      });
+    });
+
+    await page.locator('[data-testid="back-to-map-button"]').click();
+    await waitForHydratedScore(page, 'map-concept-preview');
+
+    const questMap = page.locator('[data-testid="quest-map"]');
+    await expect(questMap.locator('.stage-station[data-stage="1"] .play-sticker')).toHaveCount(0);
+    await expect(questMap.locator('.stage-station[data-stage="2"] .play-sticker')).toBeVisible();
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);

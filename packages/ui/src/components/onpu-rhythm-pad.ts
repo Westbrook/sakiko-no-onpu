@@ -357,6 +357,8 @@ export class OnpuRhythmPad extends LitElement {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      width: var(--onpu-orb-size, 96px);
+      height: var(--onpu-orb-size, 96px);
     }
 
     :host([variant='orb']) .pad-shell {
@@ -365,23 +367,22 @@ export class OnpuRhythmPad extends LitElement {
       align-items: center;
       justify-content: center;
       gap: 2px;
-      width: clamp(78px, 21vw, 108px);
-      height: clamp(78px, 21vw, 108px);
+      width: 100%;
+      height: 100%;
       min-height: 0;
       padding: 6px;
       border-radius: 50%;
       text-align: center;
       box-shadow:
-        inset 0 2px 0 rgba(255, 255, 255, 0.72),
-        0 5px 0 #c786ab,
-        0 10px 22px rgba(196, 29, 114, 0.22);
+        inset 0 2px 0 rgba(255, 255, 255, 0.55),
+        0 4px 16px rgba(196, 29, 114, 0.28);
     }
 
     :host([variant='orb']) .pad-shell::before {
       top: 5px;
       left: 18%;
       right: 18%;
-      height: 30%;
+      height: 28%;
     }
 
     :host([variant='orb']) .copy {
@@ -394,9 +395,9 @@ export class OnpuRhythmPad extends LitElement {
     }
 
     :host([variant='orb']) .ring-meter {
-      width: clamp(58px, 16vw, 72px);
-      height: clamp(58px, 16vw, 72px);
-      border-width: 2.5px;
+      width: 66%;
+      height: 66%;
+      border-width: 2px;
     }
 
     @media (prefers-color-scheme: dark) {
