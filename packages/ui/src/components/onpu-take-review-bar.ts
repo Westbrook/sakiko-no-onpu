@@ -107,30 +107,12 @@ export class OnpuTakeReviewBar extends LitElement {
       position: relative;
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      padding-block: 10px 8px;
-      padding-inline: 12px;
-      border-radius: var(--onpu-radius-md, 18px);
-      border: 2px solid var(--onpu-gold-rim, #d49514);
-      background: var(--onpu-paper, #fffbf4);
-      box-shadow:
-        inset 0 0 0 2px #ffffff,
-        inset 0 0 0 3px rgba(212, 149, 20, 0.28),
-        var(--onpu-shadow-md, 0 3px 6px rgba(61, 38, 56, 0.07), 0 10px 24px rgba(196, 29, 114, 0.1));
-      overflow: hidden;
-    }
-
-    .review-bar::before {
-      content: '';
-      position: absolute;
-      inset-block-start: 0;
-      inset-inline: 0;
-      height: 4px;
-      background: var(
-        --onpu-rainbow-pill,
-        linear-gradient(90deg, #ffe44d 0%, #7cefd4 34%, #82b6ff 67%, #ff72b6 100%)
-      );
-      pointer-events: none;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 20px;
+      border: 1.5px solid var(--onpu-border, #e7cde0);
+      background: var(--onpu-surface, #fffbf4);
+      box-shadow: var(--onpu-shadow-sm, 0 4px 16px rgba(61, 38, 56, 0.08));
     }
 
     .review-top-row {
@@ -138,31 +120,29 @@ export class OnpuTakeReviewBar extends LitElement {
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
-      padding-block-end: 6px;
-      border-bottom: 1.5px dashed rgba(212, 149, 20, 0.32);
+      gap: 8px 10px;
     }
 
     .legend-cluster {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
     }
 
     .score-pill {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding-block: 4px;
-      padding-inline: 10px;
+      gap: 4px;
+      min-height: 28px;
+      padding: 2px 8px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: linear-gradient(135deg, #fff3b0 0%, #ffe47a 100%);
-      border: 1.5px solid var(--onpu-gold-rim, #d49514);
-      color: var(--onpu-ink, #3d2638);
+      background: #fff4c9;
+      border: 1px solid #d49514;
+      color: #6b4600;
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.78rem;
-      font-weight: 900;
+      font-size: 0.72rem;
+      font-weight: 800;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
@@ -174,12 +154,11 @@ export class OnpuTakeReviewBar extends LitElement {
       align-items: center;
       justify-content: center;
       gap: 4px;
-      min-height: 36px;
-      padding-block: 4px;
-      padding-inline: 10px;
+      min-height: 34px;
+      padding: 4px 11px;
       border-radius: var(--onpu-radius-pill, 9999px);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       line-height: 1.15;
@@ -190,51 +169,61 @@ export class OnpuTakeReviewBar extends LitElement {
       -webkit-user-select: none;
       transition:
         transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-        box-shadow var(--onpu-duration-instant, 90ms) ease-out,
+        border-color var(--onpu-duration-instant, 90ms) ease-out,
         background-color var(--onpu-duration-instant, 90ms) ease-out;
     }
 
-    /* Expand touch hit target to >= 44px while keeping compact desktop height */
+    /* Expand touch hit target to >= 44px while keeping compact visual height */
     .chip-btn::after,
     .action-btn::after {
       content: '';
       position: absolute;
-      inset-block: -4px;
+      inset-block: -5px;
       inset-inline: -2px;
     }
 
+    .chip-btn {
+      min-height: 28px;
+      padding: 2px 7px;
+      gap: 3px;
+      font-size: 0.72rem;
+    }
+
     .chip-btn:disabled {
-      opacity: 0.48;
+      opacity: 0.55;
       cursor: default;
+      background: var(--onpu-surface-soft, #f3edf7);
+      border: 1px solid var(--onpu-border, #e2d5eb);
+      color: var(--onpu-ink-muted, #6b5066);
     }
 
     .chip-correct {
       background: #e6f9f0;
-      border: 1.5px solid #19b87a;
+      border: 1px solid #19b87a;
       color: #0b5d3c;
     }
 
     .chip-timing {
       background: #fff4d4;
-      border: 1.5px solid #d49514;
+      border: 1px solid #d49514;
       color: #7a4f00;
     }
 
     .chip-rest-tie {
       background: #ffe8f3;
-      border: 1.5px solid #f54ea2;
+      border: 1px solid #f54ea2;
       color: #a81660;
     }
 
     .chip-pitch {
       background: #f3ebff;
-      border: 1.5px solid #8e56f2;
+      border: 1px solid #8e56f2;
       color: #5a24b0;
     }
 
     .chip-missed {
       background: #fde8f2;
-      border: 1.5px solid #c41d72;
+      border: 1px solid #c41d72;
       color: #9e1359;
     }
 
@@ -249,37 +238,44 @@ export class OnpuTakeReviewBar extends LitElement {
       gap: 6px;
     }
 
+    /* Primary accent button (single surface, no triple border) */
     .btn-next-issue {
-      background-color: #c41d72;
-      background-image: linear-gradient(180deg, #e5358e 0%, #c41d72 52%, #7b3aed 100%);
+      background: linear-gradient(180deg, #ff5aa5 0%, #c41d72 100%);
       color: #ffffff;
-      border: 1.5px solid #ffffff;
-      box-shadow:
-        0 0 0 1.5px var(--onpu-gold-rim, #d49514),
-        0 3px 0 #8c1456;
-      padding-inline: 12px;
+      border: 1px solid transparent;
+      box-shadow: 0 3px 10px rgba(196, 29, 114, 0.28);
+      padding-inline: 13px;
     }
 
-    .btn-ghost-gold {
-      background: #ffffff;
+    /* Unified calm secondary buttons */
+    .btn-ghost-gold,
+    .btn-hear-bar,
+    .btn-recording,
+    .btn-slow {
+      background: var(--onpu-pill-bg, #ffffff);
       color: var(--onpu-ink, #3d2638);
-      border: 1.5px solid rgba(212, 149, 20, 0.65);
-      box-shadow: 0 2px 0 rgba(212, 149, 20, 0.25);
+      border: 1.5px solid var(--onpu-border, #e7cde0);
+    }
+
+    .btn-hear-bar[data-playing='true'],
+    .btn-recording[data-playing='true'] {
+      background: var(--onpu-cyan-strong, #0a7a9e);
+      border-color: var(--onpu-cyan, #16b8e5);
+      color: #ffffff;
     }
 
     .review-detail-row {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      flex-direction: column;
+      gap: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--onpu-border, #ead8eb);
     }
 
     .note-inspector {
       display: flex;
       flex-direction: column;
-      gap: 3px;
-      flex: 1 1 280px;
+      gap: 7px;
       min-width: 0;
     }
 
@@ -287,21 +283,20 @@ export class OnpuTakeReviewBar extends LitElement {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
     }
 
     .meta-pill {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding-block: 2px;
-      padding-inline: 8px;
+      padding: 2px 9px;
       border-radius: var(--onpu-radius-pill, 9999px);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.72rem;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
-      line-height: 1.3;
+      line-height: 1.35;
     }
 
     .meta-location {
@@ -342,8 +337,8 @@ export class OnpuTakeReviewBar extends LitElement {
     }
 
     .meta-metric {
-      background: #ffffff;
-      border: 1px solid rgba(61, 38, 56, 0.22);
+      background: var(--onpu-surface-soft, #f6f0fa);
+      border: 1px solid var(--onpu-border, #dfd0e8);
       color: var(--onpu-ink, #3d2638);
     }
 
@@ -355,15 +350,15 @@ export class OnpuTakeReviewBar extends LitElement {
 
     .detail-copy {
       margin: 0;
-      font-size: 0.82rem;
-      line-height: 1.44;
+      font-size: 0.84rem;
+      line-height: 1.52;
       color: var(--onpu-ink, #3d2638);
       text-wrap: pretty;
     }
 
     .detail-sep {
       margin-inline: 5px;
-      color: var(--onpu-gold-rim, #d49514);
+      color: var(--onpu-ink-muted, #6b5066);
       font-weight: 800;
     }
 
@@ -376,57 +371,24 @@ export class OnpuTakeReviewBar extends LitElement {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       flex-shrink: 0;
-    }
-
-    .btn-hear-bar {
-      background-color: #0a7a9e;
-      background-image: linear-gradient(180deg, #16b8e5 0%, #0b82a8 48%, #086382 100%);
-      color: #ffffff;
-      border: 1.5px solid #ffffff;
-      box-shadow:
-        0 0 0 1.5px #0a7a9e,
-        0 3px 0 #075975;
-    }
-
-    .btn-hear-bar[data-playing='true'] {
-      background-image: linear-gradient(180deg, #0b82a8 0%, #075975 100%);
-      box-shadow:
-        0 0 0 2px var(--onpu-gold, #f2b729),
-        0 2px 0 #054459;
-    }
-
-    .btn-recording {
-      background: #f3ebff;
-      color: #5a24b0;
-      border: 1.5px solid #8e56f2;
-      box-shadow: 0 2px 0 rgba(105, 48, 195, 0.25);
-    }
-
-    .btn-recording[data-playing='true'] {
-      background: #6930c3;
-      color: #ffffff;
-      border-color: #6930c3;
-    }
-
-    .btn-slow {
-      background: #fff3c4;
-      color: #6f4900;
-      border: 1.5px solid #d49514;
-      box-shadow: 0 2px 0 rgba(150, 100, 0, 0.3);
     }
 
     @media (hover: hover) and (pointer: fine) {
       .chip-btn:not(:disabled):hover,
       .action-btn:not(:disabled):hover {
-        transform: translateY(-1px);
+        border-color: var(--onpu-pink, #f54ea2);
+      }
+
+      .btn-next-issue:not(:disabled):hover {
+        filter: brightness(1.06);
       }
     }
 
     .chip-btn:not(:disabled):active,
     .action-btn:not(:disabled):active {
-      transform: translateY(1px) scale(0.97);
+      transform: scale(0.97);
     }
 
     .chip-btn:focus-visible,
@@ -447,15 +409,113 @@ export class OnpuTakeReviewBar extends LitElement {
       border: 0;
     }
 
-    @media (max-width: 640px) {
-      .chip-btn,
-      .action-btn {
-        min-height: 44px;
+    @media (prefers-color-scheme: dark) {
+      .review-bar {
+        background: #1f1530;
+        border-color: #493663;
+        box-shadow: 0 8px 24px rgba(5, 2, 12, 0.42);
       }
 
-      .chip-btn::after,
-      .action-btn::after {
-        inset: 0;
+      .review-detail-row {
+        border-top-color: #3d2c56;
+      }
+
+      .score-pill {
+        background: #362812;
+        border-color: #d49514;
+        color: #ffe394;
+      }
+
+      .chip-btn:disabled {
+        background: #271b3b;
+        border-color: #43325c;
+        color: #c6b6dc;
+        opacity: 0.72;
+      }
+
+      .chip-correct,
+      .meta-status[data-status='correct'] {
+        background: #123327;
+        border-color: #2fb885;
+        color: #9bf2cc;
+      }
+
+      .chip-timing,
+      .meta-status[data-status='early'],
+      .meta-status[data-status='late'],
+      .meta-valve {
+        background: #382711;
+        border-color: #d49514;
+        color: #ffe394;
+      }
+
+      .chip-rest-tie,
+      .meta-status[data-status='false-attack'] {
+        background: #3b1c32;
+        border-color: #f54ea2;
+        color: #ffc2e2;
+      }
+
+      .chip-pitch,
+      .meta-status[data-status='wrong-pitch'] {
+        background: #2b1d47;
+        border-color: #a47dff;
+        color: #e0ceff;
+      }
+
+      .chip-missed,
+      .meta-status[data-status='missed'] {
+        background: #3d182d;
+        border-color: #e04d97;
+        color: #ffc7e4;
+      }
+
+      .meta-location {
+        background: #2b1d47;
+        border-color: #5b4385;
+        color: #decbff;
+      }
+
+      .meta-metric {
+        background: #2a1e3e;
+        border-color: #513e6e;
+        color: #efe3ff;
+      }
+
+      .btn-ghost-gold,
+      .btn-hear-bar,
+      .btn-recording,
+      .btn-slow {
+        background: #2b1e42;
+        border-color: #574175;
+        color: #f5ecff;
+      }
+
+      .btn-hear-bar[data-playing='true'],
+      .btn-recording[data-playing='true'] {
+        background: #116f8f;
+        border-color: #4dd2f7;
+        color: #ffffff;
+      }
+
+      .detail-copy {
+        color: #f2e8ff;
+      }
+
+      .detail-tip {
+        color: #cfadff;
+      }
+    }
+
+    @media (min-width: 760px) {
+      .review-detail-row {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .note-inspector {
+        flex: 1 1 320px;
       }
     }
 

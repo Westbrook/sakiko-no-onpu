@@ -2968,37 +2968,33 @@ export class OnpuAppShell extends LitElement {
       align-items: center;
       justify-content: center;
       gap: 5px;
-      min-height: 38px;
-      padding: 5px 13px;
+      min-height: 34px;
+      padding: 4px 12px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      border: 2px solid var(--onpu-gold-rim, #d49514);
-      background: linear-gradient(180deg, #fff8d6 0%, #ffe680 100%);
-      color: var(--onpu-ink, #3d2638);
+      border: 1.5px solid #d49514;
+      background: #fff6d1;
+      color: #6b4600;
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.82rem;
-      font-weight: 900;
+      font-size: 0.78rem;
+      font-weight: 800;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
       cursor: pointer;
       touch-action: manipulation;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.85),
-        0 2px 0 rgba(180, 120, 12, 0.34);
       transition:
         transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
-        box-shadow var(--onpu-duration-instant, 90ms) ease-out,
         filter var(--onpu-duration-instant, 90ms) ease-out;
     }
 
     .reopen-results-btn::after {
       content: '';
       position: absolute;
-      inset-block: -3px;
+      inset-block: -4px;
       inset-inline: -2px;
     }
 
     .reopen-results-btn:active {
-      transform: translateY(1px) scale(0.97);
+      transform: scale(0.97);
     }
 
     .reopen-results-btn:focus-visible {
@@ -3008,17 +3004,25 @@ export class OnpuAppShell extends LitElement {
 
     @media (hover: hover) and (pointer: fine) {
       .reopen-results-btn:hover {
-        transform: translateY(-1px);
-        filter: brightness(1.03);
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.9),
-          0 3px 8px rgba(212, 149, 20, 0.28);
+        filter: brightness(1.04);
       }
     }
 
     .reopen-stars {
-      color: #c77b00;
+      color: #b87400;
       letter-spacing: -0.02em;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .reopen-results-btn {
+        background: #362812;
+        border-color: #d49514;
+        color: #ffe394;
+      }
+
+      .reopen-stars {
+        color: #ffd15c;
+      }
     }
 
     .game-play-deck {
