@@ -2426,10 +2426,29 @@ test.describe('OS-Preference Dark Theme', () => {
     await page.locator('[data-testid="stop-button"]').click();
     await expect(led).toHaveAttribute('data-lit', 'false');
 
-    // 4. Open Settings, disable Metronome Flash Light, verify LED disables and stays unlit during playback
+    // 4. Open Settings, verify single scroll container (.en-overlay-body only), disable Metronome Flash Light, verify LED disables and stays unlit during playback
     await page.locator('[data-testid="settings-button"]').click();
     const dialog = page.locator('[data-testid="settings-dialog"]');
     await expect(dialog).toHaveAttribute('open', '');
+
+    const scrollMetrics = await page.evaluate(() => {
+      const shell = document.querySelector('onpu-app-shell');
+      const enDialog = shell?.shadowRoot?.querySelector('en-dialog[data-testid="settings-dialog"]');
+      const nativeDialog = enDialog?.shadowRoot?.querySelector('dialog');
+      const overlayBody = enDialog?.shadowRoot?.querySelector('.en-overlay-body');
+      const settingsBody = enDialog?.querySelector('.settings-body');
+      return {
+        dialogCanScrollY: nativeDialog
+          ? nativeDialog.scrollHeight > nativeDialog.clientHeight
+          : null,
+        bodyCanScrollY: overlayBody ? overlayBody.scrollHeight > overlayBody.clientHeight : null,
+        settingsBodyOverflowY: settingsBody ? getComputedStyle(settingsBody).overflowY : null,
+      };
+    });
+    expect(scrollMetrics.dialogCanScrollY).toBe(false);
+    expect(scrollMetrics.bodyCanScrollY).toBe(true);
+    expect(scrollMetrics.settingsBodyOverflowY).toBe('visible');
+
     const flashSwitch = dialog.locator('[data-testid="setting-metronome-flash"]');
     await flashSwitch.scrollIntoViewIfNeeded();
     await flashSwitch.click();

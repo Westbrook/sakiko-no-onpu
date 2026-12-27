@@ -618,6 +618,7 @@ export class OnpuAppShell extends LitElement {
     }
 
     .compact-segmented::part(field) {
+      position: relative;
       margin: 0;
       padding: 0;
       gap: 0;
@@ -3306,7 +3307,7 @@ export class OnpuAppShell extends LitElement {
       width: 100%;
       min-width: 0;
       max-width: 100%;
-      overflow-x: hidden;
+      overflow-x: clip;
       padding-block: 4px;
     }
 
@@ -7375,18 +7376,16 @@ export class OnpuAppShell extends LitElement {
               </a>
             </div>
           </div>
-
-          <div style="display:flex; justify-content:flex-end;">
-            <en-button
-              variant="primary"
-              @click=${() => {
-                this.settingsOpen = false;
-              }}
-            >
-              ${locale === 'ja' ? 'とじる' : 'Close'}
-            </en-button>
-          </div>
         </div>
+        <en-button
+          slot="footer"
+          variant="primary"
+          @click=${() => {
+            this.settingsOpen = false;
+          }}
+        >
+          ${locale === 'ja' ? 'とじる' : 'Close'}
+        </en-button>
       </en-dialog>
     `;
   }
