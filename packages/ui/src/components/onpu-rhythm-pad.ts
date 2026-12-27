@@ -352,7 +352,7 @@ export class OnpuRhythmPad extends LitElement {
       }
     }
 
-    /* Circular Bottom-Center Star-Drum Orb Variant */
+    /* Circular Bottom-Center Jewel Orb Variant (matches .stage-start-orb jewel craft) */
     :host([variant='orb']) {
       display: inline-flex;
       align-items: center;
@@ -372,17 +372,50 @@ export class OnpuRhythmPad extends LitElement {
       min-height: 0;
       padding: 6px;
       border-radius: 50%;
+      border: 3px solid #ffffff;
+      background-color: #d41b77;
+      background-image: linear-gradient(180deg, #ff64b0 0%, #d41b77 56%, #9430d4 100%);
+      color: #ffffff;
       text-align: center;
       box-shadow:
-        inset 0 2px 0 rgba(255, 255, 255, 0.55),
-        0 4px 16px rgba(196, 29, 114, 0.28);
+        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
+        0 5px 0 #8b1455,
+        0 12px 24px rgba(196, 29, 114, 0.34);
+    }
+
+    :host([variant='orb']) .pad-shell[data-pressed='true'] {
+      transform: translateY(3px) scale(0.96);
+      box-shadow:
+        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
+        0 2px 0 #8b1455,
+        0 6px 14px rgba(196, 29, 114, 0.3);
     }
 
     :host([variant='orb']) .pad-shell::before {
-      top: 5px;
-      left: 18%;
-      right: 18%;
-      height: 28%;
+      inset: 3px;
+      top: 3px;
+      left: 3px;
+      right: 3px;
+      height: auto;
+      border-radius: 50%;
+      background:
+        radial-gradient(
+          circle 9px at 30% 24%,
+          rgba(255, 255, 255, 0.85) 0%,
+          rgba(255, 255, 255, 0.25) 55%,
+          rgba(255, 255, 255, 0) 100%
+        ),
+        radial-gradient(
+          ellipse 78% 44% at 50% 10%,
+          rgba(255, 255, 255, 0.45) 0%,
+          rgba(255, 255, 255, 0.08) 65%,
+          rgba(255, 255, 255, 0) 100%
+        ),
+        radial-gradient(
+          ellipse 66% 24% at 50% 94%,
+          rgba(255, 255, 255, 0.22) 0%,
+          rgba(255, 255, 255, 0) 100%
+        );
     }
 
     :host([variant='orb']) .copy {
@@ -414,9 +447,9 @@ export class OnpuRhythmPad extends LitElement {
 
       :host([variant='orb']) .pad-shell {
         box-shadow:
-          inset 0 2px 0 rgba(255, 255, 255, 0.18),
-          0 5px 0 #4d2859,
-          0 10px 22px rgba(5, 2, 12, 0.48);
+          0 0 0 2.5px var(--onpu-gold-rim, #d49514),
+          0 5px 0 #701045,
+          0 12px 26px rgba(5, 2, 12, 0.55);
       }
     }
   `;

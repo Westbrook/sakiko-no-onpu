@@ -328,6 +328,7 @@ export class OnpuAppShell extends LitElement {
     showRhythmSyllables: boolean;
     showPlayhead: boolean;
     metronomeEnabled: boolean;
+    metronomeFlashEnabled: boolean;
     dismissedTipIds: readonly string[];
     modality: PracticeModality;
     scopeFilter: ScopeFilter;
@@ -411,6 +412,8 @@ export class OnpuAppShell extends LitElement {
       feverActive: false,
       playingMeasureIndex: null,
       playingRecordingId: null,
+      metronomePulse: false,
+      metronomeDownbeat: false,
     };
     this.store = createPracticeStore(PRISM_FANFARE_PACK, {
       initialLocale: this.initialLocale,
@@ -451,6 +454,7 @@ export class OnpuAppShell extends LitElement {
         showRhythmSyllables: this.store.showRhythmSyllables.get(),
         showPlayhead: this.store.showPlayhead.get(),
         metronomeEnabled: this.store.metronomeEnabled.get(),
+        metronomeFlashEnabled: this.store.metronomeFlashEnabled.get(),
         dismissedTipIds: [...this.store.dismissedTipIds],
         modality: this.store.modality.get(),
         scopeFilter: this.store.scopeFilter.get(),
@@ -501,11 +505,7 @@ export class OnpuAppShell extends LitElement {
       display: block;
       min-height: 100dvh;
       color: var(--onpu-ink, #3d2638);
-      background:
-        radial-gradient(circle at 8% 4%, rgba(245, 78, 162, 0.1) 0%, transparent 38%),
-        radial-gradient(circle at 92% 6%, rgba(22, 184, 229, 0.1) 0%, transparent 40%),
-        radial-gradient(circle at 50% 96%, rgba(142, 86, 242, 0.08) 0%, transparent 45%),
-        var(--onpu-paper, #fffbf4);
+      background: transparent;
       font-family: var(--onpu-font-sans, 'Zen Maru Gothic', system-ui, sans-serif);
       line-break: strict;
       box-sizing: border-box;
@@ -518,14 +518,11 @@ export class OnpuAppShell extends LitElement {
     }
 
     .app-frame {
-      height: 100dvh;
-      max-height: 100dvh;
-      overflow: hidden;
+      min-height: 100dvh;
+      overflow-x: clip;
       display: flex;
       flex-direction: column;
-      padding-top: env(safe-area-inset-top, 0px);
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-      padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+      --onpu-sticky-top: calc(74px + env(safe-area-inset-top, 0px));
     }
 
     .app-frame[data-performing='true'] {
@@ -539,6 +536,7 @@ export class OnpuAppShell extends LitElement {
       position: sticky;
       top: 0;
       z-index: 25;
+      padding-top: env(safe-area-inset-top, 0px);
       background-color: var(--onpu-brick-lavender, #f7f1ff);
       background-image:
         linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(247, 241, 255, 0.92) 55%, rgba(255, 236, 246, 0.94) 100%),
@@ -603,7 +601,7 @@ export class OnpuAppShell extends LitElement {
     en-button,
     en-toggle-button,
     button {
-      scroll-margin-top: 96px;
+      scroll-margin-top: calc(96px + env(safe-area-inset-top, 0px));
     }
 
     /* Compact segmented controls: keep legend accessible for screen readers with 0px visual shift */
@@ -630,7 +628,8 @@ export class OnpuAppShell extends LitElement {
       margin-inline: auto;
       min-height: 60px;
       padding-block: 7px 9px;
-      padding-inline: 16px;
+      padding-left: max(16px, env(safe-area-inset-left, 0px));
+      padding-right: max(16px, env(safe-area-inset-right, 0px));
       display: grid;
       grid-template-columns: minmax(175px, 210px) 1fr auto;
       align-items: center;
@@ -949,30 +948,40 @@ export class OnpuAppShell extends LitElement {
       }
     }
 
+    @media (max-width: 1040px) {
+      .app-frame {
+        --onpu-sticky-top: calc(108px + env(safe-area-inset-top, 0px));
+      }
+    }
+
+    @media (max-width: 680px) {
+      .app-frame {
+        --onpu-sticky-top: calc(95px + env(safe-area-inset-top, 0px));
+      }
+    }
+
     /* ============================================================
-     * Main Shell & 3 Joyful Precure Tabs
+     * Main Shell & 3 Joyful Precure Tabs (Page-level Document Scroll)
      * ============================================================ */
     .main-shell {
       flex: 1;
-      min-height: 0;
       width: 100%;
       max-width: 1200px;
       margin-inline: auto;
-      padding-block: 6px 8px;
-      padding-inline: 14px;
+      padding-top: 6px;
+      padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+      padding-left: max(14px, env(safe-area-inset-left, 0px));
+      padding-right: max(14px, env(safe-area-inset-right, 0px));
       display: flex;
       flex-direction: column;
-      overflow: hidden;
     }
 
     .nav-tabs {
       flex: 1;
-      min-height: 0;
       width: 100%;
       max-width: 100%;
       display: flex;
       flex-direction: column;
-      overflow: hidden;
       --en-tab-selected-background: #c41d72;
       --en-tab-selected-color: #ffffff;
       --en-tab-indicator-color: #f2b729;
@@ -986,8 +995,6 @@ export class OnpuAppShell extends LitElement {
       display: flex;
       flex-direction: column;
       flex: 1;
-      min-height: 0;
-      height: 100%;
     }
 
     .nav-tabs::part(tab-list) {
@@ -996,11 +1003,7 @@ export class OnpuAppShell extends LitElement {
 
     .nav-tabs::part(panels) {
       flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      -webkit-overflow-scrolling: touch;
-      padding-bottom: 18px;
+      overflow: visible;
     }
 
     .nav-tabs en-tab-panel {
@@ -1034,8 +1037,10 @@ export class OnpuAppShell extends LitElement {
       }
 
       .main-shell {
-        padding-block: 2px 0;
-        padding-inline: 8px;
+        padding-top: 2px;
+        padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+        padding-left: max(8px, env(safe-area-inset-left, 0px));
+        padding-right: max(8px, env(safe-area-inset-right, 0px));
       }
 
       .tab-content {
@@ -2436,16 +2441,17 @@ export class OnpuAppShell extends LitElement {
      * ============================================================ */
     .game-arena-shell {
       flex: 1;
-      min-height: 0;
       width: 100%;
       max-width: 1240px;
       margin-inline: auto;
-      padding: 6px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+      padding-top: 6px;
+      padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+      padding-left: max(12px, env(safe-area-inset-left, 0px));
+      padding-right: max(12px, env(safe-area-inset-right, 0px));
       display: grid;
-      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-rows: auto 1fr auto;
       gap: 8px;
       min-width: 0;
-      overflow: hidden;
     }
 
     .arena-progress-strip {
@@ -2465,8 +2471,48 @@ export class OnpuAppShell extends LitElement {
       animation: onpu-hud-part-top 220ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
     }
 
+    .metronome-led {
+      width: 12px;
+      height: 12px;
+      flex: 0 0 12px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(110, 22, 42, 0.55);
+      background: radial-gradient(circle at 35% 32%, #8d3044 0%, #4b1522 72%, #2d0a12 100%);
+      box-shadow:
+        inset 0 1px 2px rgba(255, 255, 255, 0.28),
+        0 1px 2px rgba(0, 0, 0, 0.22);
+      transition:
+        background 70ms ease-out,
+        box-shadow 70ms ease-out,
+        transform 70ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+        opacity 140ms ease;
+    }
+
+    .metronome-led[data-enabled='false'] {
+      opacity: 0.32;
+    }
+
+    .metronome-led[data-lit='true'] {
+      border-color: #ffd1da;
+      background: radial-gradient(circle at 35% 30%, #ff9eb0 0%, #ff2e4c 52%, #c90f2e 100%);
+      box-shadow:
+        inset 0 1px 2px rgba(255, 255, 255, 0.78),
+        0 0 8px rgba(255, 46, 76, 0.9),
+        0 0 16px rgba(255, 46, 76, 0.55);
+      transform: scale(1.16);
+    }
+
+    .metronome-led[data-lit='true'][data-downbeat='true'] {
+      border-color: #fff2f5;
+      background: radial-gradient(circle at 35% 30%, #ffd6de 0%, #ff4561 48%, #d61233 100%);
+      box-shadow:
+        inset 0 1px 3px rgba(255, 255, 255, 0.95),
+        0 0 12px rgba(255, 69, 97, 1),
+        0 0 22px rgba(255, 46, 76, 0.72);
+      transform: scale(1.26);
+    }
+
     .arena-stage-center {
-      min-height: 0;
       width: 100%;
       display: flex;
       flex-direction: column;
@@ -2474,8 +2520,6 @@ export class OnpuAppShell extends LitElement {
       align-items: center;
       gap: 8px;
       min-width: 0;
-      overflow-y: auto;
-      overscroll-behavior: contain;
     }
 
     .arena-stage-center > onpu-score-stage,
@@ -2627,6 +2671,7 @@ export class OnpuAppShell extends LitElement {
     }
 
     .stage-start-orb {
+      position: relative;
       display: inline-flex;
       flex-direction: column;
       align-items: center;
@@ -2636,8 +2681,9 @@ export class OnpuAppShell extends LitElement {
       height: 100%;
       padding: 8px;
       border-radius: 50%;
-      border: 2.5px solid rgba(255, 255, 255, 0.9);
-      background: linear-gradient(180deg, #ff5aa5 0%, #d41b77 62%, #9e35d8 100%);
+      border: 3px solid #ffffff;
+      background-color: #d41b77;
+      background-image: linear-gradient(180deg, #ff5aa5 0%, #d41b77 56%, #8e35d8 100%);
       color: #ffffff;
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.82rem;
@@ -2646,17 +2692,55 @@ export class OnpuAppShell extends LitElement {
       text-align: center;
       cursor: pointer;
       touch-action: manipulation;
+      overflow: hidden;
       box-shadow:
-        0 0 0 2px var(--onpu-gold-rim, #d49514),
-        inset 0 2px 0 rgba(255, 255, 255, 0.48),
-        0 8px 20px rgba(196, 29, 114, 0.34);
+        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
+        0 5px 0 #8d1457,
+        0 12px 24px rgba(196, 29, 114, 0.34);
       transition:
         transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
+        box-shadow var(--onpu-duration-instant, 90ms) ease-out,
         filter var(--onpu-duration-instant, 90ms) ease-out;
     }
 
+    /* Spherical jewel dome sheen + top-left catchlight (shared across all orb states) */
+    .stage-start-orb::before {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border-radius: 50%;
+      background:
+        radial-gradient(
+          circle 9px at 30% 24%,
+          rgba(255, 255, 255, 0.85) 0%,
+          rgba(255, 255, 255, 0.25) 55%,
+          rgba(255, 255, 255, 0) 100%
+        ),
+        radial-gradient(
+          ellipse 78% 44% at 50% 10%,
+          rgba(255, 255, 255, 0.45) 0%,
+          rgba(255, 255, 255, 0.08) 65%,
+          rgba(255, 255, 255, 0) 100%
+        ),
+        radial-gradient(
+          ellipse 66% 24% at 50% 94%,
+          rgba(255, 255, 255, 0.22) 0%,
+          rgba(255, 255, 255, 0) 100%
+        );
+      pointer-events: none;
+    }
+
+    .stage-start-orb > * {
+      position: relative;
+      z-index: 1;
+    }
+
     .stage-start-orb:active:not(:disabled) {
-      transform: scale(0.96);
+      transform: translateY(3px) scale(0.96);
+      box-shadow:
+        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
+        0 2px 0 #8d1457,
+        0 6px 14px rgba(196, 29, 114, 0.3);
     }
 
     .stage-start-orb:disabled {
@@ -2666,15 +2750,27 @@ export class OnpuAppShell extends LitElement {
 
     .stage-start-orb:focus-visible {
       outline: 3px solid var(--onpu-cyan, #16b8e5);
-      outline-offset: 3px;
+      outline-offset: 4px;
     }
 
     .stage-start-orb[data-live='true'] {
-      background: linear-gradient(180deg, #43dfa4 0%, #19b87a 58%, #0e7d52 100%);
+      background-color: #19b87a;
+      background-image: linear-gradient(180deg, #43dfa4 0%, #19b87a 56%, #0e7d52 100%);
       box-shadow:
-        0 0 0 2px var(--onpu-gold-rim, #d49514),
-        inset 0 2px 0 rgba(255, 255, 255, 0.45),
-        0 8px 20px rgba(25, 184, 122, 0.34);
+        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
+        0 5px 0 #085437,
+        0 12px 24px rgba(25, 184, 122, 0.34);
+      cursor: default;
+    }
+
+    .stage-start-orb[data-live='warming-up'] {
+      background-color: #f2b729;
+      background-image: linear-gradient(180deg, #ffe266 0%, #f2b729 56%, #d4890a 100%);
+      color: #3d2638;
+      box-shadow:
+        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
+        0 5px 0 #8c5900,
+        0 12px 24px rgba(212, 149, 20, 0.34);
       cursor: default;
     }
 
@@ -3224,6 +3320,11 @@ export class OnpuAppShell extends LitElement {
       border-bottom: 1px solid var(--onpu-border, #f2d8e6);
       min-width: 0;
       max-width: 100%;
+    }
+
+    .setting-row--sub {
+      padding-left: 14px;
+      border-left: 3px solid var(--onpu-border, #f2d8e6);
     }
 
     .setting-copy {
@@ -3887,6 +3988,9 @@ export class OnpuAppShell extends LitElement {
     }
     if (prefs.metronomeEnabled !== undefined) {
       this.store.metronomeEnabled.set(prefs.metronomeEnabled);
+    }
+    if (prefs.metronomeFlashEnabled !== undefined) {
+      this.store.metronomeFlashEnabled.set(prefs.metronomeFlashEnabled);
     }
     if (Array.isArray(prefs.dismissedTipIds)) {
       this.store.restoreAllTips();
@@ -5360,6 +5464,8 @@ export class OnpuAppShell extends LitElement {
       showRhythmSyllables: showSyllables,
       showFingerings,
       showPlayhead,
+      metronomeEnabled,
+      metronomeFlashEnabled,
       concertPitchHz,
       showConcertBadge,
       selectedEtudeId,
@@ -5514,14 +5620,28 @@ export class OnpuAppShell extends LitElement {
                 ? 'リズム'
                 : 'Timing';
 
+    const metronomeLedLit =
+      metronomeFlashEnabled &&
+      this.telemetry.metronomePulse &&
+      (this.telemetry.countInBeat > 0 || metronomeEnabled);
+
     return html`
       <main class="game-arena-shell" data-testid="practice-view">
-        <!-- Row 1: Slim Full-Width Play Progress Strip (also hosts Mic status so bottom HUD never shifts) -->
+        <!-- Row 1: Slim Full-Width Play Progress Strip (also hosts Metronome LED & Mic status so bottom HUD never shifts) -->
         <section
           class="arena-progress-strip"
           data-testid="beat-energy-bar"
           aria-label=${locale === 'ja' ? '演奏の進行バー' : 'Play Progress'}
         >
+          <span
+            class="metronome-led"
+            data-testid="metronome-led"
+            data-enabled=${metronomeFlashEnabled ? 'true' : 'false'}
+            data-lit=${metronomeLedLit ? 'true' : 'false'}
+            data-downbeat=${this.telemetry.metronomeDownbeat ? 'true' : 'false'}
+            aria-hidden="true"
+            title=${locale === 'ja' ? 'メトロノームライト' : 'Metronome light'}
+          ></span>
           <span class="energy-label">
             ${locale === 'ja' ? 'ビート' : 'Beat'}
           </span>
@@ -5888,7 +6008,7 @@ export class OnpuAppShell extends LitElement {
                           : html`
                             <span
                               class="stage-start-orb"
-                              data-live="true"
+                              data-live=${this.telemetry.phase === 'warming-up' ? 'warming-up' : 'true'}
                               role="status"
                               data-testid="take-in-progress"
                             >
@@ -6689,6 +6809,7 @@ export class OnpuAppShell extends LitElement {
       showRhythmSyllables,
       showPlayhead,
       metronomeEnabled,
+      metronomeFlashEnabled,
       dismissedTipIds,
     } = this.storeView.value;
     const instProfile = getInstrumentProfile(instrument);
@@ -6920,6 +7041,34 @@ export class OnpuAppShell extends LitElement {
                 }}
               >
                 ${locale === 'ja' ? 'オン' : 'On'}
+              </en-switch>
+            </div>
+          </div>
+
+          <div class="setting-row setting-row--sub">
+            <div class="setting-copy">
+              <div class="setting-label">
+                ${locale === 'ja' ? 'メトロノームの赤い光' : 'Metronome Flash Light'}
+              </div>
+              <div class="setting-desc">
+                ${
+                  locale === 'ja'
+                    ? '拍に合わせて赤いライトを点滅させる（メトロノーム設定）'
+                    : 'Flash the red beat indicator in time with the metronome'
+                }
+              </div>
+            </div>
+            <div class="setting-control">
+              <en-switch
+                data-testid="setting-metronome-flash"
+                .checked=${metronomeFlashEnabled}
+                @en-change=${(e: Event) => {
+                  const next = readEventBoolean(e, metronomeFlashEnabled);
+                  this.store.metronomeFlashEnabled.set(next);
+                  void this.repo.savePreferences({ metronomeFlashEnabled: next });
+                }}
+              >
+                ${locale === 'ja' ? '点滅' : 'Flash'}
               </en-switch>
             </div>
           </div>

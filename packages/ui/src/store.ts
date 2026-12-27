@@ -106,6 +106,7 @@ export interface CreatePracticeStoreOptions {
   readonly initialLastPracticeDate?: string | null;
   readonly initialShowPlayhead?: boolean;
   readonly initialMetronomeEnabled?: boolean;
+  readonly initialMetronomeFlashEnabled?: boolean;
   readonly initialDismissedTipIds?: readonly string[];
   readonly initialInstrument?: InstrumentId;
   readonly nowIso?: () => string;
@@ -125,6 +126,7 @@ export interface PracticeStore {
   readonly showRhythmSyllables: Signal.State<boolean>;
   readonly showPlayhead: Signal.State<boolean>;
   readonly metronomeEnabled: Signal.State<boolean>;
+  readonly metronomeFlashEnabled: Signal.State<boolean>;
   readonly modality: Signal.State<PracticeModality>;
   readonly scopeFilter: Signal.State<ScopeFilter>;
   readonly selectedSongId: Signal.State<string>;
@@ -350,6 +352,9 @@ export function createPracticeStore(
   const showRhythmSyllables = new Signal.State<boolean>(true);
   const showPlayhead = new Signal.State<boolean>(options.initialShowPlayhead ?? true);
   const metronomeEnabled = new Signal.State<boolean>(options.initialMetronomeEnabled ?? true);
+  const metronomeFlashEnabled = new Signal.State<boolean>(
+    options.initialMetronomeFlashEnabled ?? true,
+  );
   const modality = new Signal.State<PracticeModality>(options.initialModality ?? 'clap-read');
   const scopeFilter = new Signal.State<ScopeFilter>(options.initialScopeFilter ?? 'through-line');
   const selectedSongId = new Signal.State<string>(defaultSongId);
@@ -547,6 +552,7 @@ export function createPracticeStore(
     showRhythmSyllables,
     showPlayhead,
     metronomeEnabled,
+    metronomeFlashEnabled,
     modality,
     scopeFilter,
     selectedSongId,

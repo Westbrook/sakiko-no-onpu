@@ -18,6 +18,7 @@ export interface UserPreferences {
   readonly showRhythmSyllables: boolean;
   readonly showPlayhead: boolean;
   readonly metronomeEnabled: boolean;
+  readonly metronomeFlashEnabled: boolean;
   readonly dismissedTipIds: readonly string[];
   readonly selectedSongId: string;
   readonly selectedStage: ThroughLineStage;
@@ -244,6 +245,9 @@ function parseSnapshotJson(jsonText: string): PracticeSnapshot {
     ...(typeof rawPrefs.showPlayhead === 'boolean' ? { showPlayhead: rawPrefs.showPlayhead } : {}),
     ...(typeof rawPrefs.metronomeEnabled === 'boolean'
       ? { metronomeEnabled: rawPrefs.metronomeEnabled }
+      : {}),
+    ...(typeof rawPrefs.metronomeFlashEnabled === 'boolean'
+      ? { metronomeFlashEnabled: rawPrefs.metronomeFlashEnabled }
       : {}),
     ...(Array.isArray(rawPrefs.dismissedTipIds)
       ? {

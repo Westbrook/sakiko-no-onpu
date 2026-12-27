@@ -112,17 +112,35 @@ const BASE_DOCUMENT_CSS = `
 }
 html {
   color-scheme: light dark;
-  scroll-padding-top: 108px;
+  scroll-padding-top: calc(108px + env(safe-area-inset-top, 0px));
+  min-height: 100%;
+  background-color: var(--onpu-paper, #FFFBF4);
+  background-image:
+    radial-gradient(circle at 8% 4%, rgba(245, 78, 162, 0.1) 0%, transparent 38%),
+    radial-gradient(circle at 92% 6%, rgba(22, 184, 229, 0.1) 0%, transparent 40%),
+    radial-gradient(circle at 50% 96%, rgba(142, 86, 242, 0.08) 0%, transparent 45%);
+  background-repeat: no-repeat;
+}
+@media (prefers-color-scheme: dark) {
+  html {
+    background-color: var(--onpu-paper, #1A1228);
+    background-image:
+      radial-gradient(circle at 8% 4%, rgba(245, 78, 162, 0.16) 0%, transparent 42%),
+      radial-gradient(circle at 92% 6%, rgba(22, 184, 229, 0.14) 0%, transparent 42%),
+      radial-gradient(circle at 50% 96%, rgba(142, 86, 242, 0.16) 0%, transparent 48%);
+  }
 }
 html, body {
   margin: 0;
   padding: 0;
-  min-height: 100dvh;
-  background-color: var(--onpu-paper, #FFFBF4);
   color: var(--onpu-ink, #3D2638);
   font-family: var(--onpu-font-sans, 'Zen Maru Gothic', 'Zen Maru Gothic Fallback', 'Hiragino Kaku Gothic ProN', 'BIZ UDPGothic', 'Noto Sans JP', system-ui, sans-serif);
   -webkit-font-smoothing: antialiased;
   text-size-adjust: 100%;
+}
+body {
+  min-height: 100dvh;
+  background: transparent;
 }
 `;
 
@@ -169,7 +187,7 @@ export async function renderPage(options: RenderPageOptions = {}): Promise<strin
     '  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F7F1FF" />',
     '  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1A1228" />',
     '  <meta name="apple-mobile-web-app-capable" content="yes" />',
-    '  <meta name="apple-mobile-web-app-status-bar-style" content="default" />',
+    '  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />',
     '  <meta name="apple-mobile-web-app-title" content="咲子の音符" />',
     '  <meta name="mobile-web-app-capable" content="yes" />',
     '  <meta name="application-name" content="咲子の音符" />',

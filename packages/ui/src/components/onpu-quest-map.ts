@@ -319,7 +319,7 @@ export class OnpuQuestMap extends LitElement {
 
     .map-banner {
       position: sticky;
-      top: 0;
+      top: var(--onpu-sticky-top, 0px);
       z-index: 6;
       display: flex;
       flex-wrap: wrap;

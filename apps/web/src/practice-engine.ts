@@ -59,6 +59,8 @@ export interface LivePracticeTelemetry {
   readonly feverActive: boolean;
   readonly playingMeasureIndex: number | null;
   readonly playingRecordingId: string | null;
+  readonly metronomePulse: boolean;
+  readonly metronomeDownbeat: boolean;
 }
 
 export interface CompletedTakeResult {
@@ -245,6 +247,8 @@ export class PracticeSessionEngine {
     feverActive: false,
     playingMeasureIndex: null,
     playingRecordingId: null,
+    metronomePulse: false,
+    metronomeDownbeat: false,
   };
 
   private readonly onTelemetry: (t: LivePracticeTelemetry) => void;
@@ -721,7 +725,7 @@ export class PracticeSessionEngine {
     if (this.audioCtx && typeof this.audioCtx.suspend === 'function') {
       void this.audioCtx.suspend().catch(() => {});
     }
-    this.emit({ phase: 'paused' });
+    this.emit({ phase: 'paused', metronomePulse: false, metronomeDownbeat: false });
   }
 
   /**
@@ -1167,6 +1171,8 @@ export class PracticeSessionEngine {
       feverActive: false,
       playingMeasureIndex: null,
       playingRecordingId: null,
+      metronomePulse: false,
+      metronomeDownbeat: false,
     });
   }
 
@@ -1415,14 +1421,16 @@ export class PracticeSessionEngine {
 
       if (elapsedMs < 0) {
         const countInElapsed = countInMs + elapsedMs;
-        const countInBeat = Math.min(
-          leadInBeats,
-          Math.max(1, Math.floor(countInElapsed / msPerBeat) + 1),
-        );
+        const countInBeatFloat = Math.max(0, countInElapsed / msPerBeat);
+        const countInBeatIdx = Math.floor(countInBeatFloat);
+        const countInBeatFrac = countInBeatFloat - countInBeatIdx;
+        const countInBeat = Math.min(leadInBeats, Math.max(1, countInBeatIdx + 1));
         this.emit({
           phase: targetPhase === 'recording' ? 'counting-in' : 'listening',
           countInBeat,
           playheadBeat: this.activeMeasurePreview ? this.playheadStartBeat : -1,
+          metronomePulse: countInBeatFrac >= 0 && countInBeatFrac < 0.26,
+          metronomeDownbeat: countInBeatIdx % leadInBeats === 0,
         });
         this.rafId = requestAnimationFrame(tick);
         return;
@@ -1441,11 +1449,17 @@ export class PracticeSessionEngine {
       }
 
       const activeEv = this.findActiveTargetEvent(this.playheadStartBeat * msPerBeat + elapsedMs);
+      const isSilentBar = activeEv?.isSilentMetronomeBar ?? false;
+      const beatIdx = Math.floor(Math.max(0, currentBeat));
+      const beatFrac = Math.max(0, currentBeat) - beatIdx;
+      const beatsPerBar = Math.max(1, this.activeOptions?.exercise.meter.beats ?? leadInBeats);
       this.emit({
         phase: targetPhase,
         countInBeat: 0,
         playheadBeat: Math.min(this.playheadEndBeat, currentBeat),
-        isSilentBar: activeEv?.isSilentMetronomeBar ?? false,
+        isSilentBar,
+        metronomePulse: !isSilentBar && beatFrac >= 0 && beatFrac < 0.26,
+        metronomeDownbeat: beatIdx % beatsPerBar === 0,
         targetWrittenMidi: activeEv?.writtenMidi ?? this.telemetry.targetWrittenMidi,
       });
 

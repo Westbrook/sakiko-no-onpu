@@ -2064,7 +2064,7 @@ test.describe('OS-Preference Dark Theme', () => {
     const maxTop = Math.max(...headerGeom.pillTops);
     expect(maxTop - minTop, 'All 4 HUD pills should sit on one single row').toBeLessThanOrEqual(4);
 
-    // 3. Main page tabs panel scrolls vertically, 3 worlds sit on one compact horizontal row, and .map-banner is sticky
+    // 3. Page itself scrolls vertically (enabling mobile browser chrome collapse), 3 worlds sit on one row, and .map-banner is sticky
     const mapMetrics = await page.evaluate(() => {
       const shell = document.querySelector('onpu-app-shell');
       const tabs = shell?.shadowRoot?.querySelector('en-tabs.nav-tabs');
@@ -2074,22 +2074,29 @@ test.describe('OS-Preference Dark Theme', () => {
         questMap?.shadowRoot?.querySelectorAll('button.world-card') ?? [],
       );
       const banner = questMap?.shadowRoot?.querySelector('.map-banner') as HTMLElement | null;
-      const canScroll = panels ? panels.scrollHeight > panels.clientHeight + 20 : false;
-      let moved = false;
-      if (panels) {
-        panels.scrollTop = 120;
-        moved = panels.scrollTop > 0;
-        panels.scrollTop = 0;
-      }
+      const doc = document.documentElement;
+      const canScrollPage = doc.scrollHeight > window.innerHeight + 20;
+      window.scrollTo(0, 140);
+      const movedPage = window.scrollY > 0;
+      window.scrollTo(0, 0);
+      const panelsOverflowY = panels ? window.getComputedStyle(panels).overflowY : '';
       return {
-        canScroll,
-        moved,
+        canScrollPage,
+        movedPage,
+        panelsOverflowY,
         worldTops: worldCards.map((c) => c.getBoundingClientRect().top),
         bannerPosition: banner ? window.getComputedStyle(banner).position : '',
       };
     });
-    expect(mapMetrics.canScroll, 'Quest Map panels container should be scrollable').toBe(true);
-    expect(mapMetrics.moved, 'Quest Map panels container should actually scroll').toBe(true);
+    expect(mapMetrics.canScrollPage, 'Document should be vertically scrollable on mobile').toBe(
+      true,
+    );
+    expect(mapMetrics.movedPage, 'Window itself should scroll rather than an inner box').toBe(true);
+    expect(
+      mapMetrics.panelsOverflowY,
+      'Tab panels should not trap vertical scrolling inside an inner container',
+    ).not.toBe('auto');
+    expect(mapMetrics.panelsOverflowY).not.toBe('scroll');
     expect(mapMetrics.worldTops.length).toBe(3);
     expect(
       Math.max(...mapMetrics.worldTops) - Math.min(...mapMetrics.worldTops),
@@ -2323,6 +2330,117 @@ test.describe('OS-Preference Dark Theme', () => {
       questMaps: 1,
       enTabs: 1,
     });
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
+
+  test('renders edge-to-edge html background, unified jewel orb across states, and metronome red LED controlled by settings', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+      window.localStorage.setItem('sakiko-onpu-intro-seen', 'true');
+      window.localStorage.setItem(
+        'sakiko-onpu-stage-intros-seen',
+        JSON.stringify(['sparkling-prism-march:1']),
+      );
+    });
+
+    await page.goto('/?lang=en');
+    await waitForHydratedScore(page, 'map-concept-preview');
+
+    // 1. Edge-to-edge viewport background texture on <html> with transparent body & shell host
+    const bgState = await page.evaluate(() => {
+      const htmlStyle = getComputedStyle(document.documentElement);
+      const bodyStyle = getComputedStyle(document.body);
+      const shell = document.querySelector('onpu-app-shell');
+      const shellStyle = shell ? getComputedStyle(shell) : null;
+      return {
+        htmlBgImage: htmlStyle.backgroundImage,
+        bodyBgColor: bodyStyle.backgroundColor,
+        shellBgColor: shellStyle?.backgroundColor ?? '',
+      };
+    });
+    expect(bgState.htmlBgImage).toContain('radial-gradient');
+    expect(bgState.bodyBgColor).toBe('rgba(0, 0, 0, 0)');
+    expect(bgState.shellBgColor).toBe('rgba(0, 0, 0, 0)');
+
+    // 2. Dismiss floating Pipon if present, enter Stage 1, and inspect idle jewel orb + red metronome LED
+    const piponDismiss = page.locator('[data-testid="pipon-float-layer"] .dismiss-btn');
+    if (await piponDismiss.isVisible()) {
+      await piponDismiss.click();
+    }
+    await page.locator('[data-testid="map-play-cta"]').click();
+    await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
+    await waitForHydratedScore(page, 'score-stage');
+
+    const led = page.locator('[data-testid="metronome-led"]');
+    await expect(led).toBeVisible();
+    await expect(led).toHaveAttribute('data-enabled', 'true');
+    await expect(led).toHaveAttribute('data-lit', 'false');
+
+    const playOrb = page.locator('[data-testid="record-button"]');
+    await expect(playOrb).toBeVisible();
+    const idleOrbMetrics = await playOrb.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return {
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+        borderTopWidth: cs.borderTopWidth,
+        borderTopColor: cs.borderTopColor,
+        borderRadius: cs.borderRadius,
+      };
+    });
+    expect(idleOrbMetrics.borderTopWidth).toBe('3px');
+    expect(idleOrbMetrics.borderTopColor).toBe('rgb(255, 255, 255)');
+    expect(idleOrbMetrics.width).toBe(idleOrbMetrics.height);
+
+    // 3. Dismiss stage Pipon tip if present, then Start Stage -> Tap orb keeps matching jewel styling and red metronome LED flashes
+    if (await piponDismiss.isVisible()) {
+      await piponDismiss.click();
+    }
+    await playOrb.click();
+    const tapPad = page.locator('[data-testid="rhythm-pad"] .pad-shell');
+    await expect(tapPad).toBeVisible();
+    const activeOrbMetrics = await tapPad.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return {
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+        borderTopWidth: cs.borderTopWidth,
+        borderTopColor: cs.borderTopColor,
+      };
+    });
+    expect(activeOrbMetrics.borderTopWidth).toBe('3px');
+    expect(activeOrbMetrics.borderTopColor).toBe('rgb(255, 255, 255)');
+    expect(Math.abs(activeOrbMetrics.width - idleOrbMetrics.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(activeOrbMetrics.height - idleOrbMetrics.height)).toBeLessThanOrEqual(2);
+
+    // Wait for at least one lit pulse on the red metronome LED during count-in/playback
+    await expect(led).toHaveAttribute('data-lit', 'true', { timeout: 3000 });
+
+    // Stop playback
+    await page.locator('[data-testid="stop-button"]').click();
+    await expect(led).toHaveAttribute('data-lit', 'false');
+
+    // 4. Open Settings, disable Metronome Flash Light, verify LED disables and stays unlit during playback
+    await page.locator('[data-testid="settings-button"]').click();
+    const dialog = page.locator('[data-testid="settings-dialog"]');
+    await expect(dialog).toHaveAttribute('open', '');
+    const flashSwitch = dialog.locator('[data-testid="setting-metronome-flash"]');
+    await flashSwitch.scrollIntoViewIfNeeded();
+    await flashSwitch.click();
+    await dialog.locator('en-button[variant="primary"]', { hasText: 'Close' }).click();
+
+    await expect(led).toHaveAttribute('data-enabled', 'false');
+    await page.locator('[data-testid="listen-button"]').click();
+    await page.waitForTimeout(450);
+    await expect(led).toHaveAttribute('data-lit', 'false');
+    await page.locator('[data-testid="stop-button"]').click();
+
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
   });

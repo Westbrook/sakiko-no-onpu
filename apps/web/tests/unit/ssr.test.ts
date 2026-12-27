@@ -88,7 +88,14 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
       (m) => getAttr(m, 'name') === 'apple-mobile-web-app-status-bar-style',
     );
     expect(appleStatusBarMeta).toBeDefined();
-    expect(appleStatusBarMeta ? getAttr(appleStatusBarMeta, 'content') : undefined).toBe('default');
+    expect(appleStatusBarMeta ? getAttr(appleStatusBarMeta, 'content') : undefined).toBe(
+      'black-translucent',
+    );
+
+    const switches = findElements(doc, 'en-switch');
+    expect(switches.some((el) => getAttr(el, 'data-testid') === 'setting-metronome-flash')).toBe(
+      true,
+    );
 
     const appleTitleMeta = metaEls.find((m) => getAttr(m, 'name') === 'apple-mobile-web-app-title');
     expect(appleTitleMeta).toBeDefined();
