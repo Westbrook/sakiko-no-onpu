@@ -3724,6 +3724,18 @@ export class OnpuAppShell extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', this.handleWindowKeyDown, { capture: true });
+      window.addEventListener('keyup', this.handleWindowKeyUp, { capture: true });
+      window.addEventListener('blur', this.handleWindowBlur);
+      window.addEventListener('onpu-sw-update-available', this.handleSwUpdateAvailable);
+    }
+  }
+
+  protected override firstUpdated(): void {
+    if (typeof window !== 'undefined') {
+      // Apply client-only locale & persisted state AFTER Lit has hydrated the
+      // SSR Declarative Shadow DOM so static hosts (e.g. GitHub Pages prerendered
+      // in `ja`) never trigger a hydration mismatch or duplicate shadow DOM.
       const resolved = this.resolveBrowserLocale();
       if (resolved) {
         this.browserLocaleResolved = true;
@@ -3735,16 +3747,7 @@ export class OnpuAppShell extends LitElement {
           void this.repo.savePreferences({ locale: resolved.locale });
         }
       }
-      window.addEventListener('keydown', this.handleWindowKeyDown, { capture: true });
-      window.addEventListener('keyup', this.handleWindowKeyUp, { capture: true });
-      window.addEventListener('blur', this.handleWindowBlur);
-      window.addEventListener('onpu-sw-update-available', this.handleSwUpdateAvailable);
-      void this.hydrateFromRepository();
-    }
-  }
 
-  protected override firstUpdated(): void {
-    if (typeof window !== 'undefined') {
       try {
         if (window.localStorage.getItem(INTRO_SEEN_STORAGE_KEY) !== 'true') {
           this.introOpen = true;
@@ -3761,6 +3764,8 @@ export class OnpuAppShell extends LitElement {
       } catch {
         // Ignore storage errors in restricted environments
       }
+
+      void this.hydrateFromRepository();
     }
   }
 

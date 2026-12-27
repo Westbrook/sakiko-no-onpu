@@ -2288,4 +2288,42 @@ test.describe('OS-Preference Dark Theme', () => {
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
   });
+
+  test('hydrates static ja-prerendered DSD cleanly when client locale is en (no double content or hydration errors)', async ({
+    page,
+  }) => {
+    const errors = attachErrorCollectors(page);
+    await page.addInitScript(() => {
+      window.localStorage.setItem('sakiko-onpu-locale', 'en');
+      window.localStorage.setItem('sakiko-onpu-intro-seen', 'true');
+    });
+
+    // Server receives no onpu_lang cookie and no ?lang=en query -> serves initial-locale="ja" DSD,
+    // matching GitHub Pages static prerendering while the browser has saved locale="en".
+    await page.goto('/');
+    await waitForHydratedScore(page, 'map-concept-preview');
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('h1.brand-title')).toContainText("Sakiko's Notes");
+
+    const domCounts = await page.evaluate(() => {
+      const shell = document.querySelector('onpu-app-shell');
+      const sr = shell?.shadowRoot;
+      return {
+        headers: sr?.querySelectorAll('header').length ?? 0,
+        mains: sr?.querySelectorAll('main').length ?? 0,
+        questMaps: sr?.querySelectorAll('onpu-quest-map').length ?? 0,
+        enTabs: sr?.querySelectorAll('en-tabs').length ?? 0,
+      };
+    });
+
+    expect(domCounts, 'Hydrated shadow DOM must not duplicate SSR content').toEqual({
+      headers: 1,
+      mains: 1,
+      questMaps: 1,
+      enTabs: 1,
+    });
+    expect(errors.pageErrors).toEqual([]);
+    expect(errors.consoleErrors).toEqual([]);
+  });
 });
