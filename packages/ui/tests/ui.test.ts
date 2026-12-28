@@ -679,16 +679,19 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     expect(victoryText.includes('±18 ms')).toBe(false);
     expect(victoryText.includes('音程ぴったり')).toBe(true);
     expect(victoryText.includes('じこベスト更新！')).toBe(true);
-    expect(victoryText.includes('スロー魔法リプレイ (75%)')).toBe(true);
-    expect(findElements(victoryHosts[0], 'onpu-mascot-coach').length).toBe(1);
+    expect(victoryText.includes('スロー75%')).toBe(true);
+    const coachHosts = findElements(victoryHosts[0], 'onpu-mascot-coach');
+    expect(coachHosts.length).toBe(1);
+    expect(getAttr(coachHosts[0], 'bare')).toBe('');
     const victoryButtons = findElements(victoryHosts[0], 'button');
     expect(victoryButtons.length).toBe(4);
     expect(victoryButtons.map((btn) => getAttr(btn, 'data-testid'))).toEqual([
-      'victory-next-button',
       'micro-repair-button',
       'victory-replay-button',
       'pin-keepsake-button',
+      'victory-next-button',
     ]);
+    expect(collectText(victoryButtons[0]).trim()).toBe('スロー75% 魔法リプレイ');
   });
 
   it('enforces stage locking, tip dismissal, and playhead/metronome settings in store', async () => {
@@ -1440,23 +1443,27 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     const victories = findElements(doc, 'onpu-victory-curtain');
     expect(victories).toHaveLength(2);
 
-    const jaVictoryButtons = findElements(victories[0], 'button').map((b) =>
-      getAttr(b, 'data-testid'),
+    const jaVictoryButtons = findElements(victories[0], 'button');
+    const jaReviewBtn = jaVictoryButtons.find(
+      (b) => getAttr(b, 'data-testid') === 'victory-review-button',
     );
-    expect(jaVictoryButtons).toContain('victory-review-button');
+    expect(jaReviewBtn).toBeDefined();
+    expect(jaReviewBtn ? collectText(jaReviewBtn).trim() : '').toBe('楽譜でくわしく見る');
     const jaVictoryText = collectText(victories[0]);
-    expect(jaVictoryText.includes('楽譜でくわしく見る')).toBe(true);
+    expect(jaVictoryText.includes('楽譜')).toBe(true);
     const jaBreakdownStrips = findElements(victories[0], 'div').filter(
       (d) => getAttr(d, 'data-testid') === 'victory-breakdown-strip',
     );
     expect(jaBreakdownStrips).toHaveLength(1);
 
-    const enVictoryButtons = findElements(victories[1], 'button').map((b) =>
-      getAttr(b, 'data-testid'),
+    const enVictoryButtons = findElements(victories[1], 'button');
+    const enReviewBtn = enVictoryButtons.find(
+      (b) => getAttr(b, 'data-testid') === 'victory-review-button',
     );
-    expect(enVictoryButtons).toContain('victory-review-button');
+    expect(enReviewBtn).toBeDefined();
+    expect(enReviewBtn ? collectText(enReviewBtn).trim() : '').toBe('Review on Score');
     const enVictoryText = collectText(victories[1]);
-    expect(enVictoryText.includes('Review on Score')).toBe(true);
+    expect(enVictoryText.includes('Review')).toBe(true);
   });
 
   it('hides valve chips, target piston highlights, and review valve badges/numbers when showFingerings is false', async () => {

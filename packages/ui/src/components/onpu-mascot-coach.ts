@@ -25,6 +25,7 @@ export class OnpuMascotCoach extends LitElement {
     message: { type: String },
     badgeText: { type: String, attribute: 'badge-text' },
     compact: { type: Boolean, reflect: true },
+    bare: { type: Boolean, reflect: true },
     floating: { type: Boolean, reflect: true },
     dismissable: { type: Boolean, reflect: true },
     tipId: { type: String, attribute: 'tip-id' },
@@ -36,6 +37,7 @@ export class OnpuMascotCoach extends LitElement {
   declare message: RubyText | string;
   declare badgeText: string;
   declare compact: boolean;
+  declare bare: boolean;
   declare floating: boolean;
   declare dismissable: boolean;
   declare tipId: string;
@@ -48,6 +50,7 @@ export class OnpuMascotCoach extends LitElement {
     this.message = '';
     this.badgeText = '';
     this.compact = false;
+    this.bare = false;
     this.floating = false;
     this.dismissable = false;
     this.tipId = '';
@@ -150,6 +153,25 @@ export class OnpuMascotCoach extends LitElement {
         0 2px 6px rgba(45, 22, 58, 0.08);
     }
 
+    :host([bare]) .coach-shell {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 14px;
+      padding: 0;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+    }
+
+    :host([bare]) .avatar-medallion {
+      width: 62px;
+      height: 62px;
+      border-width: 2px;
+      box-shadow:
+        0 0 0 4px rgba(242, 183, 41, 0.16),
+        0 6px 16px rgba(17, 7, 45, 0.24);
+    }
+
     .pipon-svg {
       width: 106%;
       height: 106%;
@@ -217,7 +239,8 @@ export class OnpuMascotCoach extends LitElement {
       gap: 4px;
     }
 
-    :host([floating]) .speech-bubble {
+    :host([floating]) .speech-bubble,
+    :host([bare]) .speech-bubble {
       padding: 0;
       border: 0;
       border-radius: 0;
@@ -239,7 +262,9 @@ export class OnpuMascotCoach extends LitElement {
     }
 
     :host([floating]) .speech-bubble::before,
-    :host([floating]) .speech-bubble::after {
+    :host([floating]) .speech-bubble::after,
+    :host([bare]) .speech-bubble::before,
+    :host([bare]) .speech-bubble::after {
       display: none;
     }
 
@@ -293,6 +318,40 @@ export class OnpuMascotCoach extends LitElement {
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-size: 0.72rem;
       font-weight: 800;
+    }
+
+    :host([bare]) .bubble-meta {
+      gap: 6px;
+    }
+
+    :host([bare]) .name-tag {
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--onpu-pink-strong, #c41d72);
+      font-size: 0.74rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    :host([bare]) .badge-pill {
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      color: var(--onpu-ink-muted, #6b5066);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    :host([bare]) .badge-pill::before {
+      content: '·';
+      margin-inline-end: 6px;
+      opacity: 0.65;
     }
 
     .dismiss-btn {
@@ -372,15 +431,33 @@ export class OnpuMascotCoach extends LitElement {
       line-height: 1.45;
     }
 
+    :host([bare]) .message-text {
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 1.02rem;
+      font-weight: 800;
+      line-height: 1.38;
+      letter-spacing: -0.01em;
+    }
+
     @media (max-width: 440px) {
       .coach-shell {
         grid-template-columns: minmax(0, 1fr);
         justify-items: center;
       }
 
-      :host([floating]) .coach-shell {
+      :host([floating]) .coach-shell,
+      :host([bare]) .coach-shell {
         grid-template-columns: auto minmax(0, 1fr);
         justify-items: stretch;
+      }
+
+      :host([bare]) .avatar-medallion {
+        width: 54px;
+        height: 54px;
+      }
+
+      :host([bare]) .message-text {
+        font-size: 0.96rem;
       }
 
       .speech-bubble {
@@ -404,6 +481,22 @@ export class OnpuMascotCoach extends LitElement {
         transform: translateX(-50%);
         border-width: 0 6px 9px 6px;
         border-color: transparent transparent #fffdf9 transparent;
+      }
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :host([bare]) .name-tag {
+        color: #ff8bc8;
+      }
+
+      :host([bare]) .badge-pill {
+        color: var(--onpu-ink-muted, #cbb9dc);
+      }
+
+      :host([bare]) .avatar-medallion {
+        box-shadow:
+          0 0 0 4px rgba(242, 183, 41, 0.2),
+          0 8px 20px rgba(5, 2, 12, 0.45);
       }
     }
 

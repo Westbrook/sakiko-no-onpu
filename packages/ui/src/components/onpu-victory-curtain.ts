@@ -105,12 +105,24 @@ export class OnpuVictoryCurtain extends LitElement {
       font-family: var(--onpu-font-sans, 'Zen Maru Gothic', system-ui, sans-serif);
     }
 
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
     .curtain-card {
       border-radius: 24px;
       border: 2.5px solid var(--onpu-gold-rim, #d49514);
       background: var(--onpu-paper, #fffbf4);
       box-shadow:
-        inset 0 0 0 3px #ffffff,
+        inset 0 0 0 2px var(--onpu-curtain-inner-ring, rgba(255, 255, 255, 0.72)),
         var(--onpu-shadow-lg, 0 6px 14px rgba(61, 38, 56, 0.09), 0 20px 42px rgba(142, 86, 242, 0.16));
       overflow: hidden;
     }
@@ -351,42 +363,73 @@ export class OnpuVictoryCurtain extends LitElement {
       border: 1.5px solid rgba(255, 255, 255, 0.3);
     }
 
-    /* Lower body: Pipon coach + gold-framed coaching card + 3D candy CTAs */
+    /* Lower body: seamless native dialog surface (no nested transient cards) */
     .curtain-body {
+      position: relative;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      padding-block: 14px 16px;
-      padding-inline: 18px;
+      gap: 14px;
+      padding-block: 16px 18px;
+      padding-inline: 20px;
+      background:
+        radial-gradient(ellipse 90% 110px at 20% 0%, rgba(242, 183, 41, 0.1) 0%, transparent 72%),
+        radial-gradient(ellipse 70% 90px at 85% 0%, rgba(142, 86, 242, 0.08) 0%, transparent 70%),
+        transparent;
+    }
+
+    .pipon-stage {
+      position: relative;
+      padding-block: 2px 4px;
     }
 
     .coaching-card {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding-block: 10px 12px;
-      padding-inline: 14px;
-      border-radius: 16px;
-      background: var(--onpu-card-gradient, #ffffff);
-      border: 2px solid var(--onpu-gold-rim, #d49514);
-      box-shadow:
-        inset 0 0 0 2px rgba(255, 255, 255, 0.16),
-        inset 0 0 0 3.5px rgba(212, 149, 20, 0.28),
-        var(--onpu-shadow-sm, 0 2px 4px rgba(61, 38, 56, 0.06));
+      gap: 12px;
+      padding-block: 12px 0;
+      padding-inline: 0;
+      border: 0;
+      border-top: 1px solid rgba(212, 149, 20, 0.28);
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .coaching-notes {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
     .coaching-block {
+      position: relative;
       display: flex;
       flex-direction: column;
       gap: 2px;
+      padding-inline-start: 12px;
+    }
+
+    .coaching-block::before {
+      content: '';
+      position: absolute;
+      inset-block: 2px;
+      inset-inline-start: 0;
+      width: 3px;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, #ff72b6 0%, #c41d72 100%);
+    }
+
+    .coaching-block[data-kind='next']::before {
+      background: linear-gradient(180deg, #a78bfa 0%, #6930c3 100%);
     }
 
     .coaching-label {
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.74rem;
-      font-weight: 800;
+      font-size: 0.72rem;
+      font-weight: 900;
       color: var(--onpu-pink-strong, #c41d72);
-      letter-spacing: 0.03em;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
     }
 
     .coaching-label[data-kind='next'] {
@@ -405,75 +448,155 @@ export class OnpuVictoryCurtain extends LitElement {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
-      padding-block-start: 4px;
-      border-top: 1px dashed rgba(212, 149, 20, 0.3);
+      justify-content: center;
+      gap: 8px;
+      padding-block: 10px 2px;
+      border-top: 1px dashed rgba(212, 149, 20, 0.28);
     }
 
     .breakdown-chip {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding-block: 2px;
-      padding-inline: 9px;
+      gap: 5px;
+      padding-block: 3px;
+      padding-inline: 10px;
       border-radius: var(--onpu-radius-pill, 9999px);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.74rem;
+      font-size: 0.76rem;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
+      border: 1px solid transparent;
     }
 
     .breakdown-chip-correct {
       background: #e6f9f0;
-      border: 1px solid #19b87a;
       color: #0b5d3c;
     }
 
     .breakdown-chip-timing {
       background: #fff4d4;
-      border: 1px solid #d49514;
       color: #7a4f00;
     }
 
     .breakdown-chip-rest {
       background: #ffe8f3;
-      border: 1px solid #f54ea2;
       color: #a81660;
     }
 
     .breakdown-chip-pitch {
       background: #f3ebff;
-      border: 1px solid #8e56f2;
       color: #5a24b0;
     }
 
     .breakdown-chip-missed {
       background: #fde8f2;
-      border: 1px solid #c41d72;
       color: #9e1359;
     }
 
-    /* Chunky 3D Glossy Candy CTA Action Bar */
-    .cta-row {
+    /* Action Stack: single secondary row above full-width primary jewel button */
+    .cta-stack {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
+      flex-direction: column;
+      gap: 10px;
+      padding-block-start: 2px;
     }
 
-    .candy-btn {
+    .cta-secondary-row {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .btn-icon {
+      width: 15px;
+      height: 15px;
+      flex: 0 0 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .secondary-btn {
       position: relative;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      min-height: 44px;
+      min-width: 0;
+      min-height: 42px;
       padding-block: 8px;
-      padding-inline: 16px;
+      padding-inline: 10px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      border: 1.5px solid var(--onpu-border, #e7cde0);
+      background: var(--onpu-surface-soft, rgba(255, 255, 255, 0.85));
+      color: var(--onpu-ink, #3d2638);
+      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
+      font-size: 0.8rem;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      transition:
+        transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+        background-color var(--onpu-duration-fast, 160ms) ease-out,
+        border-color var(--onpu-duration-fast, 160ms) ease-out;
+    }
+
+    .secondary-btn[data-accent='review'] .btn-icon {
+      color: #0a7a9e;
+    }
+
+    .secondary-btn[data-accent='repair'] .btn-icon {
+      color: #b87400;
+    }
+
+    .secondary-btn[data-accent='replay'] .btn-icon {
+      color: #6930c3;
+    }
+
+    .secondary-btn[data-accent='pin'] .btn-icon {
+      color: #c41d72;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .secondary-btn:hover {
+        background: var(--onpu-pill-bg, #ffffff);
+        border-color: var(--onpu-gold-rim, #d49514);
+        transform: translateY(-1px);
+      }
+    }
+
+    .secondary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-btn:focus-visible {
+      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline-offset: 2px;
+    }
+
+    /* Hero Full-Width Primary Jewel CTA */
+    .candy-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 50px;
+      padding-block: 10px;
+      padding-inline: 20px;
       border-radius: var(--onpu-radius-pill, 9999px);
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.88rem;
-      font-weight: 800;
+      font-size: 1rem;
+      font-weight: 900;
+      letter-spacing: 0.01em;
       cursor: pointer;
       touch-action: manipulation;
       user-select: none;
@@ -488,69 +611,30 @@ export class OnpuVictoryCurtain extends LitElement {
       content: '';
       position: absolute;
       top: 3px;
-      left: 10%;
-      width: 80%;
+      left: 6%;
+      width: 88%;
       height: 36%;
       border-radius: 9999px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 100%);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0) 100%);
       pointer-events: none;
     }
 
     .candy-btn-primary {
       background-color: #c41d72;
-      background-image: linear-gradient(180deg, #e5358e 0%, #c41d72 48%, #7b3aed 100%);
+      background-image: linear-gradient(180deg, #ef3d97 0%, #c41d72 52%, #7b3aed 100%);
       color: #ffffff;
       border: 2px solid #ffffff;
       box-shadow:
         0 0 0 2px var(--onpu-gold-rim, #d49514),
         0 5px 0 #8c1456,
-        0 10px 20px rgba(196, 29, 114, 0.28);
+        0 10px 22px rgba(196, 29, 114, 0.34);
     }
 
-    .candy-btn-review {
-      background-color: #086f91;
-      background-image: linear-gradient(180deg, #16b8e5 0%, #0a7a9e 54%, #075975 100%);
-      color: #ffffff;
-      border: 2px solid #fff3b0;
-      box-shadow:
-        0 0 0 2px var(--onpu-gold-rim, #d49514),
-        0 5px 0 #06485e,
-        0 10px 18px rgba(10, 122, 158, 0.26);
-    }
-
-    .candy-btn-repair {
-      background-color: #f2b729;
-      background-image: linear-gradient(180deg, #ffe47a 0%, #f2b729 58%, #e0a214 100%);
-      color: #3d2638;
-      border: 2px solid #ffffff;
-      box-shadow:
-        0 0 0 2px #b87b00,
-        0 5px 0 #8f5e00,
-        0 8px 16px rgba(212, 149, 20, 0.26);
-    }
-
-    .candy-btn-replay {
-      background-color: #0a7a9e;
-      background-image: linear-gradient(180deg, #16b8e5 0%, #0b82a8 42%, #086382 100%);
-      color: #ffffff;
-      border: 2px solid #ffffff;
-      box-shadow:
-        0 0 0 2px #0a7a9e,
-        0 5px 0 #075975,
-        0 8px 16px rgba(10, 122, 158, 0.22);
-    }
-
-    .candy-btn-pin {
-      background-color: var(--onpu-pill-bg, #ffffff);
-      background-image: var(
-        --onpu-card-gradient,
-        linear-gradient(180deg, #ffffff 0%, #fff6e6 100%)
-      );
-      color: var(--onpu-ink, #3d2638);
-      border: 2px solid var(--onpu-gold-rim, #d49514);
-      box-shadow:
-        0 4px 0 rgba(212, 149, 20, 0.45),
-        var(--onpu-shadow-sm, 0 2px 4px rgba(61, 38, 56, 0.06));
+    .candy-btn-primary .btn-icon {
+      width: 17px;
+      height: 17px;
+      flex: 0 0 17px;
+      stroke-width: 2.6;
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -560,7 +644,7 @@ export class OnpuVictoryCurtain extends LitElement {
     }
 
     .candy-btn:active {
-      transform: translateY(3px) scale(0.97);
+      transform: translateY(3px) scale(0.985);
     }
 
     .candy-btn:focus-visible {
@@ -568,25 +652,43 @@ export class OnpuVictoryCurtain extends LitElement {
       outline-offset: 4px;
     }
 
+    @media (max-width: 440px) {
+      .curtain-body {
+        padding-inline: 16px;
+        gap: 12px;
+      }
+
+      .secondary-btn {
+        font-size: 0.76rem;
+        padding-inline: 8px;
+        gap: 4px;
+      }
+
+      .cta-secondary-row[data-count='4'] .secondary-btn {
+        flex-direction: column;
+        gap: 2px;
+        min-height: 48px;
+        padding-block: 6px;
+        padding-inline: 4px;
+        font-size: 0.7rem;
+      }
+    }
+
     .next-suggestions-box {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      padding: 10px 12px;
-      border-radius: 16px;
-      background: var(
-        --onpu-surface-soft,
-        linear-gradient(180deg, #fffdf6 0%, #f9f2ff 100%)
-      );
-      border: 1.5px solid rgba(142, 86, 242, 0.35);
+      padding-block-start: 10px;
+      border-top: 1px dashed rgba(142, 86, 242, 0.32);
     }
 
     .next-suggestions-title {
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 900;
       color: var(--onpu-orchid-strong, #6930c3);
-      letter-spacing: 0.02em;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
     }
 
     .next-suggestions-list {
@@ -635,6 +737,117 @@ export class OnpuVictoryCurtain extends LitElement {
       color: var(--onpu-ink-muted, #6b5066);
     }
 
+    @media (prefers-color-scheme: dark) {
+      .curtain-card {
+        background: linear-gradient(180deg, #241939 0%, #191128 100%);
+        box-shadow:
+          inset 0 0 0 1.5px rgba(255, 255, 255, 0.12),
+          0 14px 36px rgba(5, 2, 12, 0.55);
+      }
+
+      .curtain-body {
+        background:
+          radial-gradient(ellipse 90% 110px at 20% 0%, rgba(242, 183, 41, 0.14) 0%, transparent 72%),
+          radial-gradient(ellipse 70% 90px at 85% 0%, rgba(142, 86, 242, 0.18) 0%, transparent 70%),
+          transparent;
+      }
+
+      .coaching-card {
+        border-top-color: rgba(242, 183, 41, 0.24);
+      }
+
+      .coaching-label {
+        color: #ff8bc8;
+      }
+
+      .coaching-label[data-kind='next'] {
+        color: #c7abff;
+      }
+
+      .coaching-copy {
+        color: #f3eafa;
+      }
+
+      .breakdown-strip {
+        border-top-color: rgba(242, 183, 41, 0.24);
+      }
+
+      .breakdown-chip-correct {
+        background: rgba(25, 184, 122, 0.18);
+        color: #8bf5ca;
+      }
+
+      .breakdown-chip-timing {
+        background: rgba(242, 183, 41, 0.18);
+        color: #ffe394;
+      }
+
+      .breakdown-chip-rest {
+        background: rgba(245, 78, 162, 0.18);
+        color: #ffadd6;
+      }
+
+      .breakdown-chip-pitch {
+        background: rgba(142, 86, 242, 0.2);
+        color: #d6c0ff;
+      }
+
+      .breakdown-chip-missed {
+        background: rgba(196, 29, 114, 0.22);
+        color: #ffb0d8;
+      }
+
+      .secondary-btn {
+        background: rgba(255, 255, 255, 0.06);
+        border-color: rgba(255, 255, 255, 0.16);
+        color: #f4ecff;
+      }
+
+      .secondary-btn[data-accent='review'] .btn-icon {
+        color: #61dcff;
+      }
+
+      .secondary-btn[data-accent='repair'] .btn-icon {
+        color: #ffd666;
+      }
+
+      .secondary-btn[data-accent='replay'] .btn-icon {
+        color: #c7abff;
+      }
+
+      .secondary-btn[data-accent='pin'] .btn-icon {
+        color: #ff8bc8;
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        .secondary-btn:hover {
+          background: rgba(255, 255, 255, 0.12);
+          border-color: rgba(242, 183, 41, 0.6);
+        }
+      }
+
+      .candy-btn-primary {
+        box-shadow:
+          0 0 0 2px var(--onpu-gold-rim, #d49514),
+          0 5px 0 #701045,
+          0 12px 28px rgba(196, 29, 114, 0.42);
+      }
+
+      .next-suggestions-title {
+        color: #c7abff;
+      }
+
+      .suggestion-chip-btn {
+        background: rgba(255, 255, 255, 0.07);
+        border-color: rgba(169, 127, 255, 0.55);
+        color: #f4ecff;
+      }
+
+      .suggestion-sub {
+        color: #cbb9dc;
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .star-slot[data-earned='true'] .star-svg {
         animation: star-fade-only 160ms ease-out both;
@@ -646,7 +859,8 @@ export class OnpuVictoryCurtain extends LitElement {
         opacity: 0.9;
       }
 
-      .candy-btn {
+      .candy-btn,
+      .secondary-btn {
         transition: none;
       }
     }
@@ -858,51 +1072,61 @@ export class OnpuVictoryCurtain extends LitElement {
         </div>
 
         <div class="curtain-body">
-          <onpu-mascot-coach
-            compact
-            mood=${this.getMascotMood()}
-            locale=${this.locale}
-            ?furigana=${this.furigana}
-            .message=${this.headline || bannerTitle}
-            badge-text=${this.aiPowered ? (isJa ? 'AIコーチ' : 'AI Coach') : isJa ? 'コーチ' : 'Coach'}
-          ></onpu-mascot-coach>
+          <div class="pipon-stage">
+            <onpu-mascot-coach
+              bare
+              mood=${this.getMascotMood()}
+              locale=${this.locale}
+              ?furigana=${this.furigana}
+              .message=${this.headline || bannerTitle}
+              badge-text=${this.aiPowered ? (isJa ? 'AIコーチ' : 'AI Coach') : isJa ? 'コーチ' : 'Coach'}
+            ></onpu-mascot-coach>
+          </div>
 
           ${
             hasAdvice || hasNextStep || breakdown
               ? html`
                 <div class="coaching-card">
                   ${
-                    hasAdvice
+                    hasAdvice || hasNextStep
                       ? html`
-                        <div class="coaching-block">
-                          <span class="coaching-label">
-                            ${isJa ? 'ポイント' : 'Tip'}
-                          </span>
-                          <p class="coaching-copy">
-                            <onpu-ruby-text
-                              .text=${this.advice}
-                              locale=${this.locale}
-                              ?furigana=${this.furigana}
-                            ></onpu-ruby-text>
-                          </p>
-                        </div>
-                      `
-                      : null
-                  }
-                  ${
-                    hasNextStep
-                      ? html`
-                        <div class="coaching-block">
-                          <span class="coaching-label" data-kind="next">
-                            ${isJa ? 'つぎの目標' : 'Next'}
-                          </span>
-                          <p class="coaching-copy">
-                            <onpu-ruby-text
-                              .text=${this.nextStep}
-                              locale=${this.locale}
-                              ?furigana=${this.furigana}
-                            ></onpu-ruby-text>
-                          </p>
+                        <div class="coaching-notes">
+                          ${
+                            hasAdvice
+                              ? html`
+                                <div class="coaching-block" data-kind="tip">
+                                  <span class="coaching-label">
+                                    ${isJa ? 'ポイント' : 'Tip'}
+                                  </span>
+                                  <p class="coaching-copy">
+                                    <onpu-ruby-text
+                                      .text=${this.advice}
+                                      locale=${this.locale}
+                                      ?furigana=${this.furigana}
+                                    ></onpu-ruby-text>
+                                  </p>
+                                </div>
+                              `
+                              : null
+                          }
+                          ${
+                            hasNextStep
+                              ? html`
+                                <div class="coaching-block" data-kind="next">
+                                  <span class="coaching-label" data-kind="next">
+                                    ${isJa ? 'つぎの目標' : 'Next'}
+                                  </span>
+                                  <p class="coaching-copy">
+                                    <onpu-ruby-text
+                                      .text=${this.nextStep}
+                                      locale=${this.locale}
+                                      ?furigana=${this.furigana}
+                                    ></onpu-ruby-text>
+                                  </p>
+                                </div>
+                              `
+                              : null
+                          }
                         </div>
                       `
                       : null
@@ -915,25 +1139,40 @@ export class OnpuVictoryCurtain extends LitElement {
                           data-testid="victory-breakdown-strip"
                           aria-label=${isJa ? '音ごとの内訳' : 'Note breakdown'}
                         >
-                          <span class="breakdown-chip breakdown-chip-correct">
+                          <span
+                            class="breakdown-chip breakdown-chip-correct"
+                            aria-label=${isJa ? `ぴったり ${breakdown.correct}` : `${breakdown.correct} spot on`}
+                          >
                             ★ ${breakdown.correct}
                           </span>
-                          <span class="breakdown-chip breakdown-chip-timing">
+                          <span
+                            class="breakdown-chip breakdown-chip-timing"
+                            aria-label=${isJa ? `タイミングずれ ${breakdown.timing}` : `${breakdown.timing} timing shifts`}
+                          >
                             ←/→ ${breakdown.timing}
                           </span>
-                          <span class="breakdown-chip breakdown-chip-rest">
+                          <span
+                            class="breakdown-chip breakdown-chip-rest"
+                            aria-label=${isJa ? `休符・タイ ${breakdown.restOrTie}` : `${breakdown.restOrTie} rest or tie errors`}
+                          >
                             ! ${breakdown.restOrTie}
                           </span>
                           ${
                             breakdown.pitch > 0
                               ? html`
-                                <span class="breakdown-chip breakdown-chip-pitch">
+                                <span
+                                  class="breakdown-chip breakdown-chip-pitch"
+                                  aria-label=${isJa ? `音程ずれ ${breakdown.pitch}` : `${breakdown.pitch} pitch shifts`}
+                                >
                                   ♯/♭ ${breakdown.pitch}
                                 </span>
                               `
                               : null
                           }
-                          <span class="breakdown-chip breakdown-chip-missed">
+                          <span
+                            class="breakdown-chip breakdown-chip-missed"
+                            aria-label=${isJa ? `ぬけた音 ${breakdown.missed}` : `${breakdown.missed} missed`}
+                          >
                             ○ ${breakdown.missed}
                           </span>
                         </div>
@@ -984,7 +1223,79 @@ export class OnpuVictoryCurtain extends LitElement {
               : null
           }
 
-          <div class="cta-row">
+          <div class="cta-stack">
+            <div
+              class="cta-secondary-row"
+              data-count=${
+                (hasEvaluations ? 1 : 0) +
+                (this.needsMicroRepair ? 1 : 0) +
+                (this.canAdvanceStage ? 1 : 0) +
+                1
+              }
+            >
+              ${
+                hasEvaluations
+                  ? html`
+                    <button
+                      type="button"
+                      class="secondary-btn"
+                      data-accent="review"
+                      data-testid="victory-review-button"
+                      @click=${() => this.emitAction('onpu-victory-review')}
+                    >
+                      ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>`}
+                      <span>${isJa ? '楽譜' : 'Review'}<span class="sr-only">${isJa ? 'でくわしく見る' : ' on Score'}</span></span>
+                    </button>
+                  `
+                  : null
+              }
+
+              ${
+                this.needsMicroRepair
+                  ? html`
+                    <button
+                      type="button"
+                      class="secondary-btn"
+                      data-accent="repair"
+                      data-testid="micro-repair-button"
+                      @click=${() => this.emitAction('onpu-victory-repair')}
+                    >
+                      ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>`}
+                      <span>${isJa ? 'スロー75%' : '75%'}<span class="sr-only">${isJa ? ' 魔法リプレイ' : ' Slow-Mo'}</span></span>
+                    </button>
+                  `
+                  : null
+              }
+
+              ${
+                this.canAdvanceStage
+                  ? html`
+                    <button
+                      type="button"
+                      class="secondary-btn"
+                      data-accent="replay"
+                      data-testid="victory-replay-button"
+                      @click=${() => this.emitAction('onpu-victory-replay')}
+                    >
+                      ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>`}
+                      <span>${isJa ? 'もう一回' : 'Replay'}</span>
+                    </button>
+                  `
+                  : null
+              }
+
+              <button
+                type="button"
+                class="secondary-btn"
+                data-accent="pin"
+                data-testid="pin-keepsake-button"
+                @click=${() => this.emitAction('onpu-victory-pin')}
+              >
+                ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>`}
+                <span><span class="sr-only">${isJa ? 'おもいで' : ''}</span>${isJa ? '保存' : 'Save'}<span class="sr-only">${isJa ? '' : ' Keepsake'}</span></span>
+              </button>
+            </div>
+
             ${
               this.canAdvanceStage
                 ? html`
@@ -994,59 +1305,22 @@ export class OnpuVictoryCurtain extends LitElement {
                     data-testid="victory-next-button"
                     @click=${() => this.emitAction('onpu-victory-next')}
                   >
-                    ${this.nextActionLabel || (isJa ? 'つぎへ' : 'Next Stage')}
+                    <span>${this.nextActionLabel || (isJa ? 'つぎへ' : 'Next Stage')}</span>
+                    ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></svg>`}
                   </button>
                 `
-                : null
-            }
-
-            ${
-              hasEvaluations
-                ? html`
+                : html`
                   <button
                     type="button"
-                    class="candy-btn candy-btn-review"
-                    data-testid="victory-review-button"
-                    @click=${() => this.emitAction('onpu-victory-review')}
+                    class="candy-btn candy-btn-primary"
+                    data-testid="victory-replay-button"
+                    @click=${() => this.emitAction('onpu-victory-replay')}
                   >
-                    ${isJa ? '楽譜でくわしく見る' : 'Review on Score'}
+                    ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>`}
+                    <span>${isJa ? 'もういちど' : 'Replay'}</span>
                   </button>
                 `
-                : null
             }
-
-            ${
-              this.needsMicroRepair
-                ? html`
-                  <button
-                    type="button"
-                    class="candy-btn candy-btn-repair"
-                    data-testid="micro-repair-button"
-                    @click=${() => this.emitAction('onpu-victory-repair')}
-                  >
-                    ${isJa ? 'スロー魔法リプレイ (75%)' : 'Slow-Mo (75%)'}
-                  </button>
-                `
-                : null
-            }
-
-            <button
-              type="button"
-              class="candy-btn candy-btn-replay"
-              data-testid="victory-replay-button"
-              @click=${() => this.emitAction('onpu-victory-replay')}
-            >
-              ${isJa ? 'もういちど' : 'Replay'}
-            </button>
-
-            <button
-              type="button"
-              class="candy-btn candy-btn-pin"
-              data-testid="pin-keepsake-button"
-              @click=${() => this.emitAction('onpu-victory-pin')}
-            >
-              ${isJa ? 'おもいで保存' : 'Save Keepsake'}
-            </button>
           </div>
         </div>
       </section>
