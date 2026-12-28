@@ -61,7 +61,7 @@ type ActiveTab = 'quest-map' | 'rhythm-studio' | 'album';
 type GordonStep = 1 | 2 | 3 | 4;
 
 interface CustomChangeEvent<T = unknown> extends Event {
-  detail?: { value?: T; checked?: boolean; pressed?: boolean };
+  detail?: { proposed?: T; value?: T; checked?: boolean; pressed?: boolean; open?: boolean };
 }
 
 interface SongEmblemSummary {
@@ -153,13 +153,48 @@ function readEventString(e: Event): string | null {
 
 function readEventBoolean(e: Event, fallback: boolean): boolean {
   const ce = e as CustomChangeEvent<boolean>;
+  if (typeof ce.detail?.proposed === 'boolean') return ce.detail.proposed;
   if (typeof ce.detail?.value === 'boolean') return ce.detail.value;
   if (typeof ce.detail?.checked === 'boolean') return ce.detail.checked;
   if (typeof ce.detail?.pressed === 'boolean') return ce.detail.pressed;
-  const target = e.currentTarget as { checked?: unknown; pressed?: unknown } | null;
+  if (typeof ce.detail?.open === 'boolean') return ce.detail.open;
+  const target = e.currentTarget as { checked?: unknown; pressed?: unknown; open?: unknown } | null;
   if (typeof target?.checked === 'boolean') return target.checked;
   if (typeof target?.pressed === 'boolean') return target.pressed;
+  if (typeof target?.open === 'boolean') return target.open;
   return !fallback;
+}
+
+/**
+ * Accept an En Reve cancelable `en-change` proposal synchronously through the
+ * component's authoritative public property setter.
+ */
+function acceptPropertyChange<T>(
+  e: Event,
+  property: 'value' | 'checked' | 'pressed' | 'open',
+  decide: (proposed: T) => T | undefined,
+): void {
+  if (
+    e.target !== e.currentTarget ||
+    e.type !== 'en-change' ||
+    !e.cancelable ||
+    e.defaultPrevented
+  ) {
+    return;
+  }
+  const detail = (e as CustomChangeEvent<T>).detail;
+  const proposed =
+    detail?.proposed !== undefined
+      ? detail.proposed
+      : detail?.value !== undefined
+        ? detail.value
+        : undefined;
+  if (proposed === undefined) return;
+  e.preventDefault();
+  const accepted = decide(proposed);
+  if (accepted !== undefined) {
+    (e.currentTarget as unknown as Record<string, unknown>)[property] = accepted;
+  }
 }
 
 function ratingBadgeInfo(
@@ -6821,15 +6856,10 @@ export class OnpuAppShell extends LitElement {
         label=${locale === 'ja' ? 'せってい・チューニング' : 'Settings & Tuning'}
         .open=${this.settingsOpen}
         @en-change=${(e: Event) => {
-          if (e.target !== e.currentTarget) return;
-          const detail = (e as CustomEvent<{ open?: boolean; value?: boolean }>).detail;
-          const target = e.currentTarget as { open?: boolean } | null;
-          this.settingsOpen =
-            typeof detail?.open === 'boolean'
-              ? detail.open
-              : typeof detail?.value === 'boolean'
-                ? detail.value
-                : Boolean(target?.open);
+          acceptPropertyChange<boolean>(e, 'open', (proposed) => {
+            this.settingsOpen = proposed;
+            return this.settingsOpen;
+          });
         }}
       >
         <div class="settings-body">
@@ -7260,15 +7290,17 @@ export class OnpuAppShell extends LitElement {
                       value-text="${pct}%"
                       .value=${pct}
                       @en-change=${(e: Event) => {
-                        const target = e.currentTarget as HTMLElement & { value?: number };
-                        const detailVal = (e as CustomEvent<{ value?: number }>).detail?.value;
-                        const raw = Number(detailVal ?? target.value ?? pct);
-                        if (!Number.isFinite(raw)) return;
-                        const normalized = Math.max(0, Math.min(1, raw / 100));
-                        const nextLevels = { ...this.audioLevels, [ch.key]: normalized };
-                        this.audioLevels = nextLevels;
-                        this.engine.setAudioLevels(nextLevels);
-                        void this.repo.savePreferences({ audioLevels: nextLevels });
+                        acceptPropertyChange<number>(e, 'value', (proposed) => {
+                          const raw = Number(proposed);
+                          if (!Number.isFinite(raw)) return undefined;
+                          const clamped = Math.max(0, Math.min(100, raw));
+                          const normalized = clamped / 100;
+                          const nextLevels = { ...this.audioLevels, [ch.key]: normalized };
+                          this.audioLevels = nextLevels;
+                          this.engine.setAudioLevels(nextLevels);
+                          void this.repo.savePreferences({ audioLevels: nextLevels });
+                          return clamped;
+                        });
                       }}
                     ></en-slider>
                   </div>
@@ -7676,11 +7708,14 @@ export class OnpuAppShell extends LitElement {
                   class="onpu-toast"
                   data-testid="sw-update-toast"
                   variant="info"
-                  ?open=${true}
+                  .open=${true}
                   duration="0"
                   dismiss-label=${locale === 'ja' ? 'あとで' : 'Dismiss'}
-                  @en-change=${() => {
-                    this.swUpdateAvailable = false;
+                  @en-change=${(e: Event) => {
+                    acceptPropertyChange<boolean>(e, 'open', (proposed) => {
+                      this.swUpdateAvailable = proposed;
+                      return this.swUpdateAvailable;
+                    });
                   }}
                 >
                   ${

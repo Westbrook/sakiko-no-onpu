@@ -29,13 +29,11 @@ type WorldFilterValue = 'all' | 'etudes' | string;
 type PillarFilterValue = 'both' | 'rhythm' | 'trumpet';
 
 interface CustomChangeEvent<T = unknown> extends Event {
-  detail?: { value?: T; checked?: boolean };
+  detail?: { proposed?: T; value?: T; checked?: boolean };
 }
 
 function readEventString(e: Event): string {
-  const custom = e as CustomChangeEvent<string | readonly string[]> & {
-    detail?: { proposed?: string | readonly string[] };
-  };
+  const custom = e as CustomChangeEvent<string | readonly string[]>;
   const proposed = custom.detail?.proposed;
   if (typeof proposed === 'string') return proposed;
   if (Array.isArray(proposed) && typeof proposed[0] === 'string') return proposed[0];
@@ -49,9 +47,10 @@ function readEventString(e: Event): string {
 }
 
 function readEventBoolean(e: Event, fallback: boolean): boolean {
-  const custom = e as CustomChangeEvent;
+  const custom = e as CustomChangeEvent<boolean>;
+  if (typeof custom.detail?.proposed === 'boolean') return custom.detail.proposed;
   if (typeof custom.detail?.checked === 'boolean') return custom.detail.checked;
-  const target = e.target as { checked?: boolean } | null;
+  const target = e.currentTarget as { checked?: boolean } | null;
   if (typeof target?.checked === 'boolean') return target.checked;
   return fallback;
 }

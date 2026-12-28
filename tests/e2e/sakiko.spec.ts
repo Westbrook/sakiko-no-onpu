@@ -2437,22 +2437,41 @@ test.describe('OS-Preference Dark Theme', () => {
       const nativeDialog = enDialog?.shadowRoot?.querySelector('dialog');
       const overlayBody = enDialog?.shadowRoot?.querySelector('.en-overlay-body');
       const settingsBody = enDialog?.querySelector('.settings-body');
+      const dialogStyle = nativeDialog ? getComputedStyle(nativeDialog) : null;
+      const bodyStyle = overlayBody ? getComputedStyle(overlayBody) : null;
       return {
         dialogCanScrollY: nativeDialog
           ? nativeDialog.scrollHeight > nativeDialog.clientHeight
           : null,
+        dialogOverscrollY: dialogStyle?.overscrollBehaviorY ?? null,
         bodyCanScrollY: overlayBody ? overlayBody.scrollHeight > overlayBody.clientHeight : null,
+        bodyPosition: bodyStyle?.position ?? null,
+        bodyOverscrollY: bodyStyle?.overscrollBehaviorY ?? null,
         settingsBodyOverflowY: settingsBody ? getComputedStyle(settingsBody).overflowY : null,
+        htmlOverflow: getComputedStyle(document.documentElement).overflow,
       };
     });
     expect(scrollMetrics.dialogCanScrollY).toBe(false);
+    expect(scrollMetrics.dialogOverscrollY).toBe('contain');
     expect(scrollMetrics.bodyCanScrollY).toBe(true);
+    expect(scrollMetrics.bodyPosition).toBe('relative');
+    expect(scrollMetrics.bodyOverscrollY).toBe('contain');
     expect(scrollMetrics.settingsBodyOverflowY).toBe('visible');
+    expect(scrollMetrics.htmlOverflow).toBe('hidden');
+
+    const scrollBeforeBackdropWheel = await page.evaluate(() => window.scrollY);
+    await page.mouse.move(4, 400);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(100);
+    const scrollAfterBackdropWheel = await page.evaluate(() => window.scrollY);
+    expect(scrollAfterBackdropWheel).toBe(scrollBeforeBackdropWheel);
 
     const flashSwitch = dialog.locator('[data-testid="setting-metronome-flash"]');
     await flashSwitch.scrollIntoViewIfNeeded();
     await flashSwitch.click();
     await dialog.locator('en-button[variant="primary"]', { hasText: 'Close' }).click();
+    await expect(dialog.locator('dialog')).not.toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('');
 
     await expect(led).toHaveAttribute('data-enabled', 'false');
     await page.locator('[data-testid="listen-button"]').click();

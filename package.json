@@ -21,15 +21,15 @@
     "vendor:pack": "node scripts/pack-vendor.mjs"
   },
   "dependencies": {
-    "@en-reve/elements": "file:./vendor/en-reve-elements-0.1.0.tgz",
-    "@en-reve/primitives": "file:./vendor/en-reve-primitives-0.1.0.tgz",
-    "@en-reve/ssr": "file:./vendor/en-reve-ssr-0.1.0.tgz",
-    "@en-reve/styles": "file:./vendor/en-reve-styles-0.1.0.tgz",
-    "@en-reve/tokens": "file:./vendor/en-reve-tokens-0.1.0.tgz",
+    "@en-reve/elements": "file:vendor/en-reve-elements-0.1.0.tgz",
+    "@en-reve/primitives": "file:vendor/en-reve-primitives-0.1.0.tgz",
+    "@en-reve/ssr": "file:vendor/en-reve-ssr-0.1.0.tgz",
+    "@en-reve/styles": "file:vendor/en-reve-styles-0.1.0.tgz",
+    "@en-reve/tokens": "file:vendor/en-reve-tokens-0.1.0.tgz",
     "@lit-labs/ssr": "4.1.0",
     "@lit-labs/ssr-client": "1.1.8",
     "lit": "^3.3.3",
-    "music-notes": "file:./vendor/music-notes-0.0.0.tgz",
+    "music-notes": "file:vendor/music-notes-0.0.0.tgz",
     "signal-polyfill": "^0.2.3",
     "signal-utils": "^0.21.1"
   },
