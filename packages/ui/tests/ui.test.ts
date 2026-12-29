@@ -351,7 +351,7 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     const { renderToString } = await import('@en-reve/ssr');
     const { ONPU_ELEMENT_TAGS } = await import('../src/define.ts');
 
-    expect(ONPU_ELEMENT_TAGS).toHaveLength(15);
+    expect(ONPU_ELEMENT_TAGS).toHaveLength(17);
 
     const pack = createFixturePack();
     const sampleRuby: RubyText = {
@@ -587,6 +587,8 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
           locale="en"
           .pack=${pack}
         ></onpu-admin-review>
+        <onpu-jewel-button shape="bar">Play</onpu-jewel-button>
+        <onpu-row>Quarter Pulse</onpu-row>
       </div>
     `);
 
@@ -1851,5 +1853,44 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     expect(jaText.includes('ふくしゅうで みがこう')).toBe(true);
     expect(jaText.includes('記譜 ド')).toBe(true);
     expect(jaText.includes('ステージスタート！')).toBe(true);
+  });
+
+  it('renders onpu-jewel-button (bar/orb/busy/disabled) and onpu-row (button/locked/href) via DSD', async () => {
+    const { render } = await import('@lit-labs/ssr');
+    const { collectResult } = await import('@lit-labs/ssr/lib/render-result.js');
+    const { html } = await import('lit');
+    await import('../src/define.ts');
+
+    const rendered = await collectResult(
+      render(html`
+      <div>
+        <onpu-jewel-button shape="bar">Play</onpu-jewel-button>
+        <onpu-jewel-button shape="orb" ?busy=${true}>Go</onpu-jewel-button>
+        <onpu-jewel-button shape="bar" ?disabled=${true}>Locked</onpu-jewel-button>
+        <onpu-row>Quarter Pulse</onpu-row>
+        <onpu-row ?locked=${true}>Silent Metronome</onpu-row>
+        <onpu-row href="/admin">Content QA</onpu-row>
+      </div>
+    `),
+    );
+
+    const doc = parseFragment(rendered) as unknown as AstNode;
+    expect(hasDeclarativeShadowRoot(doc, 'onpu-jewel-button')).toBe(true);
+    expect(hasDeclarativeShadowRoot(doc, 'onpu-row')).toBe(true);
+
+    const jewels = findElements(doc, 'onpu-jewel-button');
+    expect(jewels).toHaveLength(3);
+    const busyButton = findElements(jewels[1], 'button')[0];
+    expect(getAttr(busyButton, 'aria-busy')).toBe('true');
+    expect(getAttr(busyButton, 'aria-disabled')).toBe('true');
+    const disabledButton = findElements(jewels[2], 'button')[0];
+    expect(disabledButton.attrs?.some((a) => a.name === 'disabled')).toBe(true);
+
+    const rows = findElements(doc, 'onpu-row');
+    expect(rows).toHaveLength(3);
+    const lockedRowBtn = findElements(rows[1], 'button')[0];
+    expect(getAttr(lockedRowBtn, 'aria-disabled')).toBe('true');
+    const linkRow = findElements(rows[2], 'a')[0];
+    expect(getAttr(linkRow, 'href')).toBe('/admin');
   });
 });
