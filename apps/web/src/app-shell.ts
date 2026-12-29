@@ -220,19 +220,15 @@ const APP_TITLE_RUBY: RubyText = {
 };
 
 const DOJO_HEADING_RUBY: RubyText = {
-  ja: '手拍子道場ノート',
-  jaRuby: [
-    { text: '手拍子', rt: 'てびょうし' },
-    { text: '道場', rt: 'どうじょう' },
-    { text: 'ノート' },
-  ],
-  en: 'Clap Dojo Practice Notebooks',
+  ja: 'れんしゅう',
+  jaRuby: [{ text: 'れんしゅう' }],
+  en: 'Practice',
 };
 
 const ALBUM_HEADING_RUBY: RubyText = {
-  ja: 'プリズム・アルバム',
-  jaRuby: [{ text: 'プリズム・アルバム' }],
-  en: 'Prism Scrapbook Album',
+  ja: 'アルバム',
+  jaRuby: [{ text: 'アルバム' }],
+  en: 'Album',
 };
 
 const LISTEN_PIP_MSG_RUBY: RubyText = {
@@ -6539,7 +6535,7 @@ export class OnpuAppShell extends LitElement {
                 variant="secondary"
                 @click=${this.handleAlbumPracticeRhythm}
               >
-                ${locale === 'ja' ? '手拍子道場へ' : 'Open Clap Dojo'}
+                ${locale === 'ja' ? 'れんしゅうへ' : 'Open Practice'}
               </en-button>
             </div>
           </div>
@@ -6573,7 +6569,7 @@ export class OnpuAppShell extends LitElement {
         <section>
           <h3 class="sub-section-title">
             ${this.renderCrownSvg(18)}
-            <span>${locale === 'ja' ? 'プリズム・ブローチ コレクション' : 'Prism Brooch Collection'}</span>
+            <span>${locale === 'ja' ? 'ブローチ' : 'Brooches'}</span>
           </h3>
           <div class="emblem-gallery">
             ${this.store.pack.throughLines.map((song, songIdx) => {
@@ -6739,7 +6735,7 @@ export class OnpuAppShell extends LitElement {
         <section>
           <h3 class="sub-section-title">
             ${this.renderStarSvg(true, 18)}
-            <span>${locale === 'ja' ? 'おもいでチェキ＆録音アルバム' : 'Keepsake Charm Scrapbook'}</span>
+            <span>${locale === 'ja' ? 'おもいでカード' : 'Keepsakes'}</span>
           </h3>
           ${
             keepsakes.length === 0
@@ -6865,7 +6861,7 @@ export class OnpuAppShell extends LitElement {
     return html`
       <en-dialog
         data-testid="settings-dialog"
-        label=${locale === 'ja' ? 'せってい・チューニング' : 'Settings & Tuning'}
+        label=${locale === 'ja' ? 'せってい' : 'Settings'}
         .open=${this.settingsOpen}
         @en-change=${(e: Event) => {
           acceptPropertyChange<boolean>(e, 'open', (proposed) => {
