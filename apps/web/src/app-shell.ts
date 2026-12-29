@@ -35,7 +35,10 @@ import {
   type OnpuReviewHearMeasureDetail,
   type OnpuReviewSelectEventDetail,
   type OnpuRhythmPad,
+  onpuControlStyles,
+  onpuSheetStyles,
   type PracticeStore,
+  renderOnpuIcon,
   resolvePrintedEventEvaluation,
   type ScopeFilter,
   SignalWatcherController,
@@ -531,7 +534,10 @@ export class OnpuAppShell extends LitElement {
     );
   }
 
-  static override styles = css`
+  static override styles = [
+    onpuControlStyles,
+    onpuSheetStyles,
+    css`
     :host {
       display: block;
       min-height: 100dvh;
@@ -1081,7 +1087,7 @@ export class OnpuAppShell extends LitElement {
         inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.12)),
         0 14px 36px rgba(0, 0, 0, 0.28);
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) minmax(124px, auto) minmax(0, 1fr);
       align-items: center;
       gap: 12px;
     }
@@ -1109,13 +1115,8 @@ export class OnpuAppShell extends LitElement {
       white-space: nowrap;
     }
 
-    .map-dock .candy-btn-hero {
-      min-height: 48px;
-      padding: 0 22px;
-      font-size: 1rem;
-      box-shadow:
-        0 0 0 3px var(--onpu-reward, #f6c443),
-        0 8px 20px rgba(214, 31, 128, 0.36);
+    .map-dock onpu-jewel-button {
+      min-width: 124px;
     }
 
     @media (max-width: 680px) {
@@ -3548,54 +3549,34 @@ export class OnpuAppShell extends LitElement {
       }
     }
 
-    /* Sleek Centered Victory Overlay Modal */
-    .victory-modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 45;
-      background: rgba(31, 18, 48, 0.55);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      display: grid;
-      place-items: center;
-      padding: 16px;
-      overflow-y: auto;
-    }
-
-    .victory-modal-inner {
+    /* Unified modal/sheet positioning built on shared onpuSheetStyles + onpu-icon-btn */
+    .onpu-sheet-panel.sheet-panel-shell {
       position: relative;
-      width: min(620px, 100%);
-      max-height: calc(100dvh - 32px);
+      padding: 0;
+      background: transparent;
+      box-shadow: none;
     }
 
-    .victory-close-btn {
+    @media (min-width: 640px) {
+      .onpu-sheet-panel.sheet-panel-shell {
+        max-width: 560px;
+      }
+    }
+
+    .sheet-close-btn {
       position: absolute;
       top: 10px;
       inset-inline-end: 10px;
       z-index: 2;
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(255, 255, 255, 0.48);
-      background: rgba(29, 18, 70, 0.78);
+      background: rgba(29, 18, 70, 0.72);
       color: #ffffff;
-      font-size: 1.2rem;
-      font-weight: 900;
-      line-height: 1;
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      touch-action: manipulation;
-      transition: transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out);
     }
 
-    .victory-close-btn:active {
-      transform: scale(0.94);
-    }
-
-    .victory-close-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
-      outline-offset: 2px;
+    @media (hover: hover) and (pointer: fine) {
+      .sheet-close-btn:hover:not(:disabled) {
+        background: rgba(29, 18, 70, 0.9);
+        color: #ffffff;
+      }
     }
 
     .toast-banner {
@@ -3745,7 +3726,8 @@ export class OnpuAppShell extends LitElement {
         transition: none;
       }
     }
-  `;
+  `,
+  ];
 
   private getActiveRhythmPad(): OnpuRhythmPad | null {
     if (!this.inStage) return null;
@@ -5435,15 +5417,14 @@ export class OnpuAppShell extends LitElement {
             }
           </div>
 
-          <button
-            type="button"
-            class="candy-btn candy-btn-primary candy-btn-hero"
+          <onpu-jewel-button
+            shape="bar"
             data-testid="map-play-cta"
             @click=${this.handleSpotlightLaunch}
           >
-            ${this.renderPlayTriangleSvg(16)}
+            <span slot="leading" aria-hidden="true">${this.renderPlayTriangleSvg(16)}</span>
             <span>${locale === 'ja' ? 'プレイ' : 'Play'}</span>
-          </button>
+          </onpu-jewel-button>
 
           <span class="map-dock-stars">
             ${this.renderStarSvg(currentStageStars.best > 0, 14)}
@@ -6198,7 +6179,7 @@ export class OnpuAppShell extends LitElement {
           this.lastTake && this.resultsPopoverOpen
             ? html`
               <div
-                class="victory-modal-backdrop"
+                class="onpu-sheet-scrim"
                 data-testid="victory-modal"
                 role="dialog"
                 aria-modal="true"
@@ -6211,7 +6192,7 @@ export class OnpuAppShell extends LitElement {
                   if (e.key === 'Escape') this.handleDismissVictory();
                 }}
               >
-                <div class="victory-modal-inner">
+                <div class="onpu-sheet-panel sheet-panel-shell">
                   ${this.renderVictoryCurtain(
                     this.lastTake,
                     this.lastTakeReward,
@@ -7561,7 +7542,7 @@ export class OnpuAppShell extends LitElement {
 
     return html`
       <div
-        class="victory-modal-backdrop"
+        class="onpu-sheet-scrim"
         data-testid="stage-intro-modal"
         role="dialog"
         aria-modal="true"
@@ -7572,15 +7553,15 @@ export class OnpuAppShell extends LitElement {
           if (e.target === e.currentTarget) this.handleDismissStageIntro();
         }}
       >
-        <div class="victory-modal-inner">
+        <div class="onpu-sheet-panel sheet-panel-shell">
           <button
             type="button"
-            class="victory-close-btn"
+            class="onpu-icon-btn sheet-close-btn"
             data-testid="stage-intro-close"
             aria-label=${locale === 'ja' ? 'とじる' : 'Close'}
             @click=${this.handleDismissStageIntro}
           >
-            ✕
+            ${renderOnpuIcon('close', 20)}
           </button>
           <onpu-stage-intro-modal
             .locale=${locale}
@@ -7665,7 +7646,7 @@ export class OnpuAppShell extends LitElement {
           this.introOpen
             ? html`
               <div
-                class="victory-modal-backdrop"
+                class="onpu-sheet-scrim"
                 data-testid="intro-modal"
                 role="dialog"
                 aria-modal="true"
@@ -7674,15 +7655,15 @@ export class OnpuAppShell extends LitElement {
                   if (e.target === e.currentTarget) this.handleDismissIntro();
                 }}
               >
-                <div class="victory-modal-inner">
+                <div class="onpu-sheet-panel sheet-panel-shell">
                   <button
                     type="button"
-                    class="victory-close-btn"
+                    class="onpu-icon-btn sheet-close-btn"
                     data-testid="intro-modal-close"
                     aria-label=${locale === 'ja' ? 'とじる' : 'Close'}
                     @click=${this.handleDismissIntro}
                   >
-                    ✕
+                    ${renderOnpuIcon('close', 20)}
                   </button>
                   <onpu-intro-modal
                     .locale=${locale}

@@ -162,7 +162,7 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
       (el) => getAttr(el, 'data-testid') === 'map-dock',
     );
     expect(mapDocks.length).toBe(1);
-    const playButtons = findElements(mapDocks[0] as AstNode, 'button').filter(
+    const playButtons = findElements(mapDocks[0] as AstNode, 'onpu-jewel-button').filter(
       (el) => getAttr(el, 'data-testid') === 'map-play-cta',
     );
     expect(playButtons.length).toBe(1);
