@@ -164,17 +164,20 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     expect(mascotCoaches.length).toBeGreaterThanOrEqual(1);
     expect(mascotCoaches.some((el) => getAttr(el, 'floating') !== undefined)).toBe(true);
 
-    const conceptPreviews = findElements(appShells[0] as AstNode, 'onpu-stage-concepts-preview');
-    expect(conceptPreviews.length).toBeGreaterThanOrEqual(1);
-    expect(conceptPreviews.some((el) => getAttr(el, 'data-testid') === 'map-concept-preview')).toBe(
-      true,
+    const mapDocks = findElements(appShells[0] as AstNode, 'div').filter(
+      (el) => getAttr(el, 'data-testid') === 'map-dock',
     );
+    expect(mapDocks.length).toBe(1);
+    const playButtons = findElements(mapDocks[0] as AstNode, 'button').filter(
+      (el) => getAttr(el, 'data-testid') === 'map-play-cta',
+    );
+    expect(playButtons.length).toBe(1);
 
     const renderedText = collectText(appShells[0] as AstNode);
     expect(renderedText).toContain('咲子');
     expect(renderedText).toContain('ぼうけんマップ');
-    expect(renderedText).toContain('手拍子道場');
-    expect(renderedText).toContain('プリズムアルバム');
+    expect(renderedText).toContain('れんしゅう');
+    expect(renderedText).toContain('アルバム');
     expect(renderedText).toContain('見習いフェアリー');
 
     // Clickable Stars & Rank HUD pills

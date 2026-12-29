@@ -38,12 +38,9 @@ async function waitForHydratedScore(
     if (!customElements.get('onpu-app-shell')) return false;
     if (testId === 'map-score-preview' || testId === 'map-concept-preview') {
       if (!customElements.get('onpu-quest-map')) return false;
-      if (!customElements.get('onpu-stage-concepts-preview')) return false;
-      const preview = shell.shadowRoot.querySelector(
-        'onpu-stage-concepts-preview[data-testid="map-concept-preview"]',
-      );
-      if (!preview?.shadowRoot) return false;
-      return preview.shadowRoot.querySelectorAll('.concept-tile').length > 0;
+      const dock = shell.shadowRoot.querySelector('[data-testid="map-dock"]');
+      if (!dock) return false;
+      return dock.querySelector('[data-testid="map-play-cta"]') !== null;
     }
     if (!customElements.get('music-staff')) return false;
     const stage = shell.shadowRoot.querySelector(`onpu-score-stage[data-testid="${testId}"]`);
@@ -251,11 +248,10 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(page.locator('[data-testid="practice-view"]')).toHaveCount(0);
     await expect(questMap).toBeVisible();
 
-    // Stage Spotlight shows compact <onpu-stage-concepts-preview> (new notation symbols & skills) rather than the full stage score
-    const jaConceptPreview = page.locator('[data-testid="map-concept-preview"]');
-    await expect(jaConceptPreview).toBeVisible();
-    expect(await jaConceptPreview.locator('.concept-tile').count()).toBeGreaterThanOrEqual(1);
-    expect(await jaConceptPreview.locator('.notation-glyph svg').count()).toBeGreaterThanOrEqual(1);
+    // Map dock shows selected stage title, Play CTA, and star progress rather than the full stage score
+    const mapDock = page.locator('[data-testid="map-dock"]');
+    await expect(mapDock).toBeVisible();
+    await expect(mapDock.locator('[data-testid="map-play-cta"]')).toBeVisible();
     await expect(page.locator('onpu-score-stage[data-testid="map-score-preview"]')).toHaveCount(0);
 
     // World 2 and World 3 are progressively locked until the previous world's Stage 5 is cleared
@@ -274,7 +270,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(page.locator('h1.brand-title')).toContainText("Sakiko's Notes");
     await expect(page.locator('[data-testid="furigana-toggle"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="hud-streak"]')).toContainText('0d');
-    await expect(page.locator('[data-testid="map-play-cta"]')).toContainText('PLAY THIS STAGE!');
+    await expect(page.locator('[data-testid="map-play-cta"]')).toContainText('Play');
     await expect(page.locator('[data-testid="quest-map"] button.world-card')).toHaveCount(3);
     await expect(page.locator('[data-testid="quest-map"] button.world-card').nth(1)).toContainText(
       'Duet with Pipon',
@@ -287,10 +283,9 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await expect(enStageNodes.nth(idx)).toHaveAttribute('aria-disabled', 'true');
     }
 
-    const enConceptPreview = page.locator('[data-testid="map-concept-preview"]');
-    await expect(enConceptPreview).toBeVisible();
-    await expect(enConceptPreview).toContainText('New notation & skills');
-    expect(await enConceptPreview.locator('.concept-tile').count()).toBeGreaterThanOrEqual(1);
+    const enMapDock = page.locator('[data-testid="map-dock"]');
+    await expect(enMapDock).toBeVisible();
+    await expect(enMapDock.locator('[data-testid="map-play-cta"]')).toContainText('Play');
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
@@ -335,7 +330,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       'aria-label',
       'Settings',
     );
-    await expect(page.locator('[data-testid="map-play-cta"]')).toContainText('PLAY THIS STAGE!');
+    await expect(page.locator('[data-testid="map-play-cta"]')).toContainText('Play');
 
     // Switch locale back to JA -> furigana toggle reappears
     await page.locator('[data-testid="locale-toggle"] en-segmented-item[value="ja"]').click();
@@ -345,9 +340,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       'aria-label',
       'せってい',
     );
-    await expect(page.locator('[data-testid="map-play-cta"]')).toContainText(
-      'このステージにちょうせん！',
-    );
+    await expect(page.locator('[data-testid="map-play-cta"]')).toContainText('プレイ');
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);

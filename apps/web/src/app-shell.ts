@@ -1035,6 +1035,7 @@ export class OnpuAppShell extends LitElement {
 
     .nav-tabs::part(tab-list) {
       flex-shrink: 0;
+      justify-content: center;
     }
 
     .nav-tabs::part(panels) {
@@ -1067,6 +1068,60 @@ export class OnpuAppShell extends LitElement {
       min-width: 0;
     }
 
+    /* Stage-matched translucent Map dock (replaces the deleted Next Up spotlight card) */
+    .map-dock {
+      position: sticky;
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      z-index: 25;
+      width: 100%;
+      max-width: 720px;
+      margin: 12px auto 0;
+      padding: 10px 16px;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: var(--onpu-surface-translucent, rgba(38, 24, 51, 0.78));
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      box-shadow:
+        inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.12)),
+        0 14px 36px rgba(0, 0, 0, 0.28);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 12px;
+    }
+
+    .map-dock-title {
+      font-family: var(--onpu-font-display, system-ui, sans-serif);
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--onpu-ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .map-dock-stars {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--onpu-ink-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .map-dock .candy-btn-hero {
+      min-height: 48px;
+      padding: 0 22px;
+      font-size: 1rem;
+      box-shadow:
+        0 0 0 3px var(--onpu-reward, #f6c443),
+        0 8px 20px rgba(214, 31, 128, 0.36);
+    }
+
     @media (max-width: 680px) {
       .scallop-ribbon {
         height: 8px;
@@ -1074,9 +1129,36 @@ export class OnpuAppShell extends LitElement {
 
       .main-shell {
         padding-top: 2px;
-        padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
         padding-left: max(8px, env(safe-area-inset-left, 0px));
         padding-right: max(8px, env(safe-area-inset-right, 0px));
+      }
+
+      .nav-tabs::part(tab-list) {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 40;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        padding: 6px 8px max(8px, env(safe-area-inset-bottom, 0px));
+        background: var(--onpu-surface-translucent, rgba(38, 24, 51, 0.84));
+        backdrop-filter: blur(20px) saturate(180%);
+        -webkit-backdrop-filter: blur(20px) saturate(180%);
+        box-shadow: inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.12));
+        border-top: 0;
+      }
+
+      .nav-tabs en-tab {
+        font-size: 0.78rem;
+        justify-content: center;
+      }
+
+      .map-dock {
+        bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+        padding: 8px 12px;
+        gap: 8px;
       }
 
       .tab-content {
@@ -1252,15 +1334,10 @@ export class OnpuAppShell extends LitElement {
 
     .quest-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      grid-template-columns: 1fr;
       gap: 14px;
       align-items: start;
-    }
-
-    @media (max-width: 960px) {
-      .quest-grid {
-        grid-template-columns: 1fr;
-      }
+      width: 100%;
     }
 
     /* Right Spotlight Card: Gold-double-framed Precure parchment */
@@ -3469,7 +3546,7 @@ export class OnpuAppShell extends LitElement {
 
     @media (max-width: 680px) {
       .pipon-float-layer {
-        inset-block-end: calc(12px + env(safe-area-inset-bottom, 0px));
+        inset-block-end: calc(76px + env(safe-area-inset-bottom, 0px));
         inset-inline-end: 12px;
         max-width: min(310px, calc(100vw - 24px));
       }
@@ -5296,36 +5373,14 @@ export class OnpuAppShell extends LitElement {
       songStarsMap,
       unlockedStagesMap,
       unlockedWorldsMap,
-      showFingerings,
     } = this.storeView.value;
 
-    const instProfile = getInstrumentProfile(instrument);
     const currentSongStars = song ? songStarsMap[song.id] : undefined;
     const currentStageStars = currentSongStars?.byStage[stageNum] ?? {
       rhythm: 0,
       trumpet: 0,
       best: 0,
     };
-
-    const conceptSummary = song
-      ? resolveStageConcepts(this.store.pack, this.store.dag, song.id, stageNum)
-      : null;
-    const conceptDisplayOpts = { instrument, showFingerings };
-    const newConcepts = conceptSummary
-      ? conceptSummary.newAtoms.map((atom) => formatStageConcept(atom, conceptDisplayOpts))
-      : [];
-    const reviewConcepts = conceptSummary
-      ? conceptSummary.reviewAtoms.map((atom) => formatStageConcept(atom, conceptDisplayOpts))
-      : [];
-    const stagePolicy = getStageModalityProfile(stageNum);
-    const focusLabel =
-      scope === 'rhythm-only'
-        ? locale === 'ja'
-          ? '手拍子・読譜'
-          : 'Rhythm Focus'
-        : locale === 'ja'
-          ? stagePolicy.badgeJa
-          : stagePolicy.badgeEn;
 
     return html`
       <div class="tab-content" data-testid="quest-map-view">
@@ -5363,75 +5418,41 @@ export class OnpuAppShell extends LitElement {
             @onpu-map-select-song=${this.handleMapSelectSong}
             @onpu-map-launch-stage=${this.handleMapLaunchStage}
           ></onpu-quest-map>
+        </div>
 
-          <aside
-            class="spotlight-card"
-            data-testid="stage-spotlight"
-            aria-label=${locale === 'ja' ? 'つぎのステージ紹介' : 'Next Up Stage Spotlight'}
+        <div
+          class="map-dock"
+          data-testid="map-dock"
+          aria-label=${locale === 'ja' ? 'えらんだステージ' : 'Selected Stage'}
+        >
+          <div class="map-dock-title">
+            ${
+              stageSpec
+                ? html`
+                  <onpu-ruby-text
+                    .text=${stageSpec.name}
+                    .locale=${locale}
+                    .furigana=${furigana}
+                  ></onpu-ruby-text>
+                `
+                : nothing
+            }
+          </div>
+
+          <button
+            type="button"
+            class="candy-btn candy-btn-primary candy-btn-hero"
+            data-testid="map-play-cta"
+            @click=${this.handleSpotlightLaunch}
           >
-            <div class="spotlight-head">
-              <span class="spotlight-tag">
-                ${this.renderSparkleSvg(13, '#C41D72')}
-                <span>${locale === 'ja' ? 'えらんだステージ' : 'NEXT UP'}</span>
-              </span>
-              <span class="spotlight-stars">
-                ${this.renderStarSvg(currentStageStars.best > 0, 14)}
-                <span>
-                  ${
-                    locale === 'ja'
-                      ? `手拍子 ${currentStageStars.rhythm}/3 · ${instProfile.spotlightHornFreeTag.ja} ${currentStageStars.trumpet}/3`
-                      : `Clap ${currentStageStars.rhythm}/3 · ${instProfile.spotlightHornFreeTag.en} ${currentStageStars.trumpet}/3`
-                  }
-                </span>
-              </span>
-            </div>
+            ${this.renderPlayTriangleSvg(16)}
+            <span>${locale === 'ja' ? 'プレイ' : 'Play'}</span>
+          </button>
 
-            ${
-              song && stageSpec
-                ? html`
-                  <div>
-                    <h2 class="spotlight-title">
-                      <onpu-ruby-text
-                        .text=${stageSpec.name}
-                        .locale=${locale}
-                        .furigana=${furigana}
-                      ></onpu-ruby-text>
-                    </h2>
-                    <p class="spotlight-sub">
-                      ${locale === 'ja' ? song.title.ja : song.title.en} · ♩=${song.tempoBpm} · ${song.meter.beats}/${song.meter.beatType}
-                    </p>
-                  </div>
-                `
-                : nothing
-            }
-
-            ${
-              conceptSummary
-                ? html`
-                  <div class="score-preview-box">
-                    <onpu-stage-concepts-preview
-                      data-testid="map-concept-preview"
-                      .locale=${locale}
-                      .furigana=${furigana}
-                      .focusLabel=${focusLabel}
-                      .newConcepts=${newConcepts}
-                      .reviewConcepts=${reviewConcepts}
-                    ></onpu-stage-concepts-preview>
-                  </div>
-                `
-                : nothing
-            }
-
-            <button
-              type="button"
-              class="candy-btn candy-btn-primary candy-btn-hero"
-              data-testid="map-play-cta"
-              @click=${this.handleSpotlightLaunch}
-            >
-              ${this.renderPlayTriangleSvg(18)}
-              <span>${locale === 'ja' ? 'このステージにちょうせん！' : 'PLAY THIS STAGE!'}</span>
-            </button>
-          </aside>
+          <span class="map-dock-stars">
+            ${this.renderStarSvg(currentStageStars.best > 0, 14)}
+            <span>${currentStageStars.best}/3</span>
+          </span>
         </div>
       </div>
     `;
@@ -7612,13 +7633,13 @@ export class OnpuAppShell extends LitElement {
                   <en-tab slot="tab" value="rhythm-studio" id="tab-rhythm-studio">
                     <span class="tab-label">
                       ${this.renderTabIcon('rhythm-studio')}
-                      <span>${locale === 'ja' ? '手拍子道場' : 'Clap Dojo'}</span>
+                      <span>${locale === 'ja' ? 'れんしゅう' : 'Practice'}</span>
                     </span>
                   </en-tab>
                   <en-tab slot="tab" value="album" id="tab-album">
                     <span class="tab-label">
                       ${this.renderTabIcon('album')}
-                      <span>${locale === 'ja' ? 'プリズムアルバム' : 'Prism Album'}</span>
+                      <span>${locale === 'ja' ? 'アルバム' : 'Album'}</span>
                     </span>
                   </en-tab>
 
