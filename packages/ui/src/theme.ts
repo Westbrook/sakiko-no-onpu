@@ -238,6 +238,52 @@ export function emitPrismThemeCSS(
   /* Typography */
   --onpu-font-sans: 'Zen Maru Gothic', 'Hiragino Kaku Gothic ProN', 'BIZ UDPGothic', 'Noto Sans JP', system-ui, -apple-system, sans-serif;
   --onpu-font-display: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Rounded Mplus 1c', system-ui, sans-serif;
+
+  /* Formalized semantic layer (v2 design system) */
+  --onpu-canvas: ${palette.stagePaper};
+  --onpu-sheet: ${palette.surface};
+  --onpu-raised: #FBEEF6;
+  --onpu-sunken: #F3E6EF;
+  --onpu-line: rgba(61, 38, 56, 0.12);
+  --onpu-ink-faint: #6E5668;
+  --onpu-ink-on-jewel: #FFFFFF;
+  --onpu-rhythm: ${pinkStrong};
+  --onpu-melody: ${cyanStrong};
+  --onpu-reward: ${goldRim};
+  --onpu-success: ${mintStrong};
+  --onpu-magic: ${orchidStrong};
+  --onpu-jewel: linear-gradient(180deg, #E8479B 0%, #D61F80 50%, #8E56F2 100%);
+  --onpu-focus: #3D2638;
+  --onpu-focus-gap: ${palette.stagePaper};
+  --onpu-surface-translucent: color-mix(in oklab, ${palette.surface} 82%, transparent);
+  --onpu-warn-soft: #FFFCF2;
+  --onpu-warn-border: rgba(150, 100, 0, 0.35);
+  --onpu-danger-soft: #FFF5F5;
+  --onpu-danger-border: rgba(185, 28, 28, 0.4);
+
+  /* Space scale (rem) */
+  --onpu-space-1: 0.25rem;
+  --onpu-space-2: 0.5rem;
+  --onpu-space-3: 0.75rem;
+  --onpu-space-4: 1rem;
+  --onpu-space-5: 1.5rem;
+  --onpu-space-6: 2rem;
+
+  /* Type scale (rem) */
+  --onpu-text-caption: 0.8125rem;
+  --onpu-text-body: 1rem;
+  --onpu-text-title: 1.125rem;
+  --onpu-text-headline: 1.375rem;
+  --onpu-text-display: 1.75rem;
+
+  /* Extended motion grammar */
+  --onpu-duration-press: 100ms;
+  --onpu-duration-sheet-open: 500ms;
+  --onpu-duration-sheet-close: 300ms;
+  --onpu-duration-dialog-open: 200ms;
+  --onpu-duration-dialog-close: 150ms;
+  --onpu-ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --onpu-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 ${extraTokens}
 }
 
@@ -288,6 +334,27 @@ ${extraTokens}
       2px 0 0 #1A1228,
       -2px 0 0 #1A1228,
       0 5px 14px rgba(255, 108, 183, 0.35);
+
+    /* Formalized dark semantic layer */
+    --onpu-canvas: #1C1228;
+    --onpu-sheet: #261833;
+    --onpu-raised: #31203F;
+    --onpu-sunken: #170E21;
+    --onpu-line: rgba(255, 220, 240, 0.12);
+    --onpu-ink-faint: #A08AA8;
+    --onpu-ink-on-jewel: #FFFFFF;
+    --onpu-rhythm: #FF5FB0;
+    --onpu-melody: #3FD0F2;
+    --onpu-reward: #F6C443;
+    --onpu-success: #34D39A;
+    --onpu-magic: #A77BFF;
+    --onpu-focus: #FFF4FA;
+    --onpu-focus-gap: #1C1228;
+    --onpu-surface-translucent: color-mix(in oklab, #261833 74%, transparent);
+    --onpu-warn-soft: rgba(246, 196, 67, 0.14);
+    --onpu-warn-border: rgba(246, 196, 67, 0.42);
+    --onpu-danger-soft: rgba(248, 113, 113, 0.14);
+    --onpu-danger-border: rgba(248, 113, 113, 0.45);
   }
 }
 
@@ -298,11 +365,22 @@ ${extraTokens}
   text-wrap: balance;
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --onpu-surface-translucent: var(--onpu-sheet);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --onpu-duration-instant: 0ms;
     --onpu-duration-fast: 0ms;
     --onpu-duration-celebrate: 0ms;
+    --onpu-duration-press: 0ms;
+    --onpu-duration-sheet-open: 200ms;
+    --onpu-duration-sheet-close: 150ms;
+    --onpu-duration-dialog-open: 150ms;
+    --onpu-duration-dialog-close: 120ms;
   }
 }
 `.trim();

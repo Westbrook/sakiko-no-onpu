@@ -175,7 +175,7 @@ export class OnpuAdminReview extends LitElement {
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(255, 251, 244, 0.94);
+      background: var(--onpu-surface-translucent, rgba(255, 251, 244, 0.94));
       backdrop-filter: blur(12px);
       border-bottom: 1.5px solid var(--onpu-border, #f2d8e6);
     }
@@ -500,7 +500,8 @@ export class OnpuAdminReview extends LitElement {
     }
 
     table.matrix-table tbody th {
-      background: #fffdfb;
+      background: var(--onpu-sheet, #fffdfb);
+      color: var(--onpu-ink, #3d2638);
       font-weight: 800;
       min-width: 148px;
     }
@@ -603,9 +604,8 @@ export class OnpuAdminReview extends LitElement {
     }
 
     .world-banner {
-      background: var(--onpu-surface, #ffffff);
+      background: var(--onpu-sheet, #ffffff);
       border: 1.5px solid var(--onpu-border, #f2d8e6);
-      border-left: 6px solid var(--world-accent, #c41d72);
       border-radius: var(--onpu-radius-md, 18px);
       padding: 16px 20px;
       box-shadow: var(--onpu-shadow-sm);
@@ -808,7 +808,7 @@ export class OnpuAdminReview extends LitElement {
     }
 
     .score-preview-frame {
-      background: #ffffff;
+      background: var(--onpu-score-paper, #fffbf4);
       border: 1px solid var(--onpu-border, #f2d8e6);
       border-radius: 12px;
       padding: 6px;
@@ -824,7 +824,7 @@ export class OnpuAdminReview extends LitElement {
     }
 
     .metric-box {
-      background: #ffffff;
+      background: var(--onpu-sheet, #ffffff);
       border: 1px solid var(--onpu-border, #f2d8e6);
       border-radius: 10px;
       padding: 7px 9px;
@@ -851,7 +851,7 @@ export class OnpuAdminReview extends LitElement {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 8px;
-      background: #ffffff;
+      background: var(--onpu-sheet, #ffffff);
       border: 1px solid var(--onpu-border, #f2d8e6);
       border-radius: 10px;
       padding: 8px 10px;
@@ -887,7 +887,7 @@ export class OnpuAdminReview extends LitElement {
 
     /* Copy & Atoms */
     .coach-tip-box {
-      background: #ffffff;
+      background: var(--onpu-sheet, #ffffff);
       border: 1px solid var(--onpu-border, #f2d8e6);
       border-radius: 10px;
       padding: 9px 11px;
@@ -932,20 +932,20 @@ export class OnpuAdminReview extends LitElement {
       gap: 8px;
       font-size: 0.8rem;
       line-height: 1.4;
-      background: #ffffff;
+      background: var(--onpu-sheet, #ffffff);
       border: 1px solid var(--onpu-border, #f2d8e6);
       border-radius: 10px;
       padding: 6px 10px;
     }
 
     .check-item[data-status='warning'] {
-      border-color: rgba(150, 100, 0, 0.35);
-      background: #fffcf2;
+      border-color: var(--onpu-warn-border, rgba(150, 100, 0, 0.35));
+      background: var(--onpu-warn-soft, #fffcf2);
     }
 
     .check-item[data-status='error'] {
-      border-color: rgba(185, 28, 28, 0.4);
-      background: #fff5f5;
+      border-color: var(--onpu-danger-border, rgba(185, 28, 28, 0.4));
+      background: var(--onpu-danger-soft, #fff5f5);
     }
 
     .check-text {
@@ -971,7 +971,7 @@ export class OnpuAdminReview extends LitElement {
 
     /* Collapsible Markup Inspector */
     details.markup-inspector {
-      background: #ffffff;
+      background: var(--onpu-sheet, #ffffff);
       border: 1px solid var(--onpu-border, #f2d8e6);
       border-radius: 10px;
       padding: 6px 10px;

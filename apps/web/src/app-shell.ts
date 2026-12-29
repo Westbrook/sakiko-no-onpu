@@ -2119,17 +2119,18 @@ export class OnpuAppShell extends LitElement {
     .fluency-card {
       padding: 18px 20px;
       border-radius: 22px;
-      background: linear-gradient(180deg, #ffffff 0%, #fffaf6 100%);
+      background: var(--onpu-card-gradient, var(--onpu-sheet));
       border: 2px solid var(--onpu-border, #f2d8e6);
       box-shadow: var(--onpu-shadow-sm);
       display: flex;
       flex-direction: column;
       gap: 12px;
+      color: var(--onpu-ink);
     }
 
     .fluency-card[data-pillar='trumpet'] {
-      border-color: #bfe8f7;
-      background: linear-gradient(180deg, #ffffff 0%, #f4fcff 100%);
+      border-color: color-mix(in oklab, var(--onpu-melody, #16b8e5) 45%, var(--onpu-border));
+      background: var(--onpu-card-gradient, var(--onpu-sheet));
     }
 
     .fluency-header {
@@ -2291,9 +2292,8 @@ export class OnpuAppShell extends LitElement {
       gap: 8px;
       padding: 20px 18px;
       border-radius: 22px;
-      border: 2px dashed #e5a3cb;
-      background: linear-gradient(180deg, #fffbfe 0%, #fff4fa 100%);
-      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+      border: 1.5px dashed var(--onpu-border, #e5a3cb);
+      background: var(--onpu-sunken, #fff4fa);
     }
 
     .keepsake-empty-badge {
