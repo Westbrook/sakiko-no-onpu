@@ -3359,8 +3359,7 @@ export class OnpuAppShell extends LitElement {
     }
 
     .setting-row--sub {
-      padding-left: 14px;
-      border-left: 3px solid var(--onpu-border, #f2d8e6);
+      padding-left: 16px;
     }
 
     .setting-copy {
@@ -6186,6 +6185,7 @@ export class OnpuAppShell extends LitElement {
                 data-testid="victory-modal"
                 role="dialog"
                 aria-modal="true"
+                tabindex="-1"
                 aria-label=${locale === 'ja' ? 'ステージ結果' : 'Stage Results'}
                 @click=${(e: Event) => {
                   if (e.target === e.currentTarget) this.handleDismissVictory();
@@ -6195,15 +6195,6 @@ export class OnpuAppShell extends LitElement {
                 }}
               >
                 <div class="victory-modal-inner">
-                  <button
-                    type="button"
-                    class="victory-close-btn"
-                    data-testid="victory-dismiss-button"
-                    aria-label=${locale === 'ja' ? '結果を閉じる' : 'Close results'}
-                    @click=${this.handleDismissVictory}
-                  >
-                    ×
-                  </button>
                   ${this.renderVictoryCurtain(
                     this.lastTake,
                     this.lastTakeReward,

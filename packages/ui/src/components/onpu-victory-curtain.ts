@@ -402,25 +402,9 @@ export class OnpuVictoryCurtain extends LitElement {
     }
 
     .coaching-block {
-      position: relative;
       display: flex;
       flex-direction: column;
       gap: 2px;
-      padding-inline-start: 12px;
-    }
-
-    .coaching-block::before {
-      content: '';
-      position: absolute;
-      inset-block: 2px;
-      inset-inline-start: 0;
-      width: 3px;
-      border-radius: 9999px;
-      background: linear-gradient(180deg, #ff72b6 0%, #c41d72 100%);
-    }
-
-    .coaching-block[data-kind='next']::before {
-      background: linear-gradient(180deg, #a78bfa 0%, #6930c3 100%);
     }
 
     .coaching-label {

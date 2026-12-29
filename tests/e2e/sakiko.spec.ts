@@ -460,8 +460,8 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(victoryCurtain.locator('[data-testid="victory-replay-button"]')).toBeVisible();
     await expect(victoryCurtain.locator('[data-testid="pin-keepsake-button"]')).toBeVisible();
 
-    // Close Victory Overlay Modal cleanly via × button
-    await page.locator('[data-testid="victory-dismiss-button"]').click();
+    // Close Victory Overlay Modal cleanly via Escape
+    await page.keyboard.press('Escape');
     await expect(victoryModal).toHaveCount(0);
 
     // Return cleanly to Quest Map and confirm Hub tabs + updated Adventure HUD XP & Streak
@@ -1216,8 +1216,8 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(victoryCurtain).toBeVisible();
     await expect(breakdownStrip).toBeVisible();
 
-    // 6. Dismiss popover again via × and click "Done" (review-clear) -> review bar closes, Play orb returns, and hud-bottom-left stays static
-    await page.locator('[data-testid="victory-dismiss-button"]').click();
+    // 6. Dismiss popover again via backdrop click and click "Done" (review-clear) -> review bar closes, Play orb returns, and hud-bottom-left stays static
+    await victoryModal.click({ position: { x: 8, y: 8 } });
     await expect(victoryModal).toHaveCount(0);
     await expect(reviewBar).toBeVisible();
 

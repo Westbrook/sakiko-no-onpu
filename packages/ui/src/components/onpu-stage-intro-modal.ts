@@ -189,25 +189,9 @@ export class OnpuStageIntroModal extends LitElement {
     }
 
     .concept {
-      position: relative;
       display: flex;
       flex-direction: column;
       gap: 2px;
-      padding-inline-start: 12px;
-    }
-
-    .concept::before {
-      content: '';
-      position: absolute;
-      inset-block: 2px;
-      inset-inline-start: 0;
-      width: 3px;
-      border-radius: 9999px;
-      background: linear-gradient(180deg, #ff72b6 0%, #c41d72 100%);
-    }
-
-    .concept[data-pillar='trumpet-pitch']::before {
-      background: linear-gradient(180deg, #4dd2f7 0%, #0a7a9e 100%);
     }
 
     .concept-meta {
