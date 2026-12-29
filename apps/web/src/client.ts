@@ -3,6 +3,12 @@
  * `@lit-labs/ssr-client/lit-element-hydrate-support.js` MUST be imported before Lit or any elements.
  */
 import '@lit-labs/ssr-client/lit-element-hydrate-support.js';
+import '@fontsource/zen-maru-gothic/latin-500.css';
+import '@fontsource/zen-maru-gothic/latin-700.css';
+import '@fontsource/zen-maru-gothic/latin-900.css';
+import '@fontsource/zen-maru-gothic/japanese-500.css';
+import '@fontsource/zen-maru-gothic/japanese-700.css';
+import '@fontsource/zen-maru-gothic/japanese-900.css';
 import './register-elements.ts';
 
 export interface SwUpdateAvailableDetail {

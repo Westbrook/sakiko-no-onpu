@@ -133,22 +133,16 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     expect(manifestLink).toBeDefined();
     expect(manifestLink ? getAttr(manifestLink, 'href') : undefined).toBe('/manifest.json');
 
-    const fontStylesheet = linkEls.find(
-      (el) =>
-        getAttr(el, 'rel') === 'stylesheet' &&
-        (getAttr(el, 'href') ?? '').includes('Zen+Maru+Gothic'),
+    expect(linkEls.some((el) => (getAttr(el, 'href') ?? '').includes('fonts.googleapis.com'))).toBe(
+      false,
     );
-    expect(fontStylesheet).toBeDefined();
-    expect(
-      linkEls.some(
-        (el) =>
-          getAttr(el, 'rel') === 'preconnect' &&
-          getAttr(el, 'href') === 'https://fonts.googleapis.com',
-      ),
-    ).toBe(true);
+    expect(linkEls.some((el) => (getAttr(el, 'href') ?? '').includes('fonts.gstatic.com'))).toBe(
+      false,
+    );
 
     const styleEls = findElements(doc, 'style');
     expect(styleEls.length).toBeGreaterThanOrEqual(2);
+    expect(styleEls.some((el) => collectText(el).includes('Zen Maru Gothic Fallback'))).toBe(true);
 
     const appShells = findElements(doc, 'onpu-app-shell');
     expect(appShells.length).toBe(1);

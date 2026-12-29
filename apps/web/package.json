@@ -17,6 +17,7 @@
     "@en-reve/ssr": "file:../../vendor/en-reve-ssr-0.1.0.tgz",
     "@en-reve/styles": "file:../../vendor/en-reve-styles-0.1.0.tgz",
     "@en-reve/tokens": "file:../../vendor/en-reve-tokens-0.1.0.tgz",
+    "@fontsource/zen-maru-gothic": "^6.0.1",
     "@lit-labs/ssr": "4.1.0",
     "@lit-labs/ssr-client": "1.1.8",
     "@sakiko/audio": "*",
