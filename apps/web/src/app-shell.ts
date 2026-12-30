@@ -320,6 +320,7 @@ export class OnpuAppShell extends LitElement {
     calibrationStatus: { state: true },
     toastMessage: { state: true },
     swUpdateAvailable: { state: true },
+    isMobileViewport: { state: true },
   };
 
   declare initialLocale: Locale;
@@ -350,6 +351,11 @@ export class OnpuAppShell extends LitElement {
   declare calibrationStatus: string;
   declare toastMessage: string;
   declare swUpdateAvailable: boolean;
+  declare isMobileViewport: boolean;
+  private mobileMediaQuery: MediaQueryList | null = null;
+  private readonly handleMobileMediaChange = (event: MediaQueryListEvent): void => {
+    this.isMobileViewport = event.matches;
+  };
   declare telemetry: LivePracticeTelemetry;
 
   private store: PracticeStore;
@@ -413,6 +419,7 @@ export class OnpuAppShell extends LitElement {
     this.audioLevels = { playback: 1, backing: 1, metronome: 1, sfx: 1 };
     this.settingsOpen = false;
     this.swUpdateAvailable = false;
+    this.isMobileViewport = false;
     this.introOpen = false;
     this.stageIntroOpen = false;
     this.pressedValves = [];
@@ -1089,14 +1096,16 @@ export class OnpuAppShell extends LitElement {
 
     /* Stage-matched translucent Map dock anchored to the shared circular jewel Play orb */
     .map-dock {
-      position: sticky;
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
       bottom: calc(14px + env(safe-area-inset-bottom, 0px));
       z-index: 25;
-      width: 100%;
-      max-width: 720px;
-      margin: 28px auto 0;
-      padding: 12px 20px;
-      min-height: 68px;
+      width: min(calc(100% - 32px), 720px);
+      margin: 0;
+      padding: 8px 20px;
+      height: 68px;
+      box-sizing: border-box;
       border-radius: var(--onpu-radius-pill, 9999px);
       background: var(--onpu-surface-translucent, rgba(38, 24, 51, 0.82));
       backdrop-filter: blur(20px) saturate(180%);
@@ -1105,9 +1114,10 @@ export class OnpuAppShell extends LitElement {
         inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.14)),
         0 14px 36px rgba(0, 0, 0, 0.28);
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) var(--onpu-orb-size, 96px) minmax(0, 1fr);
       align-items: center;
       gap: 14px;
+      --onpu-orb-size: 96px;
     }
 
     .map-dock-title {
@@ -1134,14 +1144,22 @@ export class OnpuAppShell extends LitElement {
     }
 
     .map-dock-orb {
+      position: relative;
       justify-self: center;
-      margin-top: -32px;
-      margin-bottom: -10px;
+      align-self: stretch;
+      width: var(--onpu-orb-size, 96px);
       line-height: 1;
     }
 
+    .map-dock-orb onpu-jewel-button {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+    }
+
     .map-dock-orb-label {
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 900;
       letter-spacing: 0.01em;
     }
@@ -1191,7 +1209,7 @@ export class OnpuAppShell extends LitElement {
 
       .main-shell {
         padding-top: 2px;
-        padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
         padding-left: max(8px, env(safe-area-inset-left, 0px));
         padding-right: max(8px, env(safe-area-inset-right, 0px));
       }
@@ -1202,11 +1220,13 @@ export class OnpuAppShell extends LitElement {
         right: 0;
         bottom: 0;
         z-index: 40;
+        height: calc(66px + env(safe-area-inset-bottom, 0px));
+        box-sizing: border-box;
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        align-items: stretch;
+        align-items: center;
         gap: 0;
-        padding: 8px 6px max(10px, env(safe-area-inset-bottom, 0px));
+        padding: 6px 6px max(8px, env(safe-area-inset-bottom, 0px));
         background: var(--onpu-surface-translucent, rgba(38, 24, 51, 0.88));
         backdrop-filter: blur(24px) saturate(180%);
         -webkit-backdrop-filter: blur(24px) saturate(180%);
@@ -1223,24 +1243,24 @@ export class OnpuAppShell extends LitElement {
       }
 
       .map-dock {
-        position: fixed;
         left: 0;
         right: 0;
-        bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+        transform: none;
+        width: auto;
         max-width: none;
-        margin: 0;
-        padding: 10px 18px 12px;
-        min-height: 60px;
+        bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+        height: 60px;
+        padding: 8px 16px 12px;
         border-radius: 22px 22px 0 0;
         box-shadow:
           inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.14)),
           0 -8px 28px rgba(0, 0, 0, 0.18);
         gap: 10px;
+        --onpu-orb-size: 90px;
       }
 
-      .map-dock-orb {
-        margin-top: -36px;
-        margin-bottom: -6px;
+      .map-dock-orb-label {
+        font-size: 0.8rem;
       }
 
       .tab-content {
@@ -2649,7 +2669,7 @@ export class OnpuAppShell extends LitElement {
       max-width: 1240px;
       margin-inline: auto;
       padding-top: 6px;
-      padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+      padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
       padding-left: max(12px, env(safe-area-inset-left, 0px));
       padding-right: max(12px, env(safe-area-inset-right, 0px));
       display: grid;
@@ -2739,16 +2759,21 @@ export class OnpuAppShell extends LitElement {
 
     .arena-bottom-hud {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 160px minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      grid-template-areas:
+        'left center right'
+        'left center transport';
       align-items: end;
-      gap: 10px;
+      gap: 8px 12px;
       min-width: 0;
-      padding-block: 2px 4px;
+      padding-block: 2px 0;
       animation: onpu-hud-part-bottom 240ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
     }
 
     .hud-review-slot {
       grid-column: 2 / -1;
+      grid-row: 1 / -1;
       justify-self: end;
       align-self: end;
       display: flex;
@@ -2761,6 +2786,7 @@ export class OnpuAppShell extends LitElement {
 
     /* Frameless bottom-left stage metadata & quiet controls (static across Play & Review) */
     .hud-bottom-left {
+      grid-area: left;
       justify-self: start;
       align-self: end;
       width: 100%;
@@ -2813,25 +2839,25 @@ export class OnpuAppShell extends LitElement {
       color: var(--onpu-ink, #fff4fa);
     }
 
-    /* Frameless bottom-center: 100% viewport-centered circular Play/Tap orb + single transport row */
+    /* Frameless bottom-center: 100% viewport-centered circular Play/Tap orb matching Map dock */
     .hud-bottom-center {
+      grid-area: center;
       justify-self: center;
       align-self: end;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: flex-end;
-      gap: 8px;
       min-width: 0;
-      --onpu-orb-size: 104px;
+      --onpu-orb-size: 96px;
     }
 
     .hud-center-orb-wrap {
       position: relative;
       display: grid;
       place-items: center;
-      width: var(--onpu-orb-size, 104px);
-      height: var(--onpu-orb-size, 104px);
+      width: var(--onpu-orb-size, 96px);
+      height: var(--onpu-orb-size, 96px);
       flex-shrink: 0;
     }
 
@@ -2942,14 +2968,18 @@ export class OnpuAppShell extends LitElement {
 
     .hud-transport-row {
       display: flex;
+      grid-area: transport;
+      justify-self: end;
+      align-self: end;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-end;
       gap: 6px;
       min-height: 34px;
     }
 
-    /* Frameless bottom-right vertical pitch / combo meter */
+    /* Frameless bottom-right vertical pitch / combo meter (becomes full-width bottom bar on mobile) */
     .hud-bottom-right {
+      grid-area: right;
       justify-self: end;
       align-self: end;
       width: 78px;
@@ -3059,7 +3089,7 @@ export class OnpuAppShell extends LitElement {
 
     @media (max-width: 680px) {
       .game-arena-shell {
-        padding: 4px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+        padding: 4px 8px 0;
         gap: 6px;
       }
 
@@ -3068,19 +3098,50 @@ export class OnpuAppShell extends LitElement {
         gap: 7px;
       }
 
-      /* Fixed symmetric center track keeps orb 100% centered and prevents 0px shift when Listen/Stop label width changes */
+      /* Fixed symmetric center track keeps orb 100% centered and aligned to Map dock height (60px + 66px = 126px) */
       .arena-bottom-hud {
-        grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr);
-        gap: 6px;
+        grid-template-columns: minmax(0, 1fr) 90px minmax(0, 1fr);
+        grid-template-rows: 60px calc(66px + env(safe-area-inset-bottom, 0px));
+        grid-template-areas:
+          'left center transport'
+          'right right right';
+        column-gap: 6px;
+        row-gap: 0;
+      }
+
+      .hud-review-slot {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-self: stretch;
+        align-self: stretch;
+        height: calc(66px + env(safe-area-inset-bottom, 0px));
+        box-sizing: border-box;
+        margin-inline: -8px;
+        padding: 8px 14px max(8px, env(safe-area-inset-bottom, 0px));
+        justify-content: center;
+        background: var(--onpu-surface-translucent, rgba(38, 24, 51, 0.88));
+        backdrop-filter: blur(24px) saturate(180%);
+        -webkit-backdrop-filter: blur(24px) saturate(180%);
+        box-shadow: inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.12));
       }
 
       .hud-bottom-left {
-        gap: 5px;
+        gap: 4px;
+        padding-bottom: 10px;
       }
 
       .hud-bottom-center {
-        gap: 6px;
+        position: relative;
+        align-self: stretch;
+        width: 100%;
         --onpu-orb-size: 90px;
+      }
+
+      .hud-center-orb-wrap {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 12px;
       }
 
       .stage-start-orb {
@@ -3130,14 +3191,53 @@ export class OnpuAppShell extends LitElement {
       .hud-transport-row {
         min-height: 30px;
         gap: 4px;
+        padding-bottom: 12px;
       }
 
       .hud-bottom-right {
-        width: 68px;
+        justify-self: stretch;
+        align-self: stretch;
+        width: auto;
+        height: calc(66px + env(safe-area-inset-bottom, 0px));
+        box-sizing: border-box;
+        margin-inline: -8px;
+        padding: 8px 14px max(8px, env(safe-area-inset-bottom, 0px));
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        background: var(--onpu-surface-translucent, rgba(38, 24, 51, 0.88));
+        backdrop-filter: blur(24px) saturate(180%);
+        -webkit-backdrop-filter: blur(24px) saturate(180%);
+        box-shadow: inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.12));
+      }
+
+      .hud-bottom-right onpu-pitch-ribbon {
+        width: 100%;
       }
 
       .vertical-combo-meter {
-        min-height: 124px;
+        min-height: 0;
+        height: 100%;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 0;
+      }
+
+      .v-meter-track {
+        min-height: 0;
+        height: 14px;
+        width: auto;
+        flex: 1;
+        display: flex;
+        align-items: center;
+      }
+
+      .v-meter-fill {
+        height: 100% !important;
+        min-width: 6px;
+        background: linear-gradient(90deg, #ffe44d 0%, #f54ea2 55%, #8e56f2 100%);
       }
     }
 
@@ -3897,6 +3997,11 @@ export class OnpuAppShell extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      this.mobileMediaQuery = window.matchMedia('(max-width: 680px)');
+      this.isMobileViewport = this.mobileMediaQuery.matches;
+      this.mobileMediaQuery.addEventListener('change', this.handleMobileMediaChange);
+    }
     if (typeof window !== 'undefined') {
       window.addEventListener('keydown', this.handleWindowKeyDown, { capture: true });
       window.addEventListener('keyup', this.handleWindowKeyUp, { capture: true });
@@ -4017,6 +4122,10 @@ export class OnpuAppShell extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    if (this.mobileMediaQuery) {
+      this.mobileMediaQuery.removeEventListener('change', this.handleMobileMediaChange);
+      this.mobileMediaQuery = null;
+    }
     if (typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.handleWindowKeyDown, { capture: true });
       window.removeEventListener('keyup', this.handleWindowKeyUp, { capture: true });
@@ -5936,17 +6045,16 @@ export class OnpuAppShell extends LitElement {
                     ${
                       !isRecording
                         ? html`
-                          <button
-                            type="button"
-                            class="stage-start-orb"
+                          <onpu-jewel-button
+                            shape="orb"
                             data-testid="record-button"
                             ?disabled=${this.stageIntroOpen}
                             @click=${this.handleStartTake}
                           >
-                            ${this.renderPlayTriangleSvg(22)}
-                            <span>${locale === 'ja' ? 'スタート' : 'Play'}</span>
-                            <span class="sr-only">${recordLabel}</span>
-                          </button>
+                            <span slot="leading" aria-hidden="true">${this.renderPlayTriangleSvg(20)}</span>
+                            <span class="map-dock-orb-label">${locale === 'ja' ? 'プレイ' : 'Play'}</span>
+                            <span class="sr-only"> · ${recordLabel}</span>
+                          </onpu-jewel-button>
                         `
                         : modality === 'clap-read'
                           ? html`
@@ -5998,8 +6106,9 @@ export class OnpuAppShell extends LitElement {
                           `
                     }
                   </div>
+                </div>
 
-                  <div class="hud-transport-row">
+                <div class="hud-transport-row">
                     ${
                       !isRecording
                         ? html`
@@ -6047,15 +6156,14 @@ export class OnpuAppShell extends LitElement {
                         : nothing
                     }
                   </div>
-                </div>
 
-                <!-- Bottom-Right: Frameless Vertical Pitch Accuracy (Instrument) or Vertical Timing/Combo Meter (Clap) -->
+                <!-- Bottom-Right: Vertical Pitch/Combo on desktop, full-width horizontal bottom bar on mobile -->
                 <div class="hud-bottom-right" data-testid="hud-bottom-right">
                   ${
                     modality === 'trumpet-mic'
                       ? html`
                         <onpu-pitch-ribbon
-                          orientation="vertical"
+                          orientation=${this.isMobileViewport ? 'horizontal' : 'vertical'}
                           data-testid="pitch-ribbon"
                           .locale=${locale}
                           .instrument=${instrument}

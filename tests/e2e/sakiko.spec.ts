@@ -2119,6 +2119,7 @@ test.describe('OS-Preference Dark Theme', () => {
         ?.querySelector('[data-testid="hud-bottom-center"]')
         ?.getBoundingClientRect();
       const orb = root?.querySelector('[data-testid="record-button"]')?.getBoundingClientRect();
+      const transport = root?.querySelector('.hud-transport-row')?.getBoundingClientRect();
       const right = root
         ?.querySelector('[data-testid="hud-bottom-right"]')
         ?.getBoundingClientRect();
@@ -2127,6 +2128,7 @@ test.describe('OS-Preference Dark Theme', () => {
         left: left?.toJSON() ?? null,
         center: center?.toJSON() ?? null,
         orb: orb?.toJSON() ?? null,
+        transport: transport?.toJSON() ?? null,
         right: right?.toJSON() ?? null,
         hudBottom: hud?.bottom ?? 9999,
         scrollWidth: document.documentElement.scrollWidth,
@@ -2140,7 +2142,7 @@ test.describe('OS-Preference Dark Theme', () => {
       'Stage Arena should fit within 844px mobile viewport',
     ).toBeLessThanOrEqual(845);
     expect(clapLayout.left.right).toBeLessThanOrEqual(clapLayout.center.left + 2);
-    expect(clapLayout.center.right).toBeLessThanOrEqual(clapLayout.right.left + 2);
+    expect(clapLayout.center.right).toBeLessThanOrEqual(clapLayout.transport.left + 2);
     const orbCenterX = clapLayout.orb.left + clapLayout.orb.width / 2;
     expect(
       Math.abs(orbCenterX - clapLayout.innerWidth / 2),
@@ -2157,7 +2159,7 @@ test.describe('OS-Preference Dark Theme', () => {
     await page.locator('[data-testid="stop-button"]').click();
     await expect(page.locator('[data-testid="stop-button"]')).toHaveCount(0);
 
-    // 5. Launch Instrument track via Prism Album -> vertical pitch ribbon in bottom-right!
+    // 5. Launch Instrument track via Prism Album -> horizontal pitch ribbon on mobile, vertical on desktop
     await page.locator('[data-testid="back-to-map-button"]').click();
     await page.locator('#tab-album').click();
     await page.locator('[data-testid="album-practice-trumpet"]').click();
@@ -2169,7 +2171,7 @@ test.describe('OS-Preference Dark Theme', () => {
     await dismissPiponIfMobile(page);
 
     const pitchRibbon = page.locator('[data-testid="pitch-ribbon"]');
-    await expect(pitchRibbon).toHaveAttribute('orientation', 'vertical');
+    await expect(pitchRibbon).toHaveAttribute('orientation', 'horizontal');
     const pitchGeom = await page.evaluate(() => {
       const shell = document.querySelector('onpu-app-shell');
       const ribbon = shell?.shadowRoot?.querySelector('onpu-pitch-ribbon');
@@ -2177,14 +2179,16 @@ test.describe('OS-Preference Dark Theme', () => {
       const needle = ribbon?.shadowRoot?.querySelector('.needle')?.getBoundingClientRect();
       if (!track || !needle) return null;
       return {
-        isVertical: track.height > track.width,
-        yDelta: Math.abs(needle.top + needle.height / 2 - (track.top + track.height / 2)),
+        isHorizontal: track.width > track.height,
+        xDelta: Math.abs(needle.left + needle.width / 2 - (track.left + track.width / 2)),
       };
     });
-    expect(pitchGeom?.isVertical, 'Pitch accuracy track should be vertical').toBe(true);
+    expect(pitchGeom?.isHorizontal, 'Pitch accuracy track should be horizontal on mobile').toBe(
+      true,
+    );
     expect(
-      pitchGeom?.yDelta,
-      'Vertical pitch needle should be centered at rest',
+      pitchGeom?.xDelta,
+      'Horizontal pitch needle should be centered at rest',
     ).toBeLessThanOrEqual(1.5);
 
     expect(errors.pageErrors).toEqual([]);

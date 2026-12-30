@@ -4,8 +4,9 @@ export type JewelButtonShape = 'bar' | 'orb';
 
 /**
  * Primary jewel CTA control (1 per screen: dock orb or sheet footer bar).
- * Uses semantic --onpu-jewel / --onpu-reward / --onpu-focus tokens and keeps
- * label width stable when busy.
+ * Uses the glossy 3D brooch orb design (white inner ring, gold outer rim,
+ * spherical dome catchlight, 3D plum bottom lip) so Map and Stage Play buttons
+ * render identically everywhere.
  */
 export class OnpuJewelButton extends LitElement {
   static override properties = {
@@ -42,10 +43,17 @@ export class OnpuJewelButton extends LitElement {
       width: 100%;
     }
 
+    :host([shape='orb']) {
+      display: inline-flex;
+      width: var(--onpu-orb-size, 96px);
+      height: var(--onpu-orb-size, 96px);
+      flex-shrink: 0;
+    }
+
     .jewel {
       position: relative;
       appearance: none;
-      border: 0;
+      border: 3px solid #ffffff;
       margin: 0;
       padding: 0 22px;
       display: inline-flex;
@@ -55,75 +63,100 @@ export class OnpuJewelButton extends LitElement {
       width: 100%;
       min-height: 54px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: var(--onpu-jewel, linear-gradient(180deg, #e8479b 0%, #d61f80 50%, #8e56f2 100%));
+      background-color: #d41b77;
+      background-image: linear-gradient(180deg, #ff5aa5 0%, #d41b77 56%, #8e35d8 100%);
       color: var(--onpu-ink-on-jewel, #ffffff);
       font-family: var(--onpu-font-display, var(--onpu-font-sans, system-ui, sans-serif));
-      font-size: 1.25rem;
+      font-size: 1.15rem;
       font-weight: 900;
-      line-height: 1.1;
-      text-shadow: 0 1px 0 rgba(60, 0, 40, 0.45);
+      line-height: 1.15;
+      text-shadow: 0 1px 0 rgba(60, 0, 40, 0.38);
       box-shadow:
-        0 0 0 3px var(--onpu-reward, #f6c443),
-        0 10px 26px rgba(214, 31, 128, 0.4),
-        inset 0 6px 10px rgba(255, 255, 255, 0.28);
+        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
+        0 5px 0 #8d1457,
+        0 12px 24px rgba(196, 29, 114, 0.34);
       cursor: pointer;
       white-space: nowrap;
+      overflow: hidden;
       -webkit-tap-highlight-color: transparent;
       touch-action: manipulation;
       user-select: none;
       transition:
         transform var(--onpu-duration-press, 100ms) var(--onpu-ease-out, ease-out),
+        box-shadow var(--onpu-duration-press, 100ms) var(--onpu-ease-out, ease-out),
         filter var(--onpu-duration-fast, 160ms) var(--onpu-ease-out, ease-out);
+    }
+
+    /* Spherical jewel dome sheen + top-left catchlight */
+    .jewel::before {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border-radius: inherit;
+      background:
+        radial-gradient(
+          circle 9px at 30% 24%,
+          rgba(255, 255, 255, 0.85) 0%,
+          rgba(255, 255, 255, 0.25) 55%,
+          rgba(255, 255, 255, 0) 100%
+        ),
+        radial-gradient(
+          ellipse 78% 44% at 50% 10%,
+          rgba(255, 255, 255, 0.45) 0%,
+          rgba(255, 255, 255, 0.08) 65%,
+          rgba(255, 255, 255, 0) 100%
+        ),
+        radial-gradient(
+          ellipse 66% 24% at 50% 94%,
+          rgba(255, 255, 255, 0.22) 0%,
+          rgba(255, 255, 255, 0) 100%
+        );
+      pointer-events: none;
+    }
+
+    .jewel > * {
+      position: relative;
+      z-index: 1;
     }
 
     :host([shape='orb']) .jewel {
       flex-direction: column;
-      gap: 2px;
-      width: 96px;
-      height: 96px;
-      min-height: 96px;
-      padding: 0;
+      gap: 3px;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      padding: 8px;
       border-radius: 50%;
-      font-size: 1.125rem;
-      box-shadow:
-        0 0 0 4px var(--onpu-reward, #f6c443),
-        0 10px 30px rgba(214, 31, 128, 0.48),
-        inset 0 8px 14px rgba(255, 255, 255, 0.3);
-    }
-
-    @media (max-height: 700px) {
-      :host([shape='orb']) .jewel {
-        width: 80px;
-        height: 80px;
-        min-height: 80px;
-        font-size: 1rem;
-      }
+      font-size: 0.86rem;
     }
 
     @media (hover: hover) and (pointer: fine) {
       .jewel:hover:not(:disabled):not([aria-disabled='true']) {
-        filter: brightness(1.08);
+        filter: brightness(1.06);
       }
     }
 
     .jewel:active:not(:disabled):not([aria-disabled='true']) {
-      transform: scale(0.96);
-      filter: brightness(0.95);
+      transform: translateY(3px) scale(0.96);
+      box-shadow:
+        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
+        0 2px 0 #8d1457,
+        0 6px 14px rgba(196, 29, 114, 0.3);
+      filter: brightness(0.96);
     }
 
     .jewel:focus-visible {
       outline: 2px solid var(--onpu-focus, #fff4fa);
-      outline-offset: 5px;
+      outline-offset: 4px;
       box-shadow:
-        0 0 0 3px var(--onpu-reward, #f6c443),
+        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
         0 0 0 5px var(--onpu-focus-gap, #1c1228);
     }
 
     .jewel:disabled,
     .jewel[aria-disabled='true'] {
-      opacity: 0.45;
-      filter: saturate(0.3);
-      box-shadow: none;
+      opacity: 0.5;
+      filter: saturate(0.35);
       cursor: not-allowed;
     }
 
