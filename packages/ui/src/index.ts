@@ -97,7 +97,12 @@ export {
   type VictoryNextSuggestion,
   type VictoryRatingVariant,
 } from './components/onpu-victory-curtain.ts';
-export { type OnpuIconName, renderOnpuIcon } from './icons.ts';
+export {
+  type OnpuAppIconName,
+  type OnpuIconName,
+  renderOnpuAppIcon,
+  renderOnpuIcon,
+} from './icons.ts';
 export {
   SignalWatcherController,
   watchSignal,

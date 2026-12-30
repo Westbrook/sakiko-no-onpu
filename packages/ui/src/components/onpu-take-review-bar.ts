@@ -406,7 +406,8 @@ export class OnpuTakeReviewBar extends LitElement {
 
     .chip-btn:focus-visible,
     .action-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 

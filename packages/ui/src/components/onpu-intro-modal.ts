@@ -217,7 +217,8 @@ export class OnpuIntroModal extends LitElement {
     }
 
     .inst-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -267,7 +268,8 @@ export class OnpuIntroModal extends LitElement {
     }
 
     .start-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 3px;
     }
 

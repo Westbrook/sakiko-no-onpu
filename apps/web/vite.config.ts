@@ -165,7 +165,10 @@ export default defineConfig({
     emptyOutDir: true,
     manifest: true,
     rollupOptions: {
-      input: resolve(__dirname, 'src/client.ts'),
+      input: {
+        client: resolve(__dirname, 'src/client.ts'),
+        styleguide: resolve(__dirname, 'styleguide.html'),
+      },
     },
   },
   ssr: {

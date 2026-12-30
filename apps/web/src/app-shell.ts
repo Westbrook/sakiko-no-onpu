@@ -38,6 +38,7 @@ import {
   onpuControlStyles,
   onpuSheetStyles,
   type PracticeStore,
+  renderOnpuAppIcon,
   renderOnpuIcon,
   resolvePrintedEventEvaluation,
   type ScopeFilter,
@@ -778,7 +779,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .hud-pill-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -850,23 +852,6 @@ export class OnpuAppShell extends LitElement {
 
     .settings-btn {
       flex-shrink: 0;
-    }
-
-    .settings-icon-btn {
-      min-width: 0;
-      --en-button-radius: 9999px;
-      --en-control-min-size: 40px;
-      --en-icon-size: 20px;
-      color: var(--onpu-ink, #3d2638);
-    }
-
-    .settings-icon-wrap {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: var(--en-icon-size, 20px);
-      height: var(--en-icon-size, 20px);
-      color: currentColor;
     }
 
     .rank-short {
@@ -1020,13 +1005,18 @@ export class OnpuAppShell extends LitElement {
       max-width: 100%;
       display: flex;
       flex-direction: column;
-      --en-tab-selected-background: #c41d72;
-      --en-tab-selected-color: #ffffff;
-      --en-tab-indicator-color: #f2b729;
-      --en-tab-hover-background: #ffe8f3;
-      --en-tab-hover-color: #c41d72;
+      --en-tab-selected-background: transparent;
+      --en-tab-selected-color: var(--onpu-rhythm, #c41d72);
+      --en-tab-indicator-color: transparent;
+      --en-tab-hover-background: color-mix(in oklab, var(--onpu-ink, #3d2638) 6%, transparent);
+      --en-tab-hover-color: var(--onpu-rhythm, #c41d72);
       --en-tab-pressed-scale: 0.96;
-      --en-color-line: #f2d8e6;
+      --en-color-line: transparent;
+    }
+
+    :host([data-theme='dark']) .nav-tabs {
+      --en-tab-selected-color: #ff6db8;
+      --en-tab-hover-color: #ff8dc8;
     }
 
     .nav-tabs::part(base) {
@@ -1038,6 +1028,9 @@ export class OnpuAppShell extends LitElement {
     .nav-tabs::part(tab-list) {
       flex-shrink: 0;
       justify-content: center;
+      gap: 6px;
+      border-bottom: 1px solid var(--onpu-line, rgba(61, 38, 56, 0.12));
+      padding-bottom: 4px;
     }
 
     .nav-tabs::part(panels) {
@@ -1053,13 +1046,37 @@ export class OnpuAppShell extends LitElement {
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-weight: 800;
       border-radius: 9999px;
+      color: var(--onpu-ink-muted, #6b5066);
+      --en-tab-background: transparent;
+      --en-tab-border-color: transparent;
+      --en-tab-color: var(--onpu-ink-muted, #6b5066);
+      --en-tab-selected-background: transparent;
+      --en-tab-selected-border-color: transparent;
+    }
+
+    .nav-tabs en-tab:not([selected]) .tab-icon {
+      opacity: 0.62;
+      filter: saturate(0.45);
+      transition: opacity var(--onpu-duration-fast, 160ms) var(--onpu-ease-out, ease-out),
+        filter var(--onpu-duration-fast, 160ms) var(--onpu-ease-out, ease-out);
+    }
+
+    .nav-tabs en-tab[selected] .tab-icon {
+      opacity: 1;
+      filter: none;
     }
 
     .tab-label {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       white-space: nowrap;
+      line-height: 1.1;
+    }
+
+    .tab-icon {
+      display: block;
+      flex-shrink: 0;
     }
 
     .tab-content {
@@ -1070,26 +1087,27 @@ export class OnpuAppShell extends LitElement {
       min-width: 0;
     }
 
-    /* Stage-matched translucent Map dock (replaces the deleted Next Up spotlight card) */
+    /* Stage-matched translucent Map dock anchored to the shared circular jewel Play orb */
     .map-dock {
       position: sticky;
-      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
       z-index: 25;
       width: 100%;
       max-width: 720px;
-      margin: 12px auto 0;
-      padding: 10px 16px;
+      margin: 28px auto 0;
+      padding: 12px 20px;
+      min-height: 68px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background: var(--onpu-surface-translucent, rgba(38, 24, 51, 0.78));
+      background: var(--onpu-surface-translucent, rgba(38, 24, 51, 0.82));
       backdrop-filter: blur(20px) saturate(180%);
       -webkit-backdrop-filter: blur(20px) saturate(180%);
       box-shadow:
-        inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.12)),
+        inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.14)),
         0 14px 36px rgba(0, 0, 0, 0.28);
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(124px, auto) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
       align-items: center;
-      gap: 12px;
+      gap: 14px;
     }
 
     .map-dock-title {
@@ -1107,16 +1125,25 @@ export class OnpuAppShell extends LitElement {
       display: inline-flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 4px;
-      font-size: 0.85rem;
+      gap: 5px;
+      font-size: 0.86rem;
       font-weight: 800;
       color: var(--onpu-ink-muted);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
 
-    .map-dock onpu-jewel-button {
-      min-width: 124px;
+    .map-dock-orb {
+      justify-self: center;
+      margin-top: -32px;
+      margin-bottom: -10px;
+      line-height: 1;
+    }
+
+    .map-dock-orb-label {
+      font-size: 0.9rem;
+      font-weight: 900;
+      letter-spacing: 0.01em;
     }
 
     .onpu-row-group {
@@ -1164,7 +1191,7 @@ export class OnpuAppShell extends LitElement {
 
       .main-shell {
         padding-top: 2px;
-        padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
         padding-left: max(8px, env(safe-area-inset-left, 0px));
         padding-right: max(8px, env(safe-area-inset-right, 0px));
       }
@@ -1177,23 +1204,43 @@ export class OnpuAppShell extends LitElement {
         z-index: 40;
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        padding: 6px 8px max(8px, env(safe-area-inset-bottom, 0px));
-        background: var(--onpu-surface-translucent, rgba(38, 24, 51, 0.84));
-        backdrop-filter: blur(20px) saturate(180%);
-        -webkit-backdrop-filter: blur(20px) saturate(180%);
+        align-items: stretch;
+        gap: 0;
+        padding: 8px 6px max(10px, env(safe-area-inset-bottom, 0px));
+        background: var(--onpu-surface-translucent, rgba(38, 24, 51, 0.88));
+        backdrop-filter: blur(24px) saturate(180%);
+        -webkit-backdrop-filter: blur(24px) saturate(180%);
         box-shadow: inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.12));
-        border-top: 0;
+        border-bottom: 0;
       }
 
       .nav-tabs en-tab {
-        font-size: 0.78rem;
+        font-size: 0.72rem;
         justify-content: center;
+        border-radius: 12px;
+        padding: 4px 2px;
+        min-height: 48px;
       }
 
       .map-dock {
-        bottom: calc(64px + env(safe-area-inset-bottom, 0px));
-        padding: 8px 12px;
-        gap: 8px;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+        max-width: none;
+        margin: 0;
+        padding: 10px 18px 12px;
+        min-height: 60px;
+        border-radius: 22px 22px 0 0;
+        box-shadow:
+          inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.14)),
+          0 -8px 28px rgba(0, 0, 0, 0.18);
+        gap: 10px;
+      }
+
+      .map-dock-orb {
+        margin-top: -36px;
+        margin-bottom: -6px;
       }
 
       .tab-content {
@@ -1202,13 +1249,16 @@ export class OnpuAppShell extends LitElement {
       }
 
       .tab-label {
-        font-size: 0.82rem;
+        flex-direction: column;
+        justify-content: center;
         gap: 4px;
+        font-size: 0.72rem;
+        font-weight: 800;
       }
 
       .tab-icon {
-        width: 14px;
-        height: 14px;
+        width: 24px;
+        height: 24px;
       }
     }
 
@@ -1258,7 +1308,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .candy-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 3px;
     }
 
@@ -1521,7 +1572,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .back-pill:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -1549,7 +1601,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .stage-guide-pill:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -1617,7 +1670,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .stage-gem-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -1858,7 +1912,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .assist-summary:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: -3px;
     }
 
@@ -2325,7 +2380,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .emblem-nav-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -2747,53 +2803,14 @@ export class OnpuAppShell extends LitElement {
       line-height: 1.2;
     }
 
-    /* Unified quiet secondary HUD control (1 consistent secondary button kind) */
+    /* Stage HUD modifier for shared .onpu-sec-btn (keeps visual styling in onpuControlStyles) */
     .hud-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      min-height: 34px;
-      padding: 4px 11px;
-      border-radius: var(--onpu-radius-pill, 9999px);
-      border: 1.5px solid var(--onpu-border, #e7cde0);
-      background: var(--onpu-pill-bg, #ffffff);
-      color: var(--onpu-ink, #3d2638);
-      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.78rem;
-      font-weight: 800;
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      cursor: pointer;
-      touch-action: manipulation;
-      transition:
-        transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
-        border-color var(--onpu-duration-instant, 90ms) ease-out,
-        background-color var(--onpu-duration-instant, 90ms) ease-out;
-    }
-
-    .hud-btn:active:not(:disabled) {
-      transform: scale(0.97);
-    }
-
-    .hud-btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    .hud-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
-      outline-offset: 2px;
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-      .hud-btn:hover:not(:disabled) {
-        border-color: var(--onpu-pink, #f54ea2);
-      }
     }
 
     .hud-btn[data-active='true'] {
-      border-color: var(--onpu-cyan, #16b8e5);
+      background: color-mix(in oklab, var(--onpu-melody, #16b8e5) 18%, var(--onpu-raised, #31203f));
+      color: var(--onpu-ink, #fff4fa);
     }
 
     /* Frameless bottom-center: 100% viewport-centered circular Play/Tap orb + single transport row */
@@ -2897,7 +2914,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .stage-start-orb:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 4px;
     }
 
@@ -3176,74 +3194,11 @@ export class OnpuAppShell extends LitElement {
 
     .hud-next-stage-btn {
       position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      min-height: 34px;
-      padding: 4px 13px;
-      border-radius: var(--onpu-radius-pill, 9999px);
-      border: 1.5px solid transparent;
-      background: linear-gradient(180deg, #ff5aa5 0%, #c41d72 100%);
-      color: #ffffff;
-      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.78rem;
-      font-weight: 800;
-      white-space: nowrap;
-      cursor: pointer;
-      touch-action: manipulation;
-      box-shadow: 0 4px 12px rgba(196, 29, 114, 0.28);
-      transition:
-        transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
-        filter var(--onpu-duration-instant, 90ms) ease-out;
+      background: color-mix(in oklab, var(--onpu-rhythm, #c41d72) 22%, var(--onpu-raised, #31203f));
+      color: var(--onpu-ink, #fff4fa);
     }
 
-    .hud-next-stage-btn::after {
-      content: '';
-      position: absolute;
-      inset-block: -4px;
-      inset-inline: -2px;
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-      .hud-next-stage-btn:hover {
-        filter: brightness(1.06);
-      }
-    }
-
-    .hud-next-stage-btn:active {
-      transform: scale(0.97);
-    }
-
-    .hud-next-stage-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
-      outline-offset: 2px;
-    }
-
-    .reopen-results-btn {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      min-height: 34px;
-      padding: 4px 12px;
-      border-radius: var(--onpu-radius-pill, 9999px);
-      border: 1.5px solid #d49514;
-      background: #fff6d1;
-      color: #6b4600;
-      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.78rem;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      cursor: pointer;
-      touch-action: manipulation;
-      transition:
-        transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
-        filter var(--onpu-duration-instant, 90ms) ease-out;
-    }
-
+    .hud-next-stage-btn::after,
     .reopen-results-btn::after {
       content: '';
       position: absolute;
@@ -3251,36 +3206,16 @@ export class OnpuAppShell extends LitElement {
       inset-inline: -2px;
     }
 
-    .reopen-results-btn:active {
-      transform: scale(0.97);
-    }
-
-    .reopen-results-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
-      outline-offset: 2px;
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-      .reopen-results-btn:hover {
-        filter: brightness(1.04);
-      }
+    .reopen-results-btn {
+      position: relative;
+      background: color-mix(in oklab, var(--onpu-reward, #f6c443) 20%, var(--onpu-raised, #31203f));
+      color: var(--onpu-ink, #fff4fa);
+      font-variant-numeric: tabular-nums;
     }
 
     .reopen-stars {
-      color: #b87400;
+      color: var(--onpu-reward, #f6c443);
       letter-spacing: -0.02em;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      .reopen-results-btn {
-        background: #362812;
-        border-color: #d49514;
-        color: #ffe394;
-      }
-
-      .reopen-stars {
-        color: #ffd15c;
-      }
     }
 
     /* Keep Stage HUD compact so Play <-> Review never shifts vertically */
@@ -3379,24 +3314,9 @@ export class OnpuAppShell extends LitElement {
     }
 
     .tempo-step-btn {
-      display: inline-grid;
-      place-items: center;
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      border: 1px solid var(--onpu-border, #e7cde0);
-      background: transparent;
-      color: var(--onpu-ink, #3d2638);
       font-weight: 800;
       font-size: 0.86rem;
       line-height: 1;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-
-    .tempo-step-btn:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
     }
 
     .mic-status-pill {
@@ -5214,36 +5134,11 @@ export class OnpuAppShell extends LitElement {
   private renderTabIcon(tab: ActiveTab) {
     switch (tab) {
       case 'quest-map':
-        return html`
-          <svg class="tab-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M4 6 L9.5 4 L14.5 6.5 L20 4.5 V18 L14.5 20 L9.5 17.5 L4 19.5 Z"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linejoin="round"
-            />
-            <path d="M9.5 4 V17.5 M14.5 6.5 V20" stroke="currentColor" stroke-width="1.8" />
-          </svg>
-        `;
+        return html`<span class="tab-icon" aria-hidden="true">${renderOnpuAppIcon('map', 22)}</span>`;
       case 'rhythm-studio':
-        return html`
-          <svg class="tab-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="5" y="4" width="14" height="17" rx="3" stroke="currentColor" stroke-width="2" />
-            <path d="M9 2.5 V5.5 M12 2.5 V5.5 M15 2.5 V5.5 M8.5 10.5 H15.5 M8.5 14.5 H13.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          </svg>
-        `;
+        return html`<span class="tab-icon" aria-hidden="true">${renderOnpuAppIcon('practice', 22)}</span>`;
       case 'album':
-        return html`
-          <svg class="tab-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M12 3 L19 9 L12 21 L5 9 Z"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linejoin="round"
-            />
-            <path d="M5 9 H19 M12 3 L9.5 9 L12 21 L14.5 9 Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
-          </svg>
-        `;
+        return html`<span class="tab-icon" aria-hidden="true">${renderOnpuAppIcon('album', 22)}</span>`;
     }
   }
 
@@ -5392,22 +5287,18 @@ export class OnpuAppShell extends LitElement {
                 `
                 : nothing
             }
-            <en-button
-              class="onpu-icon-btn settings-btn settings-icon-btn"
+            <button
+              type="button"
+              class="onpu-icon-btn settings-btn"
               data-testid="settings-button"
-              variant="ghost"
-              icon-only
               aria-label=${locale === 'ja' ? 'せってい' : 'Settings'}
               @click=${() => {
                 this.settingsOpen = true;
                 this.playUiPop();
               }}
             >
-              <span slot="prefix" class="settings-icon-wrap" aria-hidden="true">
-                ${renderOnpuIcon('gear', 20)}
-              </span>
-              <span slot="label">${locale === 'ja' ? 'せってい' : 'Settings'}</span>
-            </en-button>
+              ${renderOnpuAppIcon('gear', 22)}
+            </button>
           </div>
         </div>
       </header>
@@ -5490,14 +5381,17 @@ export class OnpuAppShell extends LitElement {
             }
           </div>
 
-          <onpu-jewel-button
-            shape="bar"
-            data-testid="map-play-cta"
-            @click=${this.handleSpotlightLaunch}
-          >
-            <span slot="leading" aria-hidden="true">${this.renderPlayTriangleSvg(16)}</span>
-            <span>${locale === 'ja' ? 'プレイ' : 'Play'}</span>
-          </onpu-jewel-button>
+          <div class="map-dock-orb">
+            <onpu-jewel-button
+              shape="orb"
+              data-testid="map-play-cta"
+              aria-label=${locale === 'ja' ? 'プレイ' : 'Play'}
+              @click=${this.handleSpotlightLaunch}
+            >
+              <span slot="leading" aria-hidden="true">${this.renderPlayTriangleSvg(20)}</span>
+              <span class="map-dock-orb-label">${locale === 'ja' ? 'プレイ' : 'Play'}</span>
+            </onpu-jewel-button>
+          </div>
 
           <span class="map-dock-stars">
             ${this.renderStarSvg(currentStageStars.best > 0, 14)}
@@ -7609,7 +7503,7 @@ export class OnpuAppShell extends LitElement {
                   <en-tab slot="tab" value="quest-map" id="tab-quest-map">
                     <span class="tab-label">
                       ${this.renderTabIcon('quest-map')}
-                      <span>${locale === 'ja' ? 'ぼうけんマップ' : 'Quest Map'}</span>
+                      <span>${locale === 'ja' ? 'マップ' : 'Map'}</span>
                     </span>
                   </en-tab>
                   <en-tab slot="tab" value="rhythm-studio" id="tab-rhythm-studio">
