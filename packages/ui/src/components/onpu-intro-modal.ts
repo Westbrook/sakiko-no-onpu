@@ -1,5 +1,6 @@
 import type { InstrumentId, Locale } from '@sakiko/pedagogy';
 import { css, html, LitElement, svg } from 'lit';
+import { defineOnpuJewelButton } from './onpu-jewel-button.ts';
 
 export interface OnpuIntroInstrumentDetail {
   readonly instrument: InstrumentId;
@@ -445,14 +446,13 @@ export class OnpuIntroModal extends LitElement {
         </div>
 
         <div class="cta-row">
-          <button
-            type="button"
-            class="start-btn"
+          <onpu-jewel-button
+            shape="bar"
             data-testid="intro-start-button"
             @click=${this.handleStart}
           >
-            <span>${isJa ? 'ぼうけんをはじめる！' : 'Start Your Adventure!'}</span>
-          </button>
+            <span>${isJa ? 'はじめる' : 'Start'}</span>
+          </onpu-jewel-button>
         </div>
       </div>
     `;
@@ -460,6 +460,7 @@ export class OnpuIntroModal extends LitElement {
 }
 
 export function defineOnpuIntroModal(): void {
+  defineOnpuJewelButton();
   if (typeof customElements !== 'undefined' && !customElements.get('onpu-intro-modal')) {
     customElements.define('onpu-intro-modal', OnpuIntroModal);
   }

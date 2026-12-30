@@ -179,7 +179,10 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     const nativeBtnIds = nativeButtons.map((el) => getAttr(el, 'data-testid'));
     expect(nativeBtnIds).toContain('hud-stars');
     expect(nativeBtnIds).toContain('hud-rank');
-    expect(nativeBtnIds.some((id) => (id ?? '').startsWith('album-world-launch-'))).toBe(true);
+    const jewelBtns = findElements(appShells[0] as AstNode, 'onpu-jewel-button').map((el) =>
+      getAttr(el, 'data-testid'),
+    );
+    expect(jewelBtns.some((id) => (id ?? '').startsWith('album-world-launch-'))).toBe(true);
 
     // Zero-shift locale-toggle uses empty visual label + aria-label
     const segmentedControls = findElements(appShells[0] as AstNode, 'en-segmented-control');
@@ -205,7 +208,10 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     expect(enButtonIds).toContain('restore-pipon-tips');
     expect(enButtonIds).toContain('album-practice-rhythm');
     expect(enButtonIds).toContain('album-practice-trumpet');
-    expect(enButtonIds).toContain('album-review-launch');
+    const rowIds = findElements(appShells[0] as AstNode, 'onpu-row').map((el) =>
+      getAttr(el, 'data-testid'),
+    );
+    expect(rowIds).toContain('album-review-launch');
   });
 
   it('renders English page with <html lang="en">, localized DSD content, and omits Furigana toggle', async () => {

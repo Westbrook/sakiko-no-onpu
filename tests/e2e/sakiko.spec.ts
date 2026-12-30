@@ -756,12 +756,12 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     const dojoView = page.locator('[data-testid="rhythm-studio-view"]');
     await expect(dojoView).toBeVisible();
 
-    const notebooks = dojoView.locator('article.notebook-card');
+    const notebooks = dojoView.locator('onpu-row.etude-row');
     await expect(notebooks).toHaveCount(6);
     await expect(dojoView.locator('[data-testid="sparkle-reviews"]')).toBeVisible();
 
-    // Launch first etude notebook -> enters Focused Arena with 1-line <music-staff notation="rhythm">
-    await notebooks.first().locator('[data-testid="etude-launch-button"]').click();
+    // Launch first etude row -> enters Focused Arena with 1-line <music-staff notation="rhythm">
+    await notebooks.first().click();
     await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
     await expect(page.locator('[data-testid="main-tabs"]')).toHaveCount(0);
     await waitForHydratedScore(page, 'score-stage');

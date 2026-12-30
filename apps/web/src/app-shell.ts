@@ -1119,6 +1119,44 @@ export class OnpuAppShell extends LitElement {
       min-width: 124px;
     }
 
+    .onpu-row-group {
+      background: var(--onpu-sheet, #ffffff);
+      border-radius: var(--onpu-radius-md, 18px);
+      border: 1px solid var(--onpu-line, rgba(61, 38, 56, 0.12));
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .onpu-row-group onpu-row + onpu-row {
+      border-top: 1px solid var(--onpu-line, rgba(61, 38, 56, 0.12));
+    }
+
+    .etude-order-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--onpu-radius-sm, 12px);
+      background: var(--onpu-sunken, #f3e6ef);
+      color: var(--onpu-rhythm, #c41d72);
+      display: inline-grid;
+      place-items: center;
+      font-family: var(--onpu-font-display, system-ui, sans-serif);
+      font-size: 0.95rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .review-glyph {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--onpu-radius-sm, 12px);
+      background: var(--onpu-sunken, #f3e6ef);
+      display: inline-grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
     @media (max-width: 680px) {
       .scallop-ribbon {
         height: 8px;
@@ -3245,6 +3283,31 @@ export class OnpuAppShell extends LitElement {
       }
     }
 
+    /* Keep Stage HUD compact so Play <-> Review never shifts vertically */
+    .onpu-sec-btn.hud-btn,
+    .onpu-sec-btn.reopen-results-btn,
+    .onpu-sec-btn.hud-next-stage-btn {
+      min-height: 30px;
+      height: 30px;
+      padding: 0 10px;
+      gap: 4px;
+      font-size: 0.76rem;
+    }
+
+    @media (max-width: 680px) {
+      .onpu-sec-btn.hud-btn {
+        padding: 0 6px;
+        gap: 3px;
+        font-size: 0.7rem;
+      }
+    }
+
+    .onpu-icon-btn.tempo-step-btn {
+      width: 26px;
+      height: 26px;
+      min-height: 26px;
+    }
+
     .game-play-deck {
       display: flex;
       flex-direction: column;
@@ -5148,27 +5211,6 @@ export class OnpuAppShell extends LitElement {
     `;
   }
 
-  private renderGearSvg(size = 20) {
-    return html`
-      <svg
-        width=${size}
-        height=${size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="var(--en-size-icon-stroke, 1.85)"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path
-          d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"
-        />
-        <circle cx="12" cy="12" r="3" />
-      </svg>
-    `;
-  }
-
   private renderTabIcon(tab: ActiveTab) {
     switch (tab) {
       case 'quest-map':
@@ -5313,14 +5355,45 @@ export class OnpuAppShell extends LitElement {
               <span class="rank-full">${rankTitle}</span>
               <span class="rank-short" aria-hidden="true">Lv.${learnerRank.level}</span>
               <span class="sr-only">
-                ${locale === 'ja' ? '（プリズムアルバムを開く）' : ' (Open Prism Album)'}
+                ${locale === 'ja' ? '（アルバムを開く）' : ' (Open Album)'}
               </span>
             </button>
           </div>
 
           <div class="header-controls">
+            ${
+              this.inStage
+                ? html`
+                  <button
+                    type="button"
+                    class="onpu-sec-btn hud-btn header-stage-btn"
+                    data-testid="back-to-map-button"
+                    aria-label=${locale === 'ja' ? 'マップにもどる' : 'Back to map'}
+                    @click=${this.handleBackToMap}
+                  >
+                    ${renderOnpuIcon('back', 14)}
+                    <span>${locale === 'ja' ? 'マップ' : 'Map'}</span>
+                  </button>
+                  ${
+                    !this.storeView.value.selectedEtudeId && this.storeView.value.selectedStageSpec
+                      ? html`
+                        <button
+                          type="button"
+                          class="onpu-icon-btn header-stage-guide-btn"
+                          data-testid="stage-intro-button"
+                          aria-label=${locale === 'ja' ? 'このステージのガイドを見る' : 'Open stage concept guide'}
+                          @click=${this.handleOpenStageIntro}
+                        >
+                          ${renderOnpuIcon('guide', 18)}
+                        </button>
+                      `
+                      : nothing
+                  }
+                `
+                : nothing
+            }
             <en-button
-              class="settings-btn settings-icon-btn"
+              class="onpu-icon-btn settings-btn settings-icon-btn"
               data-testid="settings-button"
               variant="ghost"
               icon-only
@@ -5331,7 +5404,7 @@ export class OnpuAppShell extends LitElement {
               }}
             >
               <span slot="prefix" class="settings-icon-wrap" aria-hidden="true">
-                ${this.renderGearSvg(20)}
+                ${renderOnpuIcon('gear', 20)}
               </span>
               <span slot="label">${locale === 'ja' ? 'せってい' : 'Settings'}</span>
             </en-button>
@@ -5864,7 +5937,7 @@ export class OnpuAppShell extends LitElement {
               >
                 <button
                   type="button"
-                  class="tempo-step-btn"
+                  class="onpu-icon-btn tempo-step-btn"
                   aria-label=${locale === 'ja' ? 'テンポをさげる' : 'Slower tempo'}
                   ?disabled=${tempoPct <= 60}
                   @click=${() => this.handleAdjustTempo(-5)}
@@ -5874,7 +5947,7 @@ export class OnpuAppShell extends LitElement {
                 <span>♩=${effectiveBpm}<span class="tempo-pct-text"> (${tempoPct}%)</span></span>
                 <button
                   type="button"
-                  class="tempo-step-btn"
+                  class="onpu-icon-btn tempo-step-btn"
                   aria-label=${locale === 'ja' ? 'テンポをあげる' : 'Faster tempo'}
                   ?disabled=${tempoPct >= 100}
                   @click=${() => this.handleAdjustTempo(5)}
@@ -5914,43 +5987,13 @@ export class OnpuAppShell extends LitElement {
               }
             </div>
 
-            <div class="hud-left-row">
-              <button
-                type="button"
-                class="hud-btn"
-                data-testid="back-to-map-button"
-                @click=${this.handleBackToMap}
-              >
-                <svg width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                  <path d="M12.5 4.5 L7 10 L12.5 15.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-                <span>${locale === 'ja' ? 'マップ' : 'Map'}</span>
-              </button>
-              ${
-                !activeEtude && stageSpec
-                  ? html`
-                    <button
-                      type="button"
-                      class="hud-btn"
-                      data-testid="stage-intro-button"
-                      aria-label=${locale === 'ja' ? 'このステージのガイドを見る' : 'Open stage concept guide'}
-                      @click=${this.handleOpenStageIntro}
-                    >
-                      <span aria-hidden="true">?</span>
-                      <span>${locale === 'ja' ? 'ガイド' : 'Guide'}</span>
-                    </button>
-                  `
-                  : nothing
-              }
-            </div>
-
             ${
               hudNextStageLabel
                 ? html`
                   <div class="hud-left-row">
                     <button
                       type="button"
-                      class="hud-next-stage-btn"
+                      class="onpu-sec-btn hud-next-stage-btn"
                       data-testid="hud-next-stage-button"
                       @click=${() => {
                         this.playUiPop();
@@ -5971,7 +6014,7 @@ export class OnpuAppShell extends LitElement {
                 <div class="hud-review-slot">
                   <button
                     type="button"
-                    class="reopen-results-btn"
+                    class="onpu-sec-btn reopen-results-btn"
                     data-testid="reopen-results-button"
                     @click=${() => {
                       this.resultsPopoverOpen = true;
@@ -6068,7 +6111,7 @@ export class OnpuAppShell extends LitElement {
                         ? html`
                           <button
                             type="button"
-                            class="hud-btn"
+                            class="onpu-sec-btn hud-btn"
                             data-testid="listen-button"
                             data-state=${isListening ? 'listening' : isPaused ? 'paused' : 'idle'}
                             data-active=${isListening || isPaused ? 'true' : 'false'}
@@ -6079,12 +6122,7 @@ export class OnpuAppShell extends LitElement {
                                 ? this.renderPauseBarsSvg(14)
                                 : isPaused
                                   ? this.renderPlayTriangleSvg(13)
-                                  : html`
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                      <path d="M5 9 H9 L14 5 V19 L9 15 H5 Z" fill="currentColor" />
-                                      <path d="M17.5 8.5 Q20.5 12 17.5 15.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                                    </svg>
-                                  `
+                                  : renderOnpuIcon('listen', 14)
                             }
                             <span class="label-sizer">
                               <span>${locale === 'ja' ? listenLabelJa : listenLabelEn}</span>
@@ -6102,7 +6140,7 @@ export class OnpuAppShell extends LitElement {
                         ? html`
                           <button
                             type="button"
-                            class="hud-btn"
+                            class="onpu-sec-btn hud-btn"
                             data-testid="stop-button"
                             @click=${this.handleStop}
                           >
@@ -6288,114 +6326,86 @@ export class OnpuAppShell extends LitElement {
           </div>
         </div>
 
-        <div class="cards-grid">
+        <div class="onpu-row-group">
           ${PRISM_RHYTHM_ETUDES.map((etude) => {
             const stars = etudeStarsMap[etude.id] ?? 0;
-            const ctaText =
-              stars >= 3
-                ? locale === 'ja'
-                  ? '★3マスター済！もう一度'
-                  : '3-Star Mastered! Replay'
-                : locale === 'ja'
-                  ? '★3チャレンジ！'
-                  : '3-Star Challenge!';
 
             return html`
-              <article class="etude-card notebook-card">
-                <div>
-                  <div class="notebook-header">
-                    <span class="notebook-rainbow-pill">
-                      <span>Notebook ${etude.order}</span>
-                      <span>· ${etude.exercise.meter.beats}/${etude.exercise.meter.beatType}</span>
-                      <span>· ♩=${etude.exercise.tempoBpm}</span>
-                    </span>
-
-                    <span
-                      class="star-trio"
-                      role="img"
-                      aria-label=${locale === 'ja' ? `獲得スター ${stars}/3` : `${stars} of 3 stars earned`}
-                    >
-                      ${this.renderStarSvg(stars >= 1, 14)}
-                      ${this.renderStarSvg(stars >= 2, 14)}
-                      ${this.renderStarSvg(stars >= 3, 14)}
-                    </span>
-                  </div>
-
-                  <h3 class="etude-title">
-                    <onpu-ruby-text
-                      .text=${etude.title}
-                      .locale=${locale}
-                      .furigana=${furigana}
-                    ></onpu-ruby-text>
-                  </h3>
-
-                  <p class="etude-tip">
-                    <onpu-ruby-text
-                      .text=${etude.focusLabel}
-                      .locale=${locale}
-                      .furigana=${furigana}
-                    ></onpu-ruby-text>
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  class="candy-btn candy-btn-primary notebook-cta"
-                  data-testid="etude-launch-button"
-                  @click=${() => this.handleLaunchEtude(etude.id)}
+              <onpu-row
+                class="etude-row"
+                data-testid="etude-launch-button"
+                @click=${() => this.handleLaunchEtude(etude.id)}
+              >
+                <span slot="leading" class="etude-order-badge" aria-hidden="true">
+                  ${etude.order}
+                </span>
+                <strong class="etude-title">
+                  <onpu-ruby-text
+                    .text=${etude.title}
+                    .locale=${locale}
+                    .furigana=${furigana}
+                  ></onpu-ruby-text>
+                </strong>
+                <span class="setting-desc">
+                  ${etude.exercise.meter.beats}/${etude.exercise.meter.beatType} · ♩=${etude.exercise.tempoBpm}
+                </span>
+                <span
+                  slot="trailing"
+                  class="star-trio"
+                  role="img"
+                  aria-label=${locale === 'ja' ? `獲得スター ${stars}/3` : `${stars} of 3 stars earned`}
                 >
-                  ${this.renderStarSvg(true, 16)}
-                  <span>${ctaText}</span>
-                </button>
-              </article>
+                  ${this.renderStarSvg(stars >= 1, 14)}
+                  ${this.renderStarSvg(stars >= 2, 14)}
+                  ${this.renderStarSvg(stars >= 3, 14)}
+                </span>
+              </onpu-row>
             `;
           })}
         </div>
 
-        <!-- Today's Sparkle Reviews (FSRS Rhythm & Reading Queue) -->
+        <!-- Due reviews (FSRS Rhythm & Reading Queue) -->
         <section data-testid="sparkle-reviews">
           <h3 class="sub-section-title">
             ${this.renderSparkleSvg(18, '#C41D72')}
             <span>
               ${
                 locale === 'ja'
-                  ? `今日のキラキラ復習 (${rhythmDue.length})`
-                  : `Today's Sparkle Reviews (${rhythmDue.length})`
+                  ? `今日のふくしゅう (${rhythmDue.length})`
+                  : `Due today (${rhythmDue.length})`
               }
             </span>
           </h3>
 
-          <div class="queue-list">
+          <div class="onpu-row-group">
             ${rhythmDue.slice(0, 6).map(
               (item) => html`
-                <div class="list-row">
-                  <div>
-                    <strong>
-                      <onpu-ruby-text
-                        .text=${item.atom.name}
-                        .locale=${locale}
-                        .furigana=${furigana}
-                      ></onpu-ruby-text>
-                    </strong>
-                    <div class="setting-desc">
-                      Stage ${item.atom.stageTier} · ${
-                        item.isDue
-                          ? locale === 'ja'
-                            ? '復習タイミング'
-                            : 'Due for review'
-                          : locale === 'ja'
-                            ? 'あたらしいスキル'
-                            : 'New skill'
-                      }
-                    </div>
-                  </div>
-                  <en-button
-                    variant="secondary"
-                    @click=${() => this.handleLaunchReviewItem(item)}
-                  >
-                    ${locale === 'ja' ? 'ちょうせん' : 'Play'}
-                  </en-button>
-                </div>
+                <onpu-row @click=${() => this.handleLaunchReviewItem(item)}>
+                  <span slot="leading" class="review-glyph" aria-hidden="true">
+                    ${this.renderSparkleSvg(16, 'var(--onpu-rhythm)')}
+                  </span>
+                  <strong>
+                    <onpu-ruby-text
+                      .text=${item.atom.name}
+                      .locale=${locale}
+                      .furigana=${furigana}
+                    ></onpu-ruby-text>
+                  </strong>
+                  <span class="setting-desc">
+                    Stage ${item.atom.stageTier} · ${
+                      item.isDue
+                        ? locale === 'ja'
+                          ? '復習タイミング'
+                          : 'Due'
+                        : locale === 'ja'
+                          ? 'あたらしいスキル'
+                          : 'New'
+                    }
+                  </span>
+                  <span slot="trailing" aria-hidden="true">
+                    ${renderOnpuIcon('chevron-right', 18)}
+                  </span>
+                </onpu-row>
               `,
             )}
           </div>
@@ -6614,33 +6624,33 @@ export class OnpuAppShell extends LitElement {
                   ${
                     worldUnlocked
                       ? html`
-                        <button
-                          type="button"
-                          class="candy-btn candy-btn-primary emblem-launch-btn"
+                        <onpu-jewel-button
+                          shape="bar"
+                          class="emblem-launch-btn"
                           data-testid="album-world-launch-${song.id}"
                           @click=${() => this.handleAlbumLaunchWorld(song.id)}
                         >
-                          ${this.renderPlayTriangleSvg(13)}
+                          <span slot="leading" aria-hidden="true">${this.renderPlayTriangleSvg(13)}</span>
                           <span>
-                            ${locale === 'ja' ? `ステージ${unlocked}を演奏` : `Play Stage ${unlocked}`}
+                            ${locale === 'ja' ? `ステージ${unlocked}` : `Stage ${unlocked}`}
                           </span>
-                        </button>
+                        </onpu-jewel-button>
                       `
                       : html`
-                        <button
-                          type="button"
-                          class="candy-btn candy-btn-secondary emblem-launch-btn"
+                        <onpu-jewel-button
+                          shape="bar"
+                          class="emblem-launch-btn"
                           data-testid="album-world-launch-${song.id}"
-                          disabled
+                          ?disabled=${true}
                         >
                           <span>
                             ${
                               locale === 'ja'
-                                ? `ワールド${prevWorldNum}の全ステージクリアで解放`
-                                : `Clear all World ${prevWorldNum} stages`
+                                ? `ワールド${prevWorldNum}をクリア`
+                                : `Clear World ${prevWorldNum}`
                             }
                           </span>
-                        </button>
+                        </onpu-jewel-button>
                       `
                   }
                 </div>
@@ -6649,64 +6659,59 @@ export class OnpuAppShell extends LitElement {
           </div>
         </section>
 
-        <!-- Sparkle Review Quests -->
+        <!-- Due reviews (FSRS) -->
         <section>
           <h3 class="sub-section-title">
             ${this.renderSparkleSvg(18, '#6930C3')}
             <span>
               ${
                 locale === 'ja'
-                  ? `今日のキラキラ復習クエスト (${dueQueue.length})`
-                  : `Today's Sparkle Review Quests (${dueQueue.length})`
+                  ? `今日のふくしゅう (${dueQueue.length})`
+                  : `Due today (${dueQueue.length})`
               }
             </span>
           </h3>
-          <div class="queue-list">
+          <div class="onpu-row-group">
             ${dueQueue.slice(0, 5).map(
               (item) => html`
-                <div class="list-row">
-                  <div>
-                    <strong>
-                      <onpu-ruby-text
-                        .text=${item.atom.name}
-                        .locale=${locale}
-                        .furigana=${furigana}
-                      ></onpu-ruby-text>
-                    </strong>
-                    <div class="setting-desc">
-                      ${
-                        item.atom.pillar === 'rhythm-reading'
-                          ? locale === 'ja'
-                            ? '読譜・リズム'
-                            : 'Reading & Rhythm'
-                          : locale === 'ja'
-                            ? instProfile.displayName.ja
-                            : instProfile.displayName.en
-                      }
-                      · Stage ${item.atom.stageTier}
-                    </div>
-                  </div>
-                  <div class="review-row-actions">
-                    <en-badge variant=${item.isDue ? 'warning' : 'neutral'}>
-                      ${
-                        item.isDue
-                          ? locale === 'ja'
-                            ? '復習'
-                            : 'Due'
-                          : locale === 'ja'
-                            ? '新規'
-                            : 'New'
-                      }
-                    </en-badge>
-                    <en-button
-                      data-testid="album-review-launch"
-                      variant="secondary"
-                      @click=${() => this.handleLaunchReviewItem(item)}
-                    >
-                      ${locale === 'ja' ? 'ちょうせん' : 'Practice'}
-                    </en-button>
-                  </div>
-                </div>
+                <onpu-row
+                  data-testid="album-review-launch"
+                  @click=${() => this.handleLaunchReviewItem(item)}
+                >
+                  <span slot="leading" class="review-glyph" aria-hidden="true">
+                    ${this.renderSparkleSvg(16, item.atom.pillar === 'rhythm-reading' ? 'var(--onpu-rhythm)' : 'var(--onpu-melody)')}
+                  </span>
+                  <strong>
+                    <onpu-ruby-text
+                      .text=${item.atom.name}
+                      .locale=${locale}
+                      .furigana=${furigana}
+                    ></onpu-ruby-text>
+                  </strong>
+                  <span class="setting-desc">
+                    ${
+                      item.atom.pillar === 'rhythm-reading'
+                        ? locale === 'ja'
+                          ? '読譜・リズム'
+                          : 'Rhythm'
+                        : locale === 'ja'
+                          ? instProfile.displayName.ja
+                          : instProfile.displayName.en
+                    }
+                    · Stage ${item.atom.stageTier} · ${
+                      item.isDue
+                        ? locale === 'ja'
+                          ? '復習'
+                          : 'Due'
+                        : locale === 'ja'
+                          ? '新規'
+                          : 'New'
+                    }
+                  </span>
+                  <span slot="trailing" aria-hidden="true">
+                    ${renderOnpuIcon('chevron-right', 18)}
+                  </span>
+                </onpu-row>
               `,
             )}
           </div>

@@ -685,8 +685,10 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     const coachHosts = findElements(victoryHosts[0], 'onpu-mascot-coach');
     expect(coachHosts.length).toBe(1);
     expect(getAttr(coachHosts[0], 'bare')).toBe('');
-    const victoryButtons = findElements(victoryHosts[0], 'button');
-    expect(victoryButtons.length).toBe(4);
+    const victoryButtons = [
+      ...findElements(victoryHosts[0], 'button'),
+      ...findElements(victoryHosts[0], 'onpu-jewel-button'),
+    ].filter((el) => getAttr(el, 'data-testid') !== undefined);
     expect(victoryButtons.map((btn) => getAttr(btn, 'data-testid'))).toEqual([
       'micro-repair-button',
       'victory-replay-button',
@@ -822,7 +824,7 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
 
     const jaButtons = findElements(coaches[1], 'button');
     expect(jaButtons).toHaveLength(1);
-    expect(getAttr(jaButtons[0], 'class')).toBe('dismiss-btn');
+    expect(getAttr(jaButtons[0], 'class')).toContain('dismiss-btn');
     expect(getAttr(jaButtons[0], 'aria-label')).toBe('ヒントをとじる');
 
     const enButtons = findElements(coaches[2], 'button');
@@ -1846,13 +1848,13 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     expect(enText.includes('New in this stage')).toBe(true);
     expect(enText.includes('Quarter-Note Pulse')).toBe(true);
     expect(enText.includes('Rhythm Focus')).toBe(true);
-    expect(enText.includes("Let's Play!")).toBe(true);
+    expect(enText.includes('Play')).toBe(true);
 
     const jaText = collectText(modals[1]);
     expect(jaText.includes('このステージの新しいこと')).toBe(false);
     expect(jaText.includes('ふくしゅうで みがこう')).toBe(true);
     expect(jaText.includes('記譜 ド')).toBe(true);
-    expect(jaText.includes('ステージスタート！')).toBe(true);
+    expect(jaText.includes('プレイ')).toBe(true);
   });
 
   it('renders onpu-jewel-button (bar/orb/busy/disabled) and onpu-row (button/locked/href) via DSD', async () => {

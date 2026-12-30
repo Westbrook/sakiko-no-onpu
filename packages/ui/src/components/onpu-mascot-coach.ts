@@ -1,5 +1,7 @@
 import type { Locale, RubyText } from '@sakiko/pedagogy';
 import { css, html, LitElement, svg } from 'lit';
+import { renderOnpuIcon } from '../icons.ts';
+import { onpuControlStyles } from '../styles/controls.ts';
 import { defineOnpuRubyText } from './onpu-ruby-text.ts';
 
 export type MascotMood = 'idle' | 'listening' | 'cheering' | 'encouraging' | 'celebrating';
@@ -56,7 +58,9 @@ export class OnpuMascotCoach extends LitElement {
     this.tipId = '';
   }
 
-  static override styles = css`
+  static override styles = [
+    onpuControlStyles,
+    css`
     :host {
       display: block;
       max-width: 100%;
@@ -510,7 +514,8 @@ export class OnpuMascotCoach extends LitElement {
         transition: none;
       }
     }
-  `;
+  `,
+  ];
 
   private renderEyesAndMouth() {
     switch (this.mood) {
@@ -742,11 +747,11 @@ export class OnpuMascotCoach extends LitElement {
                 ? html`
                   <button
                     type="button"
-                    class="dismiss-btn"
+                    class="onpu-icon-btn dismiss-btn"
                     aria-label=${isJa ? 'ヒントをとじる' : 'Dismiss tip'}
                     @click=${this.handleDismiss}
                   >
-                    <span aria-hidden="true">×</span>
+                    ${renderOnpuIcon('close', 16)}
                   </button>
                 `
                 : null
