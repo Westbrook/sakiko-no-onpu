@@ -2175,15 +2175,23 @@ test.describe('OS-Preference Dark Theme', () => {
     const pitchGeom = await page.evaluate(() => {
       const shell = document.querySelector('onpu-app-shell');
       const ribbon = shell?.shadowRoot?.querySelector('onpu-pitch-ribbon');
+      const bar = shell?.shadowRoot
+        ?.querySelector('[data-testid="hud-bottom-right"]')
+        ?.getBoundingClientRect();
+      const card = ribbon?.shadowRoot?.querySelector('.ribbon-card')?.getBoundingClientRect();
       const track = ribbon?.shadowRoot?.querySelector('.meter-track')?.getBoundingClientRect();
       const needle = ribbon?.shadowRoot?.querySelector('.needle')?.getBoundingClientRect();
-      if (!track || !needle) return null;
+      if (!track || !needle || !bar || !card) return null;
       return {
         isHorizontal: track.width > track.height,
         xDelta: Math.abs(needle.left + needle.width / 2 - (track.left + track.width / 2)),
+        fitsInBar: card.top >= bar.top - 1 && card.bottom <= bar.bottom + 1,
       };
     });
     expect(pitchGeom?.isHorizontal, 'Pitch accuracy track should be horizontal on mobile').toBe(
+      true,
+    );
+    expect(pitchGeom?.fitsInBar, 'Compact pitch ribbon should fit inside the 66px bottom bar').toBe(
       true,
     );
     expect(

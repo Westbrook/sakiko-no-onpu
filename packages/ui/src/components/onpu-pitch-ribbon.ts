@@ -28,6 +28,7 @@ export class OnpuPitchRibbon extends LitElement {
     showFingerings: { type: Boolean, attribute: 'show-fingerings' },
     toleranceCents: { type: Number, attribute: 'tolerance-cents' },
     orientation: { type: String, reflect: true },
+    compact: { type: Boolean, reflect: true },
   };
 
   declare locale: Locale;
@@ -42,6 +43,7 @@ export class OnpuPitchRibbon extends LitElement {
   declare showFingerings: boolean;
   declare toleranceCents: number;
   declare orientation: 'horizontal' | 'vertical';
+  declare compact: boolean;
 
   constructor() {
     super();
@@ -57,6 +59,7 @@ export class OnpuPitchRibbon extends LitElement {
     this.showFingerings = true;
     this.toleranceCents = 25;
     this.orientation = 'horizontal';
+    this.compact = false;
   }
 
   static override styles = css`
@@ -457,6 +460,93 @@ export class OnpuPitchRibbon extends LitElement {
 
     :host([orientation='vertical']) .hz-readout,
     :host([orientation='vertical']) .star-bar {
+      display: none;
+    }
+
+    /* Compact Frameless Horizontal Pitch Accuracy Bar (mobile 66px Stage bottom bar) */
+    :host([compact][orientation='horizontal']) {
+      width: 100%;
+    }
+
+    :host([compact][orientation='horizontal']) .ribbon-card {
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+      height: 44px;
+      box-sizing: border-box;
+      padding: 0;
+      border-radius: 0;
+      border: none;
+      background: transparent;
+      box-shadow: none;
+      overflow: visible;
+    }
+
+    :host([compact][orientation='horizontal']) .ribbon-card::before {
+      display: none;
+    }
+
+    :host([compact][orientation='horizontal']) .header-row {
+      flex-shrink: 0;
+      flex-wrap: nowrap;
+      gap: 6px;
+    }
+
+    :host([compact][orientation='horizontal']) .target-group {
+      flex-wrap: nowrap;
+      gap: 6px;
+    }
+
+    :host([compact][orientation='horizontal']) .target-note {
+      font-size: 0.96rem;
+      line-height: 1;
+    }
+
+    :host([compact][orientation='horizontal']) .valve-chip {
+      font-size: 0.68rem;
+      padding-block: 2px;
+      padding-inline: 7px;
+      white-space: nowrap;
+    }
+
+    :host([compact][orientation='horizontal']) .badges {
+      display: none;
+    }
+
+    :host([compact][orientation='horizontal']) .meter-track {
+      flex: 1;
+      min-width: 80px;
+      height: 24px;
+    }
+
+    :host([compact][orientation='horizontal']) .center-star {
+      width: 14px;
+      height: 14px;
+    }
+
+    :host([compact][orientation='horizontal']) .needle {
+      top: 3px;
+      bottom: 3px;
+      width: 10px;
+    }
+
+    :host([compact][orientation='horizontal']) .footer-row {
+      flex-shrink: 0;
+      gap: 4px;
+      font-size: 0.72rem;
+    }
+
+    :host([compact][orientation='horizontal']) .status-text {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    :host([compact][orientation='horizontal']) .hz-readout,
+    :host([compact][orientation='horizontal']) .star-bar {
       display: none;
     }
   `;

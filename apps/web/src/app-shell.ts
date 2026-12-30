@@ -6164,6 +6164,7 @@ export class OnpuAppShell extends LitElement {
                       ? html`
                         <onpu-pitch-ribbon
                           orientation=${this.isMobileViewport ? 'horizontal' : 'vertical'}
+                          ?compact=${this.isMobileViewport}
                           data-testid="pitch-ribbon"
                           .locale=${locale}
                           .instrument=${instrument}
