@@ -101,31 +101,10 @@ export const onpuControlStyles = css`
     filter: saturate(0.3);
   }
 
-  @keyframes onpu-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  .onpu-spinner {
-    display: inline-block;
-    width: 15px;
-    height: 15px;
-    border-radius: 50%;
-    border: 2px solid color-mix(in oklab, currentColor 35%, transparent);
-    border-top-color: currentColor;
-    animation: onpu-spin 700ms linear infinite;
-    flex-shrink: 0;
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .onpu-sec-btn,
     .onpu-icon-btn {
       transition: none;
-    }
-
-    .onpu-spinner {
-      animation-duration: 1.6s;
     }
   }
 `;

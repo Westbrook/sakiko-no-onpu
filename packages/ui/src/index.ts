@@ -123,7 +123,9 @@ export {
   type ThroughLineProgressSummary,
 } from './store.ts';
 export { onpuControlStyles } from './styles/controls.ts';
+export { onpuDockStyles } from './styles/dock.ts';
 export { onpuSheetStyles } from './styles/sheet.ts';
+export { onpuTabStyles } from './styles/tabs.ts';
 export {
   createPrismDarkTheme,
   createPrismTheme,

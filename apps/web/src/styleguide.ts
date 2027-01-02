@@ -26,7 +26,9 @@ import {
   type OnpuAppIconName,
   type OnpuIconName,
   onpuControlStyles,
+  onpuDockStyles,
   onpuSheetStyles,
+  onpuTabStyles,
   renderOnpuAppIcon,
   renderOnpuIcon,
 } from '@sakiko/ui';
@@ -130,7 +132,9 @@ export class OnpuStyleguide extends LitElement {
 
   static override styles = [
     onpuControlStyles,
+    onpuDockStyles,
     onpuSheetStyles,
+    onpuTabStyles,
     css`
       :host {
         display: block;
@@ -376,31 +380,6 @@ export class OnpuStyleguide extends LitElement {
         --onpu-orb-size: 90px;
       }
 
-      .sg-dock-orb {
-        position: relative;
-        align-self: stretch;
-        width: 90px;
-      }
-
-      .sg-dock-orb onpu-jewel-button {
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-      }
-
-      en-tabs.sg-preview-tabs {
-        --en-tab-selected-background: transparent;
-        --en-tab-selected-color: var(--onpu-rhythm, #c41d72);
-        --en-tab-indicator-color: transparent;
-        --en-tab-hover-background: transparent;
-        --en-color-line: transparent;
-      }
-
-      :host([data-theme='dark']) en-tabs.sg-preview-tabs {
-        --en-tab-selected-color: #ff6db8;
-      }
-
       en-tabs.sg-preview-tabs::part(tab-list) {
         height: 66px;
         box-sizing: border-box;
@@ -413,27 +392,13 @@ export class OnpuStyleguide extends LitElement {
       }
 
       en-tabs.sg-preview-tabs en-tab {
-        font-family: var(--onpu-font-display);
         font-size: 0.72rem;
-        font-weight: 800;
         justify-content: center;
-        color: var(--onpu-ink-muted);
-        --en-tab-background: transparent;
-        --en-tab-border-color: transparent;
-        --en-tab-selected-background: transparent;
-        --en-tab-selected-border-color: transparent;
       }
 
-      .sg-tab-label {
-        display: inline-flex;
+      en-tabs.sg-preview-tabs .onpu-tab-label {
         flex-direction: column;
-        align-items: center;
         gap: 4px;
-      }
-
-      en-tabs.sg-preview-tabs en-tab:not([selected]) .sg-tab-icon {
-        opacity: 0.62;
-        filter: saturate(0.45);
       }
 
       .sg-row-group {
@@ -838,10 +803,10 @@ export class OnpuStyleguide extends LitElement {
               <strong style="font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
                 ${isJa ? 'パルスのたね' : 'Pulse Seed'}
               </strong>
-              <div class="sg-dock-orb">
+              <div class="onpu-dock-orb">
                 <onpu-jewel-button shape="orb">
                   <span slot="leading" aria-hidden="true">${this.renderPlayTriangle(20)}</span>
-                  <span class="sg-orb-label">${isJa ? 'プレイ' : 'Play'}</span>
+                  <span class="onpu-dock-orb-label">${isJa ? 'プレイ' : 'Play'}</span>
                 </onpu-jewel-button>
               </div>
               <span style="display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;font-weight:800;font-size:0.86rem;color:var(--onpu-ink-muted)">
@@ -849,7 +814,7 @@ export class OnpuStyleguide extends LitElement {
               </span>
             </div>
             <en-tabs
-              class="sg-preview-tabs"
+              class="onpu-tabs sg-preview-tabs"
               label="Preview navigation"
               .value=${this.previewTab}
               @en-change=${(e: Event) => {
@@ -860,20 +825,20 @@ export class OnpuStyleguide extends LitElement {
               }}
             >
               <en-tab slot="tab" value="map">
-                <span class="sg-tab-label">
-                  <span class="sg-tab-icon">${renderOnpuAppIcon('map', 24)}</span>
+                <span class="onpu-tab-label">
+                  <span class="onpu-tab-icon">${renderOnpuAppIcon('map', 24)}</span>
                   <span>${isJa ? 'マップ' : 'Map'}</span>
                 </span>
               </en-tab>
               <en-tab slot="tab" value="practice">
-                <span class="sg-tab-label">
-                  <span class="sg-tab-icon">${renderOnpuAppIcon('practice', 24)}</span>
+                <span class="onpu-tab-label">
+                  <span class="onpu-tab-icon">${renderOnpuAppIcon('practice', 24)}</span>
                   <span>${isJa ? 'れんしゅう' : 'Practice'}</span>
                 </span>
               </en-tab>
               <en-tab slot="tab" value="album">
-                <span class="sg-tab-label">
-                  <span class="sg-tab-icon">${renderOnpuAppIcon('album', 24)}</span>
+                <span class="onpu-tab-label">
+                  <span class="onpu-tab-icon">${renderOnpuAppIcon('album', 24)}</span>
                   <span>${isJa ? 'アルバム' : 'Album'}</span>
                 </span>
               </en-tab>

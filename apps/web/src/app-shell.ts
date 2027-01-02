@@ -36,7 +36,9 @@ import {
   type OnpuReviewSelectEventDetail,
   type OnpuRhythmPad,
   onpuControlStyles,
+  onpuDockStyles,
   onpuSheetStyles,
+  onpuTabStyles,
   type PracticeStore,
   renderOnpuAppIcon,
   renderOnpuIcon,
@@ -544,7 +546,9 @@ export class OnpuAppShell extends LitElement {
 
   static override styles = [
     onpuControlStyles,
+    onpuDockStyles,
     onpuSheetStyles,
+    onpuTabStyles,
     css`
     :host {
       display: block;
@@ -7603,7 +7607,7 @@ export class OnpuAppShell extends LitElement {
             : html`
               <main class="main-shell">
                 <en-tabs
-                  class="nav-tabs"
+                  class="onpu-tabs nav-tabs"
                   data-testid="main-tabs"
                   label=${locale === 'ja' ? 'メインナビゲーション' : 'Main Navigation'}
                   .value=${this.activeTab}

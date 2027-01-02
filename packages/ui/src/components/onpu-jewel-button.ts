@@ -163,29 +163,16 @@ export class OnpuJewelButton extends LitElement {
       cursor: not-allowed;
     }
 
-    .spinner {
-      display: inline-block;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      border: 2.5px solid rgba(255, 255, 255, 0.4);
-      border-top-color: #ffffff;
-      animation: onpu-jewel-spin 700ms linear infinite;
+    en-spinner.jewel-spinner {
+      --en-spinner-size: 16px;
+      --en-color-accent: #ffffff;
+      color: #ffffff;
       flex-shrink: 0;
-    }
-
-    @keyframes onpu-jewel-spin {
-      to {
-        transform: rotate(360deg);
-      }
     }
 
     @media (prefers-reduced-motion: reduce) {
       .jewel {
         transition: none;
-      }
-      .spinner {
-        animation-duration: 1.6s;
       }
     }
   `;
@@ -211,7 +198,7 @@ export class OnpuJewelButton extends LitElement {
       >
         ${
           this.busy
-            ? html`<span class="spinner" aria-hidden="true"></span>`
+            ? html`<en-spinner class="jewel-spinner" aria-hidden="true"></en-spinner>`
             : html`<slot name="leading"></slot>`
         }
         <slot></slot>
