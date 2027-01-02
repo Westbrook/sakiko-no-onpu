@@ -746,14 +746,15 @@ export class OnpuMascotCoach extends LitElement {
             ${
               this.dismissable
                 ? html`
-                  <button
-                    type="button"
-                    class="onpu-icon-btn dismiss-btn"
+                  <en-button
+                    variant="ghost"
+                    icon-only
+                    class="onpu-icon-compact dismiss-btn"
                     aria-label=${isJa ? 'ヒントをとじる' : 'Dismiss tip'}
                     @click=${this.handleDismiss}
                   >
-                    ${renderOnpuIcon('close', 16)}
-                  </button>
+                    <span slot="prefix" aria-hidden="true">${renderOnpuIcon('close', 16)}</span>
+                  </en-button>
                 `
                 : null
             }

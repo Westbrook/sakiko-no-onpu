@@ -115,7 +115,7 @@ async function expectTranscriptHidden(
 async function dismissPiponIfMobile(page: Page): Promise<void> {
   const vp = page.viewportSize();
   if (!vp || vp.width > 900) return;
-  const dismissBtn = page.locator('[data-testid="pipon-float-layer"] button.dismiss-btn');
+  const dismissBtn = page.locator('[data-testid="pipon-float-layer"] .dismiss-btn');
   if ((await dismissBtn.count()) > 0 && (await dismissBtn.first().isVisible())) {
     await dismissBtn.first().click();
     await expect(page.locator('[data-testid="pipon-float-layer"]')).toHaveCount(0);
@@ -533,7 +533,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     // On mobile, floating Pipon intentionally sits prominently over content until dismissed via ×
     const isMobile = (page.viewportSize()?.width ?? 1440) <= 680;
     if (isMobile) {
-      await spotlightCoach.locator('button.dismiss-btn').click();
+      await spotlightCoach.locator('.dismiss-btn').click();
       await expect(spotlightCoach).toHaveCount(0);
       await page.locator('[data-testid="settings-button"]').click();
       const restoreDialog = page.locator('[data-testid="settings-dialog"]');
@@ -542,7 +542,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await restoreDialog.locator('en-button[variant="primary"]', { hasText: 'Close' }).click();
       await expect(restoreDialog.locator('dialog')).not.toBeVisible();
       await expect(spotlightCoach).toBeVisible();
-      await spotlightCoach.locator('button.dismiss-btn').click();
+      await spotlightCoach.locator('.dismiss-btn').click();
       await expect(spotlightCoach).toHaveCount(0);
     }
 
@@ -564,7 +564,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(spotlightCoach).toHaveCount(0);
 
     if (isMobile) {
-      await stageCoach.locator('button.dismiss-btn').click();
+      await stageCoach.locator('.dismiss-btn').click();
       await expect(stageCoach).toHaveCount(0);
     }
 
@@ -598,7 +598,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await page.locator('#tab-quest-map').click();
     await expect(spotlightCoach).toBeVisible();
 
-    await spotlightCoach.locator('button.dismiss-btn').click();
+    await spotlightCoach.locator('.dismiss-btn').click();
     await expect(spotlightCoach).toHaveCount(0);
 
     await page.locator('[data-testid="settings-button"]').click();
@@ -910,7 +910,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
           'fixed',
         );
         if (vp.width <= 680) {
-          await piponLayer.locator('button.dismiss-btn').click();
+          await piponLayer.locator('.dismiss-btn').click();
           await expect(piponLayer).toHaveCount(0);
         }
       }

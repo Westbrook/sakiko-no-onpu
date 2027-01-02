@@ -1186,9 +1186,9 @@ export class OnpuVictoryCurtain extends LitElement {
                   <div class="next-suggestions-list">
                     ${this.nextSuggestions.map(
                       (item) => html`
-                        <button
-                          type="button"
-                          class="onpu-sec-btn suggestion-chip-btn"
+                        <en-button
+                          variant="secondary"
+                          class="onpu-btn-compact suggestion-chip-btn"
                           data-testid="victory-suggestion-${item.id}"
                           @click=${() => {
                             this.dispatchEvent(
@@ -1200,13 +1200,15 @@ export class OnpuVictoryCurtain extends LitElement {
                             );
                           }}
                         >
-                          <span>${item.label}</span>
-                          ${
-                            item.sublabel
-                              ? html`<span class="suggestion-sub">${item.sublabel}</span>`
-                              : null
-                          }
-                        </button>
+                          <span slot="label">
+                            ${item.label}
+                            ${
+                              item.sublabel
+                                ? html`<span class="suggestion-sub">${item.sublabel}</span>`
+                                : null
+                            }
+                          </span>
+                        </en-button>
                       `,
                     )}
                   </div>
@@ -1228,16 +1230,16 @@ export class OnpuVictoryCurtain extends LitElement {
               ${
                 hasEvaluations
                   ? html`
-                    <button
-                      type="button"
-                      class="onpu-sec-btn secondary-btn"
+                    <en-button
+                      variant="secondary"
+                      class="secondary-btn"
                       data-accent="review"
                       data-testid="victory-review-button"
                       @click=${() => this.emitAction('onpu-victory-review')}
                     >
-                      ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>`}
-                      <span>${isJa ? '楽譜' : 'Review'}<span class="sr-only">${isJa ? 'でくわしく見る' : ' on Score'}</span></span>
-                    </button>
+                      <span slot="prefix" aria-hidden="true">${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>`}</span>
+                      <span slot="label">${isJa ? '楽譜' : 'Review'}<span class="sr-only">${isJa ? 'でくわしく見る' : ' on Score'}</span></span>
+                    </en-button>
                   `
                   : null
               }
@@ -1245,16 +1247,16 @@ export class OnpuVictoryCurtain extends LitElement {
               ${
                 this.needsMicroRepair
                   ? html`
-                    <button
-                      type="button"
-                      class="onpu-sec-btn secondary-btn"
+                    <en-button
+                      variant="secondary"
+                      class="secondary-btn"
                       data-accent="repair"
                       data-testid="micro-repair-button"
                       @click=${() => this.emitAction('onpu-victory-repair')}
                     >
-                      ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>`}
-                      <span>${isJa ? 'スロー75%' : '75%'}<span class="sr-only">${isJa ? ' 魔法リプレイ' : ' Slow-Mo'}</span></span>
-                    </button>
+                      <span slot="prefix" aria-hidden="true">${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>`}</span>
+                      <span slot="label">${isJa ? 'スロー75%' : '75%'}<span class="sr-only">${isJa ? ' 魔法リプレイ' : ' Slow-Mo'}</span></span>
+                    </en-button>
                   `
                   : null
               }
@@ -1262,30 +1264,30 @@ export class OnpuVictoryCurtain extends LitElement {
               ${
                 this.canAdvanceStage
                   ? html`
-                    <button
-                      type="button"
-                      class="onpu-sec-btn secondary-btn"
+                    <en-button
+                      variant="secondary"
+                      class="secondary-btn"
                       data-accent="replay"
                       data-testid="victory-replay-button"
                       @click=${() => this.emitAction('onpu-victory-replay')}
                     >
-                      ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>`}
-                      <span>${isJa ? 'もう一回' : 'Replay'}</span>
-                    </button>
+                      <span slot="prefix" aria-hidden="true">${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>`}</span>
+                      <span slot="label">${isJa ? 'もう一回' : 'Replay'}</span>
+                    </en-button>
                   `
                   : null
               }
 
-              <button
-                type="button"
-                class="onpu-sec-btn secondary-btn"
+              <en-button
+                variant="secondary"
+                class="secondary-btn"
                 data-accent="pin"
                 data-testid="pin-keepsake-button"
                 @click=${() => this.emitAction('onpu-victory-pin')}
               >
-                ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>`}
-                <span><span class="sr-only">${isJa ? 'おもいで' : ''}</span>${isJa ? '保存' : 'Save'}<span class="sr-only">${isJa ? '' : ' Keepsake'}</span></span>
-              </button>
+                <span slot="prefix" aria-hidden="true">${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>`}</span>
+                <span slot="label"><span class="sr-only">${isJa ? 'おもいで' : ''}</span>${isJa ? '保存' : 'Save'}<span class="sr-only">${isJa ? '' : ' Keepsake'}</span></span>
+              </en-button>
             </div>
 
             ${

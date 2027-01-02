@@ -686,7 +686,7 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     expect(coachHosts.length).toBe(1);
     expect(getAttr(coachHosts[0], 'bare')).toBe('');
     const victoryButtons = [
-      ...findElements(victoryHosts[0], 'button'),
+      ...findElements(victoryHosts[0], 'en-button'),
       ...findElements(victoryHosts[0], 'onpu-jewel-button'),
     ].filter((el) => getAttr(el, 'data-testid') !== undefined);
     expect(victoryButtons.map((btn) => getAttr(btn, 'data-testid'))).toEqual([
@@ -695,7 +695,7 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
       'pin-keepsake-button',
       'victory-next-button',
     ]);
-    expect(collectText(victoryButtons[0]).trim()).toBe('スロー75% 魔法リプレイ');
+    expect(collectText(victoryButtons[0])).toContain('スロー75% 魔法リプレイ');
   });
 
   it('enforces stage locking, tip dismissal, and playhead/metronome settings in store', async () => {
@@ -820,14 +820,14 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     const coaches = findElements(doc, 'onpu-mascot-coach');
     expect(coaches).toHaveLength(3);
 
-    expect(findElements(coaches[0], 'button')).toHaveLength(0);
+    expect(findElements(coaches[0], 'en-button')).toHaveLength(0);
 
-    const jaButtons = findElements(coaches[1], 'button');
+    const jaButtons = findElements(coaches[1], 'en-button');
     expect(jaButtons).toHaveLength(1);
     expect(getAttr(jaButtons[0], 'class')).toContain('dismiss-btn');
     expect(getAttr(jaButtons[0], 'aria-label')).toBe('ヒントをとじる');
 
-    const enButtons = findElements(coaches[2], 'button');
+    const enButtons = findElements(coaches[2], 'en-button');
     expect(enButtons).toHaveLength(1);
     expect(getAttr(enButtons[0], 'aria-label')).toBe('Dismiss tip');
   });
@@ -1415,7 +1415,7 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     expect(hasDeclarativeShadowRoot(doc, 'onpu-take-review-bar')).toBe(true);
 
     // Mixed JA review bar shows Next Fix, Summary, Done, Hear Bar, My Recording, Slow 75%
-    const jaButtons = findElements(reviewBars[0], 'button');
+    const jaButtons = findElements(reviewBars[0], 'en-button');
     const jaTestIds = jaButtons.map((b) => getAttr(b, 'data-testid'));
     expect(jaTestIds).toContain('review-next-issue');
     expect(jaTestIds).toContain('review-open-popover');
@@ -1431,7 +1431,7 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     expect(jaReviewText.includes('D4')).toBe(true);
 
     // Perfect EN review bar hides Next Fix (0 issues) and hides My Recording (hasRecording=false)
-    const enButtons = findElements(reviewBars[1], 'button');
+    const enButtons = findElements(reviewBars[1], 'en-button');
     const enTestIds = enButtons.map((b) => getAttr(b, 'data-testid'));
     expect(enTestIds).not.toContain('review-next-issue');
     expect(enTestIds).not.toContain('review-play-recording');
@@ -1447,12 +1447,12 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     const victories = findElements(doc, 'onpu-victory-curtain');
     expect(victories).toHaveLength(2);
 
-    const jaVictoryButtons = findElements(victories[0], 'button');
+    const jaVictoryButtons = findElements(victories[0], 'en-button');
     const jaReviewBtn = jaVictoryButtons.find(
       (b) => getAttr(b, 'data-testid') === 'victory-review-button',
     );
     expect(jaReviewBtn).toBeDefined();
-    expect(jaReviewBtn ? collectText(jaReviewBtn).trim() : '').toBe('楽譜でくわしく見る');
+    expect(jaReviewBtn ? collectText(jaReviewBtn) : '').toContain('楽譜でくわしく見る');
     const jaVictoryText = collectText(victories[0]);
     expect(jaVictoryText.includes('楽譜')).toBe(true);
     const jaBreakdownStrips = findElements(victories[0], 'div').filter(
@@ -1460,12 +1460,12 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     );
     expect(jaBreakdownStrips).toHaveLength(1);
 
-    const enVictoryButtons = findElements(victories[1], 'button');
+    const enVictoryButtons = findElements(victories[1], 'en-button');
     const enReviewBtn = enVictoryButtons.find(
       (b) => getAttr(b, 'data-testid') === 'victory-review-button',
     );
     expect(enReviewBtn).toBeDefined();
-    expect(enReviewBtn ? collectText(enReviewBtn).trim() : '').toBe('Review on Score');
+    expect(enReviewBtn ? collectText(enReviewBtn) : '').toContain('Review on Score');
     const enVictoryText = collectText(victories[1]);
     expect(enVictoryText.includes('Review')).toBe(true);
   });

@@ -643,7 +643,7 @@ export class OnpuStyleguide extends LitElement {
         <section class="sg-section">
           <div class="sg-section-head">
             <h2>Sakiko Control Tiers</h2>
-            <en-badge variant="neutral">onpu-jewel-button · .onpu-sec-btn · .onpu-icon-btn</en-badge>
+            <en-badge variant="neutral">onpu-jewel-button · en-button[variant="secondary"] · en-button[icon-only]</en-badge>
           </div>
           <en-card class="sg-panel-card">
             <div class="sg-matrix">
@@ -676,64 +676,63 @@ export class OnpuStyleguide extends LitElement {
               <div class="sg-cell">
                 <onpu-jewel-button shape="orb">
                   <span slot="leading" aria-hidden="true">${this.renderPlayTriangle(20)}</span>
-                  <span class="sg-orb-label">${isJa ? 'プレイ' : 'Play'}</span>
+                  <span class="onpu-dock-orb-label">${isJa ? 'プレイ' : 'Play'}</span>
                 </onpu-jewel-button>
               </div>
 
               <div class="sg-tier-label">
                 <strong>Secondary</strong>
-                <span>Borderless tonal pill</span>
+                <span>en-button · tonal pill</span>
               </div>
               <div class="sg-cell">
-                <button type="button" class="onpu-sec-btn">
-                  ${renderOnpuIcon('replay', 16)}
-                  <span>${isJa ? 'もういちど' : 'Replay'}</span>
-                </button>
+                <en-button variant="secondary">
+                  <span slot="prefix" aria-hidden="true">${renderOnpuIcon('replay', 16)}</span>
+                  <span slot="label">${isJa ? 'もういちど' : 'Replay'}</span>
+                </en-button>
               </div>
               <div class="sg-cell">
-                <button type="button" class="onpu-sec-btn" disabled>
-                  ${renderOnpuIcon('listen', 16)}
-                  <span>${isJa ? 'おてほん' : 'Listen'}</span>
-                </button>
+                <en-button variant="secondary" disabled>
+                  <span slot="prefix" aria-hidden="true">${renderOnpuIcon('listen', 16)}</span>
+                  <span slot="label">${isJa ? 'おてほん' : 'Listen'}</span>
+                </en-button>
               </div>
               <div class="sg-cell">
-                <button type="button" class="onpu-sec-btn" aria-busy="true">
-                  <en-spinner aria-hidden="true"></en-spinner>
-                  <span>${isJa ? 'ほぞん' : 'Save'}</span>
-                </button>
+                <en-button variant="secondary" loading>
+                  <span slot="label">${isJa ? 'ほぞん' : 'Save'}</span>
+                </en-button>
               </div>
               <div class="sg-cell">
-                <button type="button" class="onpu-sec-btn">
-                  <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
-                    <rect x="3" y="3" width="10" height="10" rx="2.5" fill="currentColor" />
-                  </svg>
-                  <span>${isJa ? 'ストップ' : 'Stop'}</span>
-                </button>
+                <en-button variant="secondary">
+                  <span slot="prefix" aria-hidden="true">
+                    <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+                      <rect x="3" y="3" width="10" height="10" rx="2.5" fill="currentColor" />
+                    </svg>
+                  </span>
+                  <span slot="label">${isJa ? 'ストップ' : 'Stop'}</span>
+                </en-button>
               </div>
 
               <div class="sg-tier-label">
                 <strong>Icon</strong>
-                <span>44×44 circle</span>
+                <span>en-button · 44×44 circle</span>
               </div>
               <div class="sg-cell">
-                <button type="button" class="onpu-icon-btn" aria-label="Settings">
-                  ${renderOnpuAppIcon('gear', 22)}
-                </button>
+                <en-button variant="ghost" icon-only aria-label="Settings">
+                  <span slot="prefix" aria-hidden="true">${renderOnpuAppIcon('gear', 22)}</span>
+                </en-button>
               </div>
               <div class="sg-cell">
-                <button type="button" class="onpu-icon-btn" aria-label="Guide" disabled>
-                  ${renderOnpuIcon('guide', 20)}
-                </button>
+                <en-button variant="ghost" icon-only aria-label="Guide" disabled>
+                  <span slot="prefix" aria-hidden="true">${renderOnpuIcon('guide', 20)}</span>
+                </en-button>
               </div>
               <div class="sg-cell">
-                <button type="button" class="onpu-icon-btn" aria-label="Loading">
-                  <en-spinner aria-hidden="true"></en-spinner>
-                </button>
+                <en-button variant="ghost" icon-only aria-label="Loading" loading></en-button>
               </div>
               <div class="sg-cell">
-                <button type="button" class="onpu-icon-btn" aria-label="Close">
-                  ${renderOnpuIcon('close', 20)}
-                </button>
+                <en-button variant="ghost" icon-only aria-label="Close">
+                  <span slot="prefix" aria-hidden="true">${renderOnpuIcon('close', 20)}</span>
+                </en-button>
               </div>
             </div>
           </en-card>

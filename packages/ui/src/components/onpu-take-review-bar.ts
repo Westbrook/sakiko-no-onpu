@@ -159,9 +159,7 @@ export class OnpuTakeReviewBar extends LitElement {
       white-space: nowrap;
     }
 
-    .chip-btn,
-    .action-btn,
-    .onpu-sec-btn.action-btn {
+    .chip-btn {
       position: relative;
       display: inline-flex;
       align-items: center;
@@ -187,8 +185,7 @@ export class OnpuTakeReviewBar extends LitElement {
     }
 
     /* Expand touch hit target to >= 44px while keeping compact visual height */
-    .chip-btn::after,
-    .action-btn::after {
+    .chip-btn::after {
       content: '';
       position: absolute;
       inset-block: -5px;
@@ -756,15 +753,15 @@ export class OnpuTakeReviewBar extends LitElement {
             ${
               breakdown.issueEventIndices.length > 0
                 ? html`
-                  <button
-                    type="button"
-                    class="onpu-sec-btn action-btn btn-next-issue"
+                  <en-button
+                    variant="secondary"
+                    class="onpu-btn-compact action-btn btn-next-issue"
                     data-testid="review-next-issue"
                     @click=${() =>
                       this.jumpToNextIssue(breakdown.issueEventIndices, activeEventIndex)}
                   >
-                    ${isJa ? 'つぎの直しポイント →' : 'Next Fix →'}
-                  </button>
+                    <span slot="label">${isJa ? 'つぎの直しポイント →' : 'Next Fix →'}</span>
+                  </en-button>
                 `
                 : null
             }
@@ -772,26 +769,26 @@ export class OnpuTakeReviewBar extends LitElement {
             ${
               !this.embedded
                 ? html`
-                  <button
-                    type="button"
-                    class="onpu-sec-btn action-btn btn-ghost-gold"
+                  <en-button
+                    variant="secondary"
+                    class="onpu-btn-compact action-btn btn-ghost-gold"
                     data-testid="review-open-popover"
                     @click=${() => this.emitSimple('onpu-review-open-popover')}
                   >
-                    ${isJa ? '結果を見る' : 'Summary'}
-                  </button>
+                    <span slot="label">${isJa ? '結果を見る' : 'Summary'}</span>
+                  </en-button>
                 `
                 : null
             }
 
-            <button
-              type="button"
-              class="onpu-sec-btn action-btn btn-ghost-gold"
+            <en-button
+              variant="secondary"
+              class="onpu-btn-compact action-btn btn-ghost-gold"
               data-testid="review-clear"
               @click=${() => this.emitSimple('onpu-review-clear')}
             >
-              ${isJa ? 'おわる' : 'Done'}
-            </button>
+              <span slot="label">${isJa ? 'おわる' : 'Done'}</span>
+            </en-button>
           </div>
         </div>
 
@@ -865,12 +862,13 @@ export class OnpuTakeReviewBar extends LitElement {
           </div>
 
           <div class="audio-actions">
-            <button
-              type="button"
-              class="onpu-sec-btn action-btn btn-hear-bar"
+            <en-button
+              variant="secondary"
+              class="onpu-btn-compact action-btn btn-hear-bar"
               data-testid="review-hear-bar"
               data-playing=${this.playingMeasure ? 'true' : 'false'}
               aria-pressed=${this.playingMeasure ? 'true' : 'false'}
+              .pressed=${this.playingMeasure}
               ?disabled=${!activeEval}
               @click=${() => {
                 if (activeEval) {
@@ -878,50 +876,55 @@ export class OnpuTakeReviewBar extends LitElement {
                 }
               }}
             >
-              ${
-                this.playingMeasure
-                  ? isJa
-                    ? '小節を再生中…'
-                    : 'Playing Bar…'
-                  : isJa
-                    ? 'この小節をきく'
-                    : 'Hear Bar'
-              }
-            </button>
+              <span slot="label">
+                ${
+                  this.playingMeasure
+                    ? isJa
+                      ? '小節を再生中…'
+                      : 'Playing Bar…'
+                    : isJa
+                      ? 'この小節をきく'
+                      : 'Hear Bar'
+                }
+              </span>
+            </en-button>
 
             ${
               this.hasRecording
                 ? html`
-                  <button
-                    type="button"
-                    class="onpu-sec-btn action-btn btn-recording"
+                  <en-button
+                    variant="secondary"
+                    class="onpu-btn-compact action-btn btn-recording"
                     data-testid="review-play-recording"
                     data-playing=${this.playingRecording ? 'true' : 'false'}
                     aria-pressed=${this.playingRecording ? 'true' : 'false'}
+                    .pressed=${this.playingRecording}
                     @click=${() => this.emitSimple('onpu-review-play-recording')}
                   >
-                    ${
-                      this.playingRecording
-                        ? isJa
-                          ? '録音を再生中…'
-                          : 'Playing…'
-                        : isJa
-                          ? 'じぶんの録音'
-                          : 'My Recording'
-                    }
-                  </button>
+                    <span slot="label">
+                      ${
+                        this.playingRecording
+                          ? isJa
+                            ? '録音を再生中…'
+                            : 'Playing…'
+                          : isJa
+                            ? 'じぶんの録音'
+                            : 'My Recording'
+                      }
+                    </span>
+                  </en-button>
                 `
                 : null
             }
 
-            <button
-              type="button"
-              class="onpu-sec-btn action-btn btn-slow"
+            <en-button
+              variant="secondary"
+              class="onpu-btn-compact action-btn btn-slow"
               data-testid="review-slow-practice"
               @click=${() => this.emitSimple('onpu-review-slow-practice')}
             >
-              ${isJa ? '75%で練習' : 'Slow 75%'}
-            </button>
+              <span slot="label">${isJa ? '75%で練習' : 'Slow 75%'}</span>
+            </en-button>
           </div>
         </div>
       </section>

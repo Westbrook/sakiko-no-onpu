@@ -578,6 +578,11 @@ export class OnpuAppShell extends LitElement {
       overscroll-behavior: none;
     }
 
+    .app-frame[data-in-stage='true'] {
+      height: 100dvh;
+      overflow: hidden;
+    }
+
     /* ============================================================
      * Precure Lavender-Brick Header + Perforated Scalloped Ribbon
      * ============================================================ */
@@ -2680,6 +2685,7 @@ export class OnpuAppShell extends LitElement {
       grid-template-rows: auto 1fr auto;
       gap: 8px;
       min-width: 0;
+      min-height: 0;
     }
 
     .arena-progress-strip {
@@ -2748,6 +2754,8 @@ export class OnpuAppShell extends LitElement {
       align-items: center;
       gap: 8px;
       min-width: 0;
+      min-height: 0;
+      overflow-y: auto;
     }
 
     .arena-stage-center > onpu-score-stage,
@@ -2839,8 +2847,9 @@ export class OnpuAppShell extends LitElement {
     }
 
     .hud-btn[data-active='true'] {
-      background: color-mix(in oklab, var(--onpu-melody, #16b8e5) 18%, var(--onpu-raised, #31203f));
-      color: var(--onpu-ink, #fff4fa);
+      --en-button-background: color-mix(in oklab, var(--onpu-melody, #16b8e5) 18%, var(--onpu-raised, #31203f));
+      --en-button-rest-background: color-mix(in oklab, var(--onpu-melody, #16b8e5) 18%, var(--onpu-raised, #31203f));
+      --en-button-color: var(--onpu-ink, #fff4fa);
     }
 
     /* Frameless bottom-center: 100% viewport-centered circular Play/Tap orb matching Map dock */
@@ -3105,7 +3114,7 @@ export class OnpuAppShell extends LitElement {
       /* Fixed symmetric center track keeps orb 100% centered and aligned to Map dock height (60px + 66px = 126px) */
       .arena-bottom-hud {
         grid-template-columns: minmax(0, 1fr) 90px minmax(0, 1fr);
-        grid-template-rows: 60px calc(66px + env(safe-area-inset-bottom, 0px));
+        grid-template-rows: minmax(60px, auto) calc(66px + env(safe-area-inset-bottom, 0px));
         grid-template-areas:
           'left center transport'
           'right right right';
@@ -3161,20 +3170,6 @@ export class OnpuAppShell extends LitElement {
         font-size: 0.64rem;
       }
 
-      .hud-btn {
-        min-height: 30px;
-        padding: 2px 8px;
-        font-size: 0.7rem;
-        gap: 4px;
-      }
-
-      .hud-bottom-left .hud-next-stage-btn,
-      .hud-review-slot .reopen-results-btn {
-        min-height: 30px;
-        padding: 2px 10px;
-        font-size: 0.7rem;
-      }
-
       .hud-bottom-left .tempo-pill-group {
         min-height: 30px;
         padding: 2px 4px;
@@ -3187,12 +3182,15 @@ export class OnpuAppShell extends LitElement {
       }
 
       .hud-bottom-left .tempo-step-btn {
-        width: 22px;
-        height: 22px;
+        --en-control-min-size: 22px;
+        --en-size-target-touch: 22px;
+        --en-button-inline-size: 22px;
         font-size: 0.76rem;
       }
 
       .hud-transport-row {
+        flex-direction: column;
+        align-items: flex-end;
         min-height: 30px;
         gap: 4px;
         padding-bottom: 12px;
@@ -3298,8 +3296,9 @@ export class OnpuAppShell extends LitElement {
 
     .hud-next-stage-btn {
       position: relative;
-      background: color-mix(in oklab, var(--onpu-rhythm, #c41d72) 22%, var(--onpu-raised, #31203f));
-      color: var(--onpu-ink, #fff4fa);
+      --en-button-background: color-mix(in oklab, var(--onpu-rhythm, #c41d72) 22%, var(--onpu-raised, #31203f));
+      --en-button-rest-background: color-mix(in oklab, var(--onpu-rhythm, #c41d72) 22%, var(--onpu-raised, #31203f));
+      --en-button-color: var(--onpu-ink, #fff4fa);
     }
 
     .hud-next-stage-btn::after,
@@ -3312,8 +3311,9 @@ export class OnpuAppShell extends LitElement {
 
     .reopen-results-btn {
       position: relative;
-      background: color-mix(in oklab, var(--onpu-reward, #f6c443) 20%, var(--onpu-raised, #31203f));
-      color: var(--onpu-ink, #fff4fa);
+      --en-button-background: color-mix(in oklab, var(--onpu-reward, #f6c443) 20%, var(--onpu-raised, #31203f));
+      --en-button-rest-background: color-mix(in oklab, var(--onpu-reward, #f6c443) 20%, var(--onpu-raised, #31203f));
+      --en-button-color: var(--onpu-ink, #fff4fa);
       font-variant-numeric: tabular-nums;
     }
 
@@ -5372,37 +5372,39 @@ export class OnpuAppShell extends LitElement {
             ${
               this.inStage
                 ? html`
-                  <button
-                    type="button"
-                    class="onpu-sec-btn hud-btn header-stage-btn"
+                  <en-button
+                    variant="secondary"
+                    class="onpu-btn-compact hud-btn header-stage-btn"
                     data-testid="back-to-map-button"
                     aria-label=${locale === 'ja' ? 'マップにもどる' : 'Back to map'}
                     @click=${this.handleBackToMap}
                   >
-                    ${renderOnpuIcon('back', 14)}
-                    <span>${locale === 'ja' ? 'マップ' : 'Map'}</span>
-                  </button>
+                    <span slot="prefix" aria-hidden="true">${renderOnpuIcon('back', 14)}</span>
+                    <span slot="label">${locale === 'ja' ? 'マップ' : 'Map'}</span>
+                  </en-button>
                   ${
                     !this.storeView.value.selectedEtudeId && this.storeView.value.selectedStageSpec
                       ? html`
-                        <button
-                          type="button"
-                          class="onpu-icon-btn header-stage-guide-btn"
+                        <en-button
+                          variant="ghost"
+                          icon-only
+                          class="header-stage-guide-btn"
                           data-testid="stage-intro-button"
                           aria-label=${locale === 'ja' ? 'このステージのガイドを見る' : 'Open stage concept guide'}
                           @click=${this.handleOpenStageIntro}
                         >
-                          ${renderOnpuIcon('guide', 18)}
-                        </button>
+                          <span slot="prefix" aria-hidden="true">${renderOnpuIcon('guide', 18)}</span>
+                        </en-button>
                       `
                       : nothing
                   }
                 `
                 : nothing
             }
-            <button
-              type="button"
-              class="onpu-icon-btn settings-btn"
+            <en-button
+              variant="ghost"
+              icon-only
+              class="settings-btn"
               data-testid="settings-button"
               aria-label=${locale === 'ja' ? 'せってい' : 'Settings'}
               @click=${() => {
@@ -5410,8 +5412,8 @@ export class OnpuAppShell extends LitElement {
                 this.playUiPop();
               }}
             >
-              ${renderOnpuAppIcon('gear', 22)}
-            </button>
+              <span slot="prefix" aria-hidden="true">${renderOnpuAppIcon('gear', 22)}</span>
+            </en-button>
           </div>
         </div>
       </header>
@@ -5942,25 +5944,27 @@ export class OnpuAppShell extends LitElement {
                 role="group"
                 aria-label=${locale === 'ja' ? 'テンポ調整' : 'Tempo control'}
               >
-                <button
-                  type="button"
-                  class="onpu-icon-btn tempo-step-btn"
+                <en-button
+                  variant="ghost"
+                  icon-only
+                  class="onpu-icon-compact tempo-step-btn"
                   aria-label=${locale === 'ja' ? 'テンポをさげる' : 'Slower tempo'}
                   ?disabled=${tempoPct <= 60}
                   @click=${() => this.handleAdjustTempo(-5)}
                 >
-                  −
-                </button>
+                  <span slot="prefix" aria-hidden="true">−</span>
+                </en-button>
                 <span>♩=${effectiveBpm}<span class="tempo-pct-text"> (${tempoPct}%)</span></span>
-                <button
-                  type="button"
-                  class="onpu-icon-btn tempo-step-btn"
+                <en-button
+                  variant="ghost"
+                  icon-only
+                  class="onpu-icon-compact tempo-step-btn"
                   aria-label=${locale === 'ja' ? 'テンポをあげる' : 'Faster tempo'}
                   ?disabled=${tempoPct >= 100}
                   @click=${() => this.handleAdjustTempo(5)}
                 >
-                  +
-                </button>
+                  <span slot="prefix" aria-hidden="true">+</span>
+                </en-button>
               </div>
 
               ${
@@ -5998,17 +6002,17 @@ export class OnpuAppShell extends LitElement {
               hudNextStageLabel
                 ? html`
                   <div class="hud-left-row">
-                    <button
-                      type="button"
-                      class="onpu-sec-btn hud-next-stage-btn"
+                    <en-button
+                      variant="secondary"
+                      class="onpu-btn-compact hud-next-stage-btn"
                       data-testid="hud-next-stage-button"
                       @click=${() => {
                         this.playUiPop();
                         this.handleVictoryNext();
                       }}
                     >
-                      <span>${hudNextStageLabel}</span>
-                    </button>
+                      <span slot="label">${hudNextStageLabel}</span>
+                    </en-button>
                   </div>
                 `
                 : nothing
@@ -6019,23 +6023,23 @@ export class OnpuAppShell extends LitElement {
             showReviewBar && reviewTake
               ? html`
                 <div class="hud-review-slot">
-                  <button
-                    type="button"
-                    class="onpu-sec-btn reopen-results-btn"
+                  <en-button
+                    variant="secondary"
+                    class="onpu-btn-compact reopen-results-btn"
                     data-testid="reopen-results-button"
                     @click=${() => {
                       this.resultsPopoverOpen = true;
                       this.playUiPop();
                     }}
                   >
-                    <span class="reopen-stars" aria-hidden="true">${reviewStarGlyphs}</span>
-                    <span class="sr-only">
-                      ${locale === 'ja' ? `星${reviewStars}つ、` : `${reviewStars} stars, `}
-                    </span>
-                    <span>
+                    <span slot="prefix" class="reopen-stars" aria-hidden="true">${reviewStarGlyphs}</span>
+                    <span slot="label">
+                      <span class="sr-only">
+                        ${locale === 'ja' ? `星${reviewStars}つ、` : `${reviewStars} stars, `}
+                      </span>
                       ${reviewAccuracyPct}% · ${locale === 'ja' ? '結果を見る' : 'Results'}
                     </span>
-                  </button>
+                  </en-button>
                 </div>
               `
               : html`
@@ -6116,28 +6120,30 @@ export class OnpuAppShell extends LitElement {
                     ${
                       !isRecording
                         ? html`
-                          <button
-                            type="button"
-                            class="onpu-sec-btn hud-btn"
+                          <en-button
+                            variant="secondary"
+                            class="onpu-btn-compact hud-btn"
                             data-testid="listen-button"
                             data-state=${isListening ? 'listening' : isPaused ? 'paused' : 'idle'}
                             data-active=${isListening || isPaused ? 'true' : 'false'}
                             @click=${this.handleListenToggle}
                           >
-                            ${
-                              isListening
-                                ? this.renderPauseBarsSvg(14)
-                                : isPaused
-                                  ? this.renderPlayTriangleSvg(13)
-                                  : renderOnpuIcon('listen', 14)
-                            }
-                            <span class="label-sizer">
+                            <span slot="prefix" aria-hidden="true">
+                              ${
+                                isListening
+                                  ? this.renderPauseBarsSvg(14)
+                                  : isPaused
+                                    ? this.renderPlayTriangleSvg(13)
+                                    : renderOnpuIcon('listen', 14)
+                              }
+                            </span>
+                            <span slot="label" class="label-sizer">
                               <span>${locale === 'ja' ? listenLabelJa : listenLabelEn}</span>
                               <span class="sizer-ghost" aria-hidden="true">${locale === 'ja' ? 'お手本をきく' : 'Listen'}</span>
                               <span class="sizer-ghost" aria-hidden="true">${locale === 'ja' ? '一時停止' : 'Pause'}</span>
                               <span class="sizer-ghost" aria-hidden="true">${locale === 'ja' ? 'つづける' : 'Resume'}</span>
                             </span>
-                          </button>
+                          </en-button>
                         `
                         : nothing
                     }
@@ -6145,17 +6151,19 @@ export class OnpuAppShell extends LitElement {
                     ${
                       isBusy
                         ? html`
-                          <button
-                            type="button"
-                            class="onpu-sec-btn hud-btn"
+                          <en-button
+                            variant="secondary"
+                            class="onpu-btn-compact hud-btn"
                             data-testid="stop-button"
                             @click=${this.handleStop}
                           >
-                            <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
-                              <rect x="3" y="3" width="10" height="10" rx="2.5" fill="currentColor" />
-                            </svg>
-                            <span>${locale === 'ja' ? 'ストップ' : 'Stop'}</span>
-                          </button>
+                            <span slot="prefix" aria-hidden="true">
+                              <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+                                <rect x="3" y="3" width="10" height="10" rx="2.5" fill="currentColor" />
+                              </svg>
+                            </span>
+                            <span slot="label">${locale === 'ja' ? 'ストップ' : 'Stop'}</span>
+                          </en-button>
                         `
                         : nothing
                     }
@@ -7598,7 +7606,11 @@ export class OnpuAppShell extends LitElement {
     const performing = this.telemetry.phase !== 'idle';
 
     return html`
-      <div class="app-frame" data-performing=${performing ? 'true' : 'false'}>
+      <div
+        class="app-frame"
+        data-performing=${performing ? 'true' : 'false'}
+        data-in-stage=${this.inStage ? 'true' : 'false'}
+      >
         ${this.renderHeader(locale, furigana)}
 
         ${
