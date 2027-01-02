@@ -7,6 +7,8 @@ import {
 } from '@sakiko/pedagogy';
 import { css, html, LitElement, svg } from 'lit';
 import type { StarCount } from '../store.ts';
+import { onpuControlStyles } from '../styles/controls.ts';
+import { defineOnpuJewelButton } from './onpu-jewel-button.ts';
 import { defineOnpuMascotCoach, type MascotMood } from './onpu-mascot-coach.ts';
 import { defineOnpuRubyText } from './onpu-ruby-text.ts';
 
@@ -98,7 +100,9 @@ export class OnpuVictoryCurtain extends LitElement {
     this.evaluations = [];
   }
 
-  static override styles = css`
+  static override styles = [
+    onpuControlStyles,
+    css`
     :host {
       display: block;
       color: var(--onpu-ink, #3d2638);
@@ -402,25 +406,9 @@ export class OnpuVictoryCurtain extends LitElement {
     }
 
     .coaching-block {
-      position: relative;
       display: flex;
       flex-direction: column;
       gap: 2px;
-      padding-inline-start: 12px;
-    }
-
-    .coaching-block::before {
-      content: '';
-      position: absolute;
-      inset-block: 2px;
-      inset-inline-start: 0;
-      width: 3px;
-      border-radius: 9999px;
-      background: linear-gradient(180deg, #ff72b6 0%, #c41d72 100%);
-    }
-
-    .coaching-block[data-kind='next']::before {
-      background: linear-gradient(180deg, #a78bfa 0%, #6930c3 100%);
     }
 
     .coaching-label {
@@ -577,7 +565,8 @@ export class OnpuVictoryCurtain extends LitElement {
     }
 
     .secondary-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -648,7 +637,8 @@ export class OnpuVictoryCurtain extends LitElement {
     }
 
     .candy-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 4px;
     }
 
@@ -727,7 +717,8 @@ export class OnpuVictoryCurtain extends LitElement {
     }
 
     .suggestion-chip-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -873,7 +864,8 @@ export class OnpuVictoryCurtain extends LitElement {
         opacity: 1;
       }
     }
-  `;
+  `,
+  ];
 
   private emitAction(
     name:
@@ -1196,7 +1188,7 @@ export class OnpuVictoryCurtain extends LitElement {
                       (item) => html`
                         <button
                           type="button"
-                          class="suggestion-chip-btn"
+                          class="onpu-sec-btn suggestion-chip-btn"
                           data-testid="victory-suggestion-${item.id}"
                           @click=${() => {
                             this.dispatchEvent(
@@ -1238,7 +1230,7 @@ export class OnpuVictoryCurtain extends LitElement {
                   ? html`
                     <button
                       type="button"
-                      class="secondary-btn"
+                      class="onpu-sec-btn secondary-btn"
                       data-accent="review"
                       data-testid="victory-review-button"
                       @click=${() => this.emitAction('onpu-victory-review')}
@@ -1255,7 +1247,7 @@ export class OnpuVictoryCurtain extends LitElement {
                   ? html`
                     <button
                       type="button"
-                      class="secondary-btn"
+                      class="onpu-sec-btn secondary-btn"
                       data-accent="repair"
                       data-testid="micro-repair-button"
                       @click=${() => this.emitAction('onpu-victory-repair')}
@@ -1272,7 +1264,7 @@ export class OnpuVictoryCurtain extends LitElement {
                   ? html`
                     <button
                       type="button"
-                      class="secondary-btn"
+                      class="onpu-sec-btn secondary-btn"
                       data-accent="replay"
                       data-testid="victory-replay-button"
                       @click=${() => this.emitAction('onpu-victory-replay')}
@@ -1286,7 +1278,7 @@ export class OnpuVictoryCurtain extends LitElement {
 
               <button
                 type="button"
-                class="secondary-btn"
+                class="onpu-sec-btn secondary-btn"
                 data-accent="pin"
                 data-testid="pin-keepsake-button"
                 @click=${() => this.emitAction('onpu-victory-pin')}
@@ -1299,26 +1291,28 @@ export class OnpuVictoryCurtain extends LitElement {
             ${
               this.canAdvanceStage
                 ? html`
-                  <button
-                    type="button"
-                    class="candy-btn candy-btn-primary"
+                  <onpu-jewel-button
+                    shape="bar"
                     data-testid="victory-next-button"
                     @click=${() => this.emitAction('onpu-victory-next')}
                   >
                     <span>${this.nextActionLabel || (isJa ? 'つぎへ' : 'Next Stage')}</span>
-                    ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></svg>`}
-                  </button>
+                    <span slot="leading" aria-hidden="true">
+                      ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></svg>`}
+                    </span>
+                  </onpu-jewel-button>
                 `
                 : html`
-                  <button
-                    type="button"
-                    class="candy-btn candy-btn-primary"
+                  <onpu-jewel-button
+                    shape="bar"
                     data-testid="victory-replay-button"
                     @click=${() => this.emitAction('onpu-victory-replay')}
                   >
-                    ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>`}
+                    <span slot="leading" aria-hidden="true">
+                      ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>`}
+                    </span>
                     <span>${isJa ? 'もういちど' : 'Replay'}</span>
-                  </button>
+                  </onpu-jewel-button>
                 `
             }
           </div>
@@ -1329,6 +1323,7 @@ export class OnpuVictoryCurtain extends LitElement {
 }
 
 export function defineOnpuVictoryCurtain(): void {
+  defineOnpuJewelButton();
   defineOnpuRubyText();
   defineOnpuMascotCoach();
   if (typeof customElements !== 'undefined' && !customElements.get('onpu-victory-curtain')) {

@@ -35,7 +35,13 @@ import {
   type OnpuReviewHearMeasureDetail,
   type OnpuReviewSelectEventDetail,
   type OnpuRhythmPad,
+  onpuControlStyles,
+  onpuDockStyles,
+  onpuSheetStyles,
+  onpuTabStyles,
   type PracticeStore,
+  renderOnpuAppIcon,
+  renderOnpuIcon,
   resolvePrintedEventEvaluation,
   type ScopeFilter,
   SignalWatcherController,
@@ -220,19 +226,15 @@ const APP_TITLE_RUBY: RubyText = {
 };
 
 const DOJO_HEADING_RUBY: RubyText = {
-  ja: '手拍子道場ノート',
-  jaRuby: [
-    { text: '手拍子', rt: 'てびょうし' },
-    { text: '道場', rt: 'どうじょう' },
-    { text: 'ノート' },
-  ],
-  en: 'Clap Dojo Practice Notebooks',
+  ja: 'れんしゅう',
+  jaRuby: [{ text: 'れんしゅう' }],
+  en: 'Practice',
 };
 
 const ALBUM_HEADING_RUBY: RubyText = {
-  ja: 'プリズム・アルバム',
-  jaRuby: [{ text: 'プリズム・アルバム' }],
-  en: 'Prism Scrapbook Album',
+  ja: 'アルバム',
+  jaRuby: [{ text: 'アルバム' }],
+  en: 'Album',
 };
 
 const LISTEN_PIP_MSG_RUBY: RubyText = {
@@ -320,6 +322,7 @@ export class OnpuAppShell extends LitElement {
     calibrationStatus: { state: true },
     toastMessage: { state: true },
     swUpdateAvailable: { state: true },
+    isMobileViewport: { state: true },
   };
 
   declare initialLocale: Locale;
@@ -350,6 +353,11 @@ export class OnpuAppShell extends LitElement {
   declare calibrationStatus: string;
   declare toastMessage: string;
   declare swUpdateAvailable: boolean;
+  declare isMobileViewport: boolean;
+  private mobileMediaQuery: MediaQueryList | null = null;
+  private readonly handleMobileMediaChange = (event: MediaQueryListEvent): void => {
+    this.isMobileViewport = event.matches;
+  };
   declare telemetry: LivePracticeTelemetry;
 
   private store: PracticeStore;
@@ -413,6 +421,7 @@ export class OnpuAppShell extends LitElement {
     this.audioLevels = { playback: 1, backing: 1, metronome: 1, sfx: 1 };
     this.settingsOpen = false;
     this.swUpdateAvailable = false;
+    this.isMobileViewport = false;
     this.introOpen = false;
     this.stageIntroOpen = false;
     this.pressedValves = [];
@@ -535,7 +544,12 @@ export class OnpuAppShell extends LitElement {
     );
   }
 
-  static override styles = css`
+  static override styles = [
+    onpuControlStyles,
+    onpuDockStyles,
+    onpuSheetStyles,
+    onpuTabStyles,
+    css`
     :host {
       display: block;
       min-height: 100dvh;
@@ -776,7 +790,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .hud-pill-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -848,23 +863,6 @@ export class OnpuAppShell extends LitElement {
 
     .settings-btn {
       flex-shrink: 0;
-    }
-
-    .settings-icon-btn {
-      min-width: 0;
-      --en-button-radius: 9999px;
-      --en-control-min-size: 40px;
-      --en-icon-size: 20px;
-      color: var(--onpu-ink, #3d2638);
-    }
-
-    .settings-icon-wrap {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: var(--en-icon-size, 20px);
-      height: var(--en-icon-size, 20px);
-      color: currentColor;
     }
 
     .rank-short {
@@ -1018,13 +1016,18 @@ export class OnpuAppShell extends LitElement {
       max-width: 100%;
       display: flex;
       flex-direction: column;
-      --en-tab-selected-background: #c41d72;
-      --en-tab-selected-color: #ffffff;
-      --en-tab-indicator-color: #f2b729;
-      --en-tab-hover-background: #ffe8f3;
-      --en-tab-hover-color: #c41d72;
+      --en-tab-selected-background: transparent;
+      --en-tab-selected-color: var(--onpu-rhythm, #c41d72);
+      --en-tab-indicator-color: transparent;
+      --en-tab-hover-background: color-mix(in oklab, var(--onpu-ink, #3d2638) 6%, transparent);
+      --en-tab-hover-color: var(--onpu-rhythm, #c41d72);
       --en-tab-pressed-scale: 0.96;
-      --en-color-line: #f2d8e6;
+      --en-color-line: transparent;
+    }
+
+    :host([data-theme='dark']) .nav-tabs {
+      --en-tab-selected-color: #ff6db8;
+      --en-tab-hover-color: #ff8dc8;
     }
 
     .nav-tabs::part(base) {
@@ -1035,6 +1038,10 @@ export class OnpuAppShell extends LitElement {
 
     .nav-tabs::part(tab-list) {
       flex-shrink: 0;
+      justify-content: center;
+      gap: 6px;
+      border-bottom: 1px solid var(--onpu-line, rgba(61, 38, 56, 0.12));
+      padding-bottom: 4px;
     }
 
     .nav-tabs::part(panels) {
@@ -1050,13 +1057,37 @@ export class OnpuAppShell extends LitElement {
       font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
       font-weight: 800;
       border-radius: 9999px;
+      color: var(--onpu-ink-muted, #6b5066);
+      --en-tab-background: transparent;
+      --en-tab-border-color: transparent;
+      --en-tab-color: var(--onpu-ink-muted, #6b5066);
+      --en-tab-selected-background: transparent;
+      --en-tab-selected-border-color: transparent;
+    }
+
+    .nav-tabs en-tab:not([selected]) .tab-icon {
+      opacity: 0.62;
+      filter: saturate(0.45);
+      transition: opacity var(--onpu-duration-fast, 160ms) var(--onpu-ease-out, ease-out),
+        filter var(--onpu-duration-fast, 160ms) var(--onpu-ease-out, ease-out);
+    }
+
+    .nav-tabs en-tab[selected] .tab-icon {
+      opacity: 1;
+      filter: none;
     }
 
     .tab-label {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       white-space: nowrap;
+      line-height: 1.1;
+    }
+
+    .tab-icon {
+      display: block;
+      flex-shrink: 0;
     }
 
     .tab-content {
@@ -1067,6 +1098,114 @@ export class OnpuAppShell extends LitElement {
       min-width: 0;
     }
 
+    /* Stage-matched translucent Map dock anchored to the shared circular jewel Play orb */
+    .map-dock {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      z-index: 25;
+      width: min(calc(100% - 32px), 720px);
+      margin: 0;
+      padding: 8px 20px;
+      height: 68px;
+      box-sizing: border-box;
+      border-radius: var(--onpu-radius-pill, 9999px);
+      background: var(--onpu-surface-translucent, rgba(38, 24, 51, 0.82));
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      box-shadow:
+        inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.14)),
+        0 14px 36px rgba(0, 0, 0, 0.28);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--onpu-orb-size, 96px) minmax(0, 1fr);
+      align-items: center;
+      gap: 14px;
+      --onpu-orb-size: 96px;
+    }
+
+    .map-dock-title {
+      font-family: var(--onpu-font-display, system-ui, sans-serif);
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--onpu-ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .map-dock-stars {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--onpu-ink-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .map-dock-orb {
+      position: relative;
+      justify-self: center;
+      align-self: stretch;
+      width: var(--onpu-orb-size, 96px);
+      line-height: 1;
+    }
+
+    .map-dock-orb onpu-jewel-button {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+    }
+
+    .map-dock-orb-label {
+      font-size: 0.88rem;
+      font-weight: 900;
+      letter-spacing: 0.01em;
+    }
+
+    .onpu-row-group {
+      background: var(--onpu-sheet, #ffffff);
+      border-radius: var(--onpu-radius-md, 18px);
+      border: 1px solid var(--onpu-line, rgba(61, 38, 56, 0.12));
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .onpu-row-group onpu-row + onpu-row {
+      border-top: 1px solid var(--onpu-line, rgba(61, 38, 56, 0.12));
+    }
+
+    .etude-order-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--onpu-radius-sm, 12px);
+      background: var(--onpu-sunken, #f3e6ef);
+      color: var(--onpu-rhythm, #c41d72);
+      display: inline-grid;
+      place-items: center;
+      font-family: var(--onpu-font-display, system-ui, sans-serif);
+      font-size: 0.95rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .review-glyph {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--onpu-radius-sm, 12px);
+      background: var(--onpu-sunken, #f3e6ef);
+      display: inline-grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
     @media (max-width: 680px) {
       .scallop-ribbon {
         height: 8px;
@@ -1074,9 +1213,58 @@ export class OnpuAppShell extends LitElement {
 
       .main-shell {
         padding-top: 2px;
-        padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
         padding-left: max(8px, env(safe-area-inset-left, 0px));
         padding-right: max(8px, env(safe-area-inset-right, 0px));
+      }
+
+      .nav-tabs::part(tab-list) {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 40;
+        height: calc(66px + env(safe-area-inset-bottom, 0px));
+        box-sizing: border-box;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        align-items: center;
+        gap: 0;
+        padding: 6px 6px max(8px, env(safe-area-inset-bottom, 0px));
+        background: var(--onpu-surface-translucent, rgba(38, 24, 51, 0.88));
+        backdrop-filter: blur(24px) saturate(180%);
+        -webkit-backdrop-filter: blur(24px) saturate(180%);
+        box-shadow: inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.12));
+        border-bottom: 0;
+      }
+
+      .nav-tabs en-tab {
+        font-size: 0.72rem;
+        justify-content: center;
+        border-radius: 12px;
+        padding: 4px 2px;
+        min-height: 48px;
+      }
+
+      .map-dock {
+        left: 0;
+        right: 0;
+        transform: none;
+        width: auto;
+        max-width: none;
+        bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+        height: 60px;
+        padding: 8px 16px 12px;
+        border-radius: 22px 22px 0 0;
+        box-shadow:
+          inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.14)),
+          0 -8px 28px rgba(0, 0, 0, 0.18);
+        gap: 10px;
+        --onpu-orb-size: 90px;
+      }
+
+      .map-dock-orb-label {
+        font-size: 0.8rem;
       }
 
       .tab-content {
@@ -1085,13 +1273,16 @@ export class OnpuAppShell extends LitElement {
       }
 
       .tab-label {
-        font-size: 0.82rem;
+        flex-direction: column;
+        justify-content: center;
         gap: 4px;
+        font-size: 0.72rem;
+        font-weight: 800;
       }
 
       .tab-icon {
-        width: 14px;
-        height: 14px;
+        width: 24px;
+        height: 24px;
       }
     }
 
@@ -1141,7 +1332,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .candy-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 3px;
     }
 
@@ -1252,15 +1444,10 @@ export class OnpuAppShell extends LitElement {
 
     .quest-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      grid-template-columns: 1fr;
       gap: 14px;
       align-items: start;
-    }
-
-    @media (max-width: 960px) {
-      .quest-grid {
-        grid-template-columns: 1fr;
-      }
+      width: 100%;
     }
 
     /* Right Spotlight Card: Gold-double-framed Precure parchment */
@@ -1409,7 +1596,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .back-pill:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -1437,7 +1625,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .stage-guide-pill:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -1505,7 +1694,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .stage-gem-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -1746,7 +1936,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .assist-summary:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: -3px;
     }
 
@@ -2119,17 +2310,18 @@ export class OnpuAppShell extends LitElement {
     .fluency-card {
       padding: 18px 20px;
       border-radius: 22px;
-      background: linear-gradient(180deg, #ffffff 0%, #fffaf6 100%);
+      background: var(--onpu-card-gradient, var(--onpu-sheet));
       border: 2px solid var(--onpu-border, #f2d8e6);
       box-shadow: var(--onpu-shadow-sm);
       display: flex;
       flex-direction: column;
       gap: 12px;
+      color: var(--onpu-ink);
     }
 
     .fluency-card[data-pillar='trumpet'] {
-      border-color: #bfe8f7;
-      background: linear-gradient(180deg, #ffffff 0%, #f4fcff 100%);
+      border-color: color-mix(in oklab, var(--onpu-melody, #16b8e5) 45%, var(--onpu-border));
+      background: var(--onpu-card-gradient, var(--onpu-sheet));
     }
 
     .fluency-header {
@@ -2212,7 +2404,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .emblem-nav-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -2291,9 +2484,8 @@ export class OnpuAppShell extends LitElement {
       gap: 8px;
       padding: 20px 18px;
       border-radius: 22px;
-      border: 2px dashed #e5a3cb;
-      background: linear-gradient(180deg, #fffbfe 0%, #fff4fa 100%);
-      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+      border: 1.5px dashed var(--onpu-border, #e5a3cb);
+      background: var(--onpu-sunken, #fff4fa);
     }
 
     .keepsake-empty-badge {
@@ -2481,7 +2673,7 @@ export class OnpuAppShell extends LitElement {
       max-width: 1240px;
       margin-inline: auto;
       padding-top: 6px;
-      padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+      padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
       padding-left: max(12px, env(safe-area-inset-left, 0px));
       padding-right: max(12px, env(safe-area-inset-right, 0px));
       display: grid;
@@ -2571,16 +2763,21 @@ export class OnpuAppShell extends LitElement {
 
     .arena-bottom-hud {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 160px minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      grid-template-areas:
+        'left center right'
+        'left center transport';
       align-items: end;
-      gap: 10px;
+      gap: 8px 12px;
       min-width: 0;
-      padding-block: 2px 4px;
+      padding-block: 2px 0;
       animation: onpu-hud-part-bottom 240ms var(--onpu-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
     }
 
     .hud-review-slot {
       grid-column: 2 / -1;
+      grid-row: 1 / -1;
       justify-self: end;
       align-self: end;
       display: flex;
@@ -2593,6 +2790,7 @@ export class OnpuAppShell extends LitElement {
 
     /* Frameless bottom-left stage metadata & quiet controls (static across Play & Review) */
     .hud-bottom-left {
+      grid-area: left;
       justify-self: start;
       align-self: end;
       width: 100%;
@@ -2635,74 +2833,35 @@ export class OnpuAppShell extends LitElement {
       line-height: 1.2;
     }
 
-    /* Unified quiet secondary HUD control (1 consistent secondary button kind) */
+    /* Stage HUD modifier for shared .onpu-sec-btn (keeps visual styling in onpuControlStyles) */
     .hud-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      min-height: 34px;
-      padding: 4px 11px;
-      border-radius: var(--onpu-radius-pill, 9999px);
-      border: 1.5px solid var(--onpu-border, #e7cde0);
-      background: var(--onpu-pill-bg, #ffffff);
-      color: var(--onpu-ink, #3d2638);
-      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.78rem;
-      font-weight: 800;
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      cursor: pointer;
-      touch-action: manipulation;
-      transition:
-        transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
-        border-color var(--onpu-duration-instant, 90ms) ease-out,
-        background-color var(--onpu-duration-instant, 90ms) ease-out;
-    }
-
-    .hud-btn:active:not(:disabled) {
-      transform: scale(0.97);
-    }
-
-    .hud-btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    .hud-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
-      outline-offset: 2px;
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-      .hud-btn:hover:not(:disabled) {
-        border-color: var(--onpu-pink, #f54ea2);
-      }
     }
 
     .hud-btn[data-active='true'] {
-      border-color: var(--onpu-cyan, #16b8e5);
+      background: color-mix(in oklab, var(--onpu-melody, #16b8e5) 18%, var(--onpu-raised, #31203f));
+      color: var(--onpu-ink, #fff4fa);
     }
 
-    /* Frameless bottom-center: 100% viewport-centered circular Play/Tap orb + single transport row */
+    /* Frameless bottom-center: 100% viewport-centered circular Play/Tap orb matching Map dock */
     .hud-bottom-center {
+      grid-area: center;
       justify-self: center;
       align-self: end;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: flex-end;
-      gap: 8px;
       min-width: 0;
-      --onpu-orb-size: 104px;
+      --onpu-orb-size: 96px;
     }
 
     .hud-center-orb-wrap {
       position: relative;
       display: grid;
       place-items: center;
-      width: var(--onpu-orb-size, 104px);
-      height: var(--onpu-orb-size, 104px);
+      width: var(--onpu-orb-size, 96px);
+      height: var(--onpu-orb-size, 96px);
       flex-shrink: 0;
     }
 
@@ -2785,7 +2944,8 @@ export class OnpuAppShell extends LitElement {
     }
 
     .stage-start-orb:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 4px;
     }
 
@@ -2812,14 +2972,18 @@ export class OnpuAppShell extends LitElement {
 
     .hud-transport-row {
       display: flex;
+      grid-area: transport;
+      justify-self: end;
+      align-self: end;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-end;
       gap: 6px;
       min-height: 34px;
     }
 
-    /* Frameless bottom-right vertical pitch / combo meter */
+    /* Frameless bottom-right vertical pitch / combo meter (becomes full-width bottom bar on mobile) */
     .hud-bottom-right {
+      grid-area: right;
       justify-self: end;
       align-self: end;
       width: 78px;
@@ -2929,7 +3093,7 @@ export class OnpuAppShell extends LitElement {
 
     @media (max-width: 680px) {
       .game-arena-shell {
-        padding: 4px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+        padding: 4px 8px 0;
         gap: 6px;
       }
 
@@ -2938,19 +3102,50 @@ export class OnpuAppShell extends LitElement {
         gap: 7px;
       }
 
-      /* Fixed symmetric center track keeps orb 100% centered and prevents 0px shift when Listen/Stop label width changes */
+      /* Fixed symmetric center track keeps orb 100% centered and aligned to Map dock height (60px + 66px = 126px) */
       .arena-bottom-hud {
-        grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr);
-        gap: 6px;
+        grid-template-columns: minmax(0, 1fr) 90px minmax(0, 1fr);
+        grid-template-rows: 60px calc(66px + env(safe-area-inset-bottom, 0px));
+        grid-template-areas:
+          'left center transport'
+          'right right right';
+        column-gap: 6px;
+        row-gap: 0;
+      }
+
+      .hud-review-slot {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-self: stretch;
+        align-self: stretch;
+        height: calc(66px + env(safe-area-inset-bottom, 0px));
+        box-sizing: border-box;
+        margin-inline: -8px;
+        padding: 8px 14px max(8px, env(safe-area-inset-bottom, 0px));
+        justify-content: center;
+        background: var(--onpu-surface-translucent, rgba(38, 24, 51, 0.88));
+        backdrop-filter: blur(24px) saturate(180%);
+        -webkit-backdrop-filter: blur(24px) saturate(180%);
+        box-shadow: inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.12));
       }
 
       .hud-bottom-left {
-        gap: 5px;
+        gap: 4px;
+        padding-bottom: 10px;
       }
 
       .hud-bottom-center {
-        gap: 6px;
+        position: relative;
+        align-self: stretch;
+        width: 100%;
         --onpu-orb-size: 90px;
+      }
+
+      .hud-center-orb-wrap {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 12px;
       }
 
       .stage-start-orb {
@@ -3000,14 +3195,53 @@ export class OnpuAppShell extends LitElement {
       .hud-transport-row {
         min-height: 30px;
         gap: 4px;
+        padding-bottom: 12px;
       }
 
       .hud-bottom-right {
-        width: 68px;
+        justify-self: stretch;
+        align-self: stretch;
+        width: auto;
+        height: calc(66px + env(safe-area-inset-bottom, 0px));
+        box-sizing: border-box;
+        margin-inline: -8px;
+        padding: 8px 14px max(8px, env(safe-area-inset-bottom, 0px));
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        background: var(--onpu-surface-translucent, rgba(38, 24, 51, 0.88));
+        backdrop-filter: blur(24px) saturate(180%);
+        -webkit-backdrop-filter: blur(24px) saturate(180%);
+        box-shadow: inset 0 1px 0 var(--onpu-line, rgba(255, 220, 240, 0.12));
+      }
+
+      .hud-bottom-right onpu-pitch-ribbon {
+        width: 100%;
       }
 
       .vertical-combo-meter {
-        min-height: 124px;
+        min-height: 0;
+        height: 100%;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 0;
+      }
+
+      .v-meter-track {
+        min-height: 0;
+        height: 14px;
+        width: auto;
+        flex: 1;
+        display: flex;
+        align-items: center;
+      }
+
+      .v-meter-fill {
+        height: 100% !important;
+        min-width: 6px;
+        background: linear-gradient(90deg, #ffe44d 0%, #f54ea2 55%, #8e56f2 100%);
       }
     }
 
@@ -3064,74 +3298,11 @@ export class OnpuAppShell extends LitElement {
 
     .hud-next-stage-btn {
       position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      min-height: 34px;
-      padding: 4px 13px;
-      border-radius: var(--onpu-radius-pill, 9999px);
-      border: 1.5px solid transparent;
-      background: linear-gradient(180deg, #ff5aa5 0%, #c41d72 100%);
-      color: #ffffff;
-      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.78rem;
-      font-weight: 800;
-      white-space: nowrap;
-      cursor: pointer;
-      touch-action: manipulation;
-      box-shadow: 0 4px 12px rgba(196, 29, 114, 0.28);
-      transition:
-        transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
-        filter var(--onpu-duration-instant, 90ms) ease-out;
+      background: color-mix(in oklab, var(--onpu-rhythm, #c41d72) 22%, var(--onpu-raised, #31203f));
+      color: var(--onpu-ink, #fff4fa);
     }
 
-    .hud-next-stage-btn::after {
-      content: '';
-      position: absolute;
-      inset-block: -4px;
-      inset-inline: -2px;
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-      .hud-next-stage-btn:hover {
-        filter: brightness(1.06);
-      }
-    }
-
-    .hud-next-stage-btn:active {
-      transform: scale(0.97);
-    }
-
-    .hud-next-stage-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
-      outline-offset: 2px;
-    }
-
-    .reopen-results-btn {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      min-height: 34px;
-      padding: 4px 12px;
-      border-radius: var(--onpu-radius-pill, 9999px);
-      border: 1.5px solid #d49514;
-      background: #fff6d1;
-      color: #6b4600;
-      font-family: var(--onpu-font-display, 'Zen Maru Gothic', system-ui, sans-serif);
-      font-size: 0.78rem;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      cursor: pointer;
-      touch-action: manipulation;
-      transition:
-        transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out),
-        filter var(--onpu-duration-instant, 90ms) ease-out;
-    }
-
+    .hud-next-stage-btn::after,
     .reopen-results-btn::after {
       content: '';
       position: absolute;
@@ -3139,36 +3310,41 @@ export class OnpuAppShell extends LitElement {
       inset-inline: -2px;
     }
 
-    .reopen-results-btn:active {
-      transform: scale(0.97);
-    }
-
-    .reopen-results-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
-      outline-offset: 2px;
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-      .reopen-results-btn:hover {
-        filter: brightness(1.04);
-      }
+    .reopen-results-btn {
+      position: relative;
+      background: color-mix(in oklab, var(--onpu-reward, #f6c443) 20%, var(--onpu-raised, #31203f));
+      color: var(--onpu-ink, #fff4fa);
+      font-variant-numeric: tabular-nums;
     }
 
     .reopen-stars {
-      color: #b87400;
+      color: var(--onpu-reward, #f6c443);
       letter-spacing: -0.02em;
     }
 
-    @media (prefers-color-scheme: dark) {
-      .reopen-results-btn {
-        background: #362812;
-        border-color: #d49514;
-        color: #ffe394;
-      }
+    /* Keep Stage HUD compact so Play <-> Review never shifts vertically */
+    .onpu-sec-btn.hud-btn,
+    .onpu-sec-btn.reopen-results-btn,
+    .onpu-sec-btn.hud-next-stage-btn {
+      min-height: 30px;
+      height: 30px;
+      padding: 0 10px;
+      gap: 4px;
+      font-size: 0.76rem;
+    }
 
-      .reopen-stars {
-        color: #ffd15c;
+    @media (max-width: 680px) {
+      .onpu-sec-btn.hud-btn {
+        padding: 0 6px;
+        gap: 3px;
+        font-size: 0.7rem;
       }
+    }
+
+    .onpu-icon-btn.tempo-step-btn {
+      width: 26px;
+      height: 26px;
+      min-height: 26px;
     }
 
     .game-play-deck {
@@ -3242,24 +3418,9 @@ export class OnpuAppShell extends LitElement {
     }
 
     .tempo-step-btn {
-      display: inline-grid;
-      place-items: center;
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      border: 1px solid var(--onpu-border, #e7cde0);
-      background: transparent;
-      color: var(--onpu-ink, #3d2638);
       font-weight: 800;
       font-size: 0.86rem;
       line-height: 1;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-
-    .tempo-step-btn:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
     }
 
     .mic-status-pill {
@@ -3359,8 +3520,7 @@ export class OnpuAppShell extends LitElement {
     }
 
     .setting-row--sub {
-      padding-left: 14px;
-      border-left: 3px solid var(--onpu-border, #f2d8e6);
+      padding-left: 16px;
     }
 
     .setting-copy {
@@ -3470,60 +3630,40 @@ export class OnpuAppShell extends LitElement {
 
     @media (max-width: 680px) {
       .pipon-float-layer {
-        inset-block-end: calc(12px + env(safe-area-inset-bottom, 0px));
+        inset-block-end: calc(76px + env(safe-area-inset-bottom, 0px));
         inset-inline-end: 12px;
         max-width: min(310px, calc(100vw - 24px));
       }
     }
 
-    /* Sleek Centered Victory Overlay Modal */
-    .victory-modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 45;
-      background: rgba(31, 18, 48, 0.55);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      display: grid;
-      place-items: center;
-      padding: 16px;
-      overflow-y: auto;
-    }
-
-    .victory-modal-inner {
+    /* Unified modal/sheet positioning built on shared onpuSheetStyles + onpu-icon-btn */
+    .onpu-sheet-panel.sheet-panel-shell {
       position: relative;
-      width: min(620px, 100%);
-      max-height: calc(100dvh - 32px);
+      padding: 0;
+      background: transparent;
+      box-shadow: none;
     }
 
-    .victory-close-btn {
+    @media (min-width: 640px) {
+      .onpu-sheet-panel.sheet-panel-shell {
+        max-width: 560px;
+      }
+    }
+
+    .sheet-close-btn {
       position: absolute;
       top: 10px;
       inset-inline-end: 10px;
       z-index: 2;
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(255, 255, 255, 0.48);
-      background: rgba(29, 18, 70, 0.78);
+      background: rgba(29, 18, 70, 0.72);
       color: #ffffff;
-      font-size: 1.2rem;
-      font-weight: 900;
-      line-height: 1;
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      touch-action: manipulation;
-      transition: transform var(--onpu-duration-instant, 90ms) var(--onpu-ease-out);
     }
 
-    .victory-close-btn:active {
-      transform: scale(0.94);
-    }
-
-    .victory-close-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
-      outline-offset: 2px;
+    @media (hover: hover) and (pointer: fine) {
+      .sheet-close-btn:hover:not(:disabled) {
+        background: rgba(29, 18, 70, 0.9);
+        color: #ffffff;
+      }
     }
 
     .toast-banner {
@@ -3673,7 +3813,8 @@ export class OnpuAppShell extends LitElement {
         transition: none;
       }
     }
-  `;
+  `,
+  ];
 
   private getActiveRhythmPad(): OnpuRhythmPad | null {
     if (!this.inStage) return null;
@@ -3860,6 +4001,11 @@ export class OnpuAppShell extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      this.mobileMediaQuery = window.matchMedia('(max-width: 680px)');
+      this.isMobileViewport = this.mobileMediaQuery.matches;
+      this.mobileMediaQuery.addEventListener('change', this.handleMobileMediaChange);
+    }
     if (typeof window !== 'undefined') {
       window.addEventListener('keydown', this.handleWindowKeyDown, { capture: true });
       window.addEventListener('keyup', this.handleWindowKeyUp, { capture: true });
@@ -3980,6 +4126,10 @@ export class OnpuAppShell extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    if (this.mobileMediaQuery) {
+      this.mobileMediaQuery.removeEventListener('change', this.handleMobileMediaChange);
+      this.mobileMediaQuery = null;
+    }
     if (typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.handleWindowKeyDown, { capture: true });
       window.removeEventListener('keyup', this.handleWindowKeyUp, { capture: true });
@@ -5094,60 +5244,14 @@ export class OnpuAppShell extends LitElement {
     `;
   }
 
-  private renderGearSvg(size = 20) {
-    return html`
-      <svg
-        width=${size}
-        height=${size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="var(--en-size-icon-stroke, 1.85)"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path
-          d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"
-        />
-        <circle cx="12" cy="12" r="3" />
-      </svg>
-    `;
-  }
-
   private renderTabIcon(tab: ActiveTab) {
     switch (tab) {
       case 'quest-map':
-        return html`
-          <svg class="tab-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M4 6 L9.5 4 L14.5 6.5 L20 4.5 V18 L14.5 20 L9.5 17.5 L4 19.5 Z"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linejoin="round"
-            />
-            <path d="M9.5 4 V17.5 M14.5 6.5 V20" stroke="currentColor" stroke-width="1.8" />
-          </svg>
-        `;
+        return html`<span class="tab-icon" aria-hidden="true">${renderOnpuAppIcon('map', 22)}</span>`;
       case 'rhythm-studio':
-        return html`
-          <svg class="tab-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="5" y="4" width="14" height="17" rx="3" stroke="currentColor" stroke-width="2" />
-            <path d="M9 2.5 V5.5 M12 2.5 V5.5 M15 2.5 V5.5 M8.5 10.5 H15.5 M8.5 14.5 H13.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          </svg>
-        `;
+        return html`<span class="tab-icon" aria-hidden="true">${renderOnpuAppIcon('practice', 22)}</span>`;
       case 'album':
-        return html`
-          <svg class="tab-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M12 3 L19 9 L12 21 L5 9 Z"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linejoin="round"
-            />
-            <path d="M5 9 H19 M12 3 L9.5 9 L12 21 L14.5 9 Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
-          </svg>
-        `;
+        return html`<span class="tab-icon" aria-hidden="true">${renderOnpuAppIcon('album', 22)}</span>`;
     }
   }
 
@@ -5259,28 +5363,55 @@ export class OnpuAppShell extends LitElement {
               <span class="rank-full">${rankTitle}</span>
               <span class="rank-short" aria-hidden="true">Lv.${learnerRank.level}</span>
               <span class="sr-only">
-                ${locale === 'ja' ? '（プリズムアルバムを開く）' : ' (Open Prism Album)'}
+                ${locale === 'ja' ? '（アルバムを開く）' : ' (Open Album)'}
               </span>
             </button>
           </div>
 
           <div class="header-controls">
-            <en-button
-              class="settings-btn settings-icon-btn"
+            ${
+              this.inStage
+                ? html`
+                  <button
+                    type="button"
+                    class="onpu-sec-btn hud-btn header-stage-btn"
+                    data-testid="back-to-map-button"
+                    aria-label=${locale === 'ja' ? 'マップにもどる' : 'Back to map'}
+                    @click=${this.handleBackToMap}
+                  >
+                    ${renderOnpuIcon('back', 14)}
+                    <span>${locale === 'ja' ? 'マップ' : 'Map'}</span>
+                  </button>
+                  ${
+                    !this.storeView.value.selectedEtudeId && this.storeView.value.selectedStageSpec
+                      ? html`
+                        <button
+                          type="button"
+                          class="onpu-icon-btn header-stage-guide-btn"
+                          data-testid="stage-intro-button"
+                          aria-label=${locale === 'ja' ? 'このステージのガイドを見る' : 'Open stage concept guide'}
+                          @click=${this.handleOpenStageIntro}
+                        >
+                          ${renderOnpuIcon('guide', 18)}
+                        </button>
+                      `
+                      : nothing
+                  }
+                `
+                : nothing
+            }
+            <button
+              type="button"
+              class="onpu-icon-btn settings-btn"
               data-testid="settings-button"
-              variant="ghost"
-              icon-only
               aria-label=${locale === 'ja' ? 'せってい' : 'Settings'}
               @click=${() => {
                 this.settingsOpen = true;
                 this.playUiPop();
               }}
             >
-              <span slot="prefix" class="settings-icon-wrap" aria-hidden="true">
-                ${this.renderGearSvg(20)}
-              </span>
-              <span slot="label">${locale === 'ja' ? 'せってい' : 'Settings'}</span>
-            </en-button>
+              ${renderOnpuAppIcon('gear', 22)}
+            </button>
           </div>
         </div>
       </header>
@@ -5297,36 +5428,14 @@ export class OnpuAppShell extends LitElement {
       songStarsMap,
       unlockedStagesMap,
       unlockedWorldsMap,
-      showFingerings,
     } = this.storeView.value;
 
-    const instProfile = getInstrumentProfile(instrument);
     const currentSongStars = song ? songStarsMap[song.id] : undefined;
     const currentStageStars = currentSongStars?.byStage[stageNum] ?? {
       rhythm: 0,
       trumpet: 0,
       best: 0,
     };
-
-    const conceptSummary = song
-      ? resolveStageConcepts(this.store.pack, this.store.dag, song.id, stageNum)
-      : null;
-    const conceptDisplayOpts = { instrument, showFingerings };
-    const newConcepts = conceptSummary
-      ? conceptSummary.newAtoms.map((atom) => formatStageConcept(atom, conceptDisplayOpts))
-      : [];
-    const reviewConcepts = conceptSummary
-      ? conceptSummary.reviewAtoms.map((atom) => formatStageConcept(atom, conceptDisplayOpts))
-      : [];
-    const stagePolicy = getStageModalityProfile(stageNum);
-    const focusLabel =
-      scope === 'rhythm-only'
-        ? locale === 'ja'
-          ? '手拍子・読譜'
-          : 'Rhythm Focus'
-        : locale === 'ja'
-          ? stagePolicy.badgeJa
-          : stagePolicy.badgeEn;
 
     return html`
       <div class="tab-content" data-testid="quest-map-view">
@@ -5364,75 +5473,43 @@ export class OnpuAppShell extends LitElement {
             @onpu-map-select-song=${this.handleMapSelectSong}
             @onpu-map-launch-stage=${this.handleMapLaunchStage}
           ></onpu-quest-map>
+        </div>
 
-          <aside
-            class="spotlight-card"
-            data-testid="stage-spotlight"
-            aria-label=${locale === 'ja' ? 'つぎのステージ紹介' : 'Next Up Stage Spotlight'}
-          >
-            <div class="spotlight-head">
-              <span class="spotlight-tag">
-                ${this.renderSparkleSvg(13, '#C41D72')}
-                <span>${locale === 'ja' ? 'えらんだステージ' : 'NEXT UP'}</span>
-              </span>
-              <span class="spotlight-stars">
-                ${this.renderStarSvg(currentStageStars.best > 0, 14)}
-                <span>
-                  ${
-                    locale === 'ja'
-                      ? `手拍子 ${currentStageStars.rhythm}/3 · ${instProfile.spotlightHornFreeTag.ja} ${currentStageStars.trumpet}/3`
-                      : `Clap ${currentStageStars.rhythm}/3 · ${instProfile.spotlightHornFreeTag.en} ${currentStageStars.trumpet}/3`
-                  }
-                </span>
-              </span>
-            </div>
-
+        <div
+          class="map-dock"
+          data-testid="map-dock"
+          aria-label=${locale === 'ja' ? 'えらんだステージ' : 'Selected Stage'}
+        >
+          <div class="map-dock-title">
             ${
-              song && stageSpec
+              stageSpec
                 ? html`
-                  <div>
-                    <h2 class="spotlight-title">
-                      <onpu-ruby-text
-                        .text=${stageSpec.name}
-                        .locale=${locale}
-                        .furigana=${furigana}
-                      ></onpu-ruby-text>
-                    </h2>
-                    <p class="spotlight-sub">
-                      ${locale === 'ja' ? song.title.ja : song.title.en} · ♩=${song.tempoBpm} · ${song.meter.beats}/${song.meter.beatType}
-                    </p>
-                  </div>
+                  <onpu-ruby-text
+                    .text=${stageSpec.name}
+                    .locale=${locale}
+                    .furigana=${furigana}
+                  ></onpu-ruby-text>
                 `
                 : nothing
             }
+          </div>
 
-            ${
-              conceptSummary
-                ? html`
-                  <div class="score-preview-box">
-                    <onpu-stage-concepts-preview
-                      data-testid="map-concept-preview"
-                      .locale=${locale}
-                      .furigana=${furigana}
-                      .focusLabel=${focusLabel}
-                      .newConcepts=${newConcepts}
-                      .reviewConcepts=${reviewConcepts}
-                    ></onpu-stage-concepts-preview>
-                  </div>
-                `
-                : nothing
-            }
-
-            <button
-              type="button"
-              class="candy-btn candy-btn-primary candy-btn-hero"
+          <div class="map-dock-orb">
+            <onpu-jewel-button
+              shape="orb"
               data-testid="map-play-cta"
+              aria-label=${locale === 'ja' ? 'プレイ' : 'Play'}
               @click=${this.handleSpotlightLaunch}
             >
-              ${this.renderPlayTriangleSvg(18)}
-              <span>${locale === 'ja' ? 'このステージにちょうせん！' : 'PLAY THIS STAGE!'}</span>
-            </button>
-          </aside>
+              <span slot="leading" aria-hidden="true">${this.renderPlayTriangleSvg(20)}</span>
+              <span class="map-dock-orb-label">${locale === 'ja' ? 'プレイ' : 'Play'}</span>
+            </onpu-jewel-button>
+          </div>
+
+          <span class="map-dock-stars">
+            ${this.renderStarSvg(currentStageStars.best > 0, 14)}
+            <span>${currentStageStars.best}/3</span>
+          </span>
         </div>
       </div>
     `;
@@ -5867,7 +5944,7 @@ export class OnpuAppShell extends LitElement {
               >
                 <button
                   type="button"
-                  class="tempo-step-btn"
+                  class="onpu-icon-btn tempo-step-btn"
                   aria-label=${locale === 'ja' ? 'テンポをさげる' : 'Slower tempo'}
                   ?disabled=${tempoPct <= 60}
                   @click=${() => this.handleAdjustTempo(-5)}
@@ -5877,7 +5954,7 @@ export class OnpuAppShell extends LitElement {
                 <span>♩=${effectiveBpm}<span class="tempo-pct-text"> (${tempoPct}%)</span></span>
                 <button
                   type="button"
-                  class="tempo-step-btn"
+                  class="onpu-icon-btn tempo-step-btn"
                   aria-label=${locale === 'ja' ? 'テンポをあげる' : 'Faster tempo'}
                   ?disabled=${tempoPct >= 100}
                   @click=${() => this.handleAdjustTempo(5)}
@@ -5917,43 +5994,13 @@ export class OnpuAppShell extends LitElement {
               }
             </div>
 
-            <div class="hud-left-row">
-              <button
-                type="button"
-                class="hud-btn"
-                data-testid="back-to-map-button"
-                @click=${this.handleBackToMap}
-              >
-                <svg width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                  <path d="M12.5 4.5 L7 10 L12.5 15.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-                <span>${locale === 'ja' ? 'マップ' : 'Map'}</span>
-              </button>
-              ${
-                !activeEtude && stageSpec
-                  ? html`
-                    <button
-                      type="button"
-                      class="hud-btn"
-                      data-testid="stage-intro-button"
-                      aria-label=${locale === 'ja' ? 'このステージのガイドを見る' : 'Open stage concept guide'}
-                      @click=${this.handleOpenStageIntro}
-                    >
-                      <span aria-hidden="true">?</span>
-                      <span>${locale === 'ja' ? 'ガイド' : 'Guide'}</span>
-                    </button>
-                  `
-                  : nothing
-              }
-            </div>
-
             ${
               hudNextStageLabel
                 ? html`
                   <div class="hud-left-row">
                     <button
                       type="button"
-                      class="hud-next-stage-btn"
+                      class="onpu-sec-btn hud-next-stage-btn"
                       data-testid="hud-next-stage-button"
                       @click=${() => {
                         this.playUiPop();
@@ -5974,7 +6021,7 @@ export class OnpuAppShell extends LitElement {
                 <div class="hud-review-slot">
                   <button
                     type="button"
-                    class="reopen-results-btn"
+                    class="onpu-sec-btn reopen-results-btn"
                     data-testid="reopen-results-button"
                     @click=${() => {
                       this.resultsPopoverOpen = true;
@@ -6002,17 +6049,16 @@ export class OnpuAppShell extends LitElement {
                     ${
                       !isRecording
                         ? html`
-                          <button
-                            type="button"
-                            class="stage-start-orb"
+                          <onpu-jewel-button
+                            shape="orb"
                             data-testid="record-button"
                             ?disabled=${this.stageIntroOpen}
                             @click=${this.handleStartTake}
                           >
-                            ${this.renderPlayTriangleSvg(22)}
-                            <span>${locale === 'ja' ? 'スタート' : 'Play'}</span>
-                            <span class="sr-only">${recordLabel}</span>
-                          </button>
+                            <span slot="leading" aria-hidden="true">${this.renderPlayTriangleSvg(20)}</span>
+                            <span class="map-dock-orb-label">${locale === 'ja' ? 'プレイ' : 'Play'}</span>
+                            <span class="sr-only"> · ${recordLabel}</span>
+                          </onpu-jewel-button>
                         `
                         : modality === 'clap-read'
                           ? html`
@@ -6064,14 +6110,15 @@ export class OnpuAppShell extends LitElement {
                           `
                     }
                   </div>
+                </div>
 
-                  <div class="hud-transport-row">
+                <div class="hud-transport-row">
                     ${
                       !isRecording
                         ? html`
                           <button
                             type="button"
-                            class="hud-btn"
+                            class="onpu-sec-btn hud-btn"
                             data-testid="listen-button"
                             data-state=${isListening ? 'listening' : isPaused ? 'paused' : 'idle'}
                             data-active=${isListening || isPaused ? 'true' : 'false'}
@@ -6082,12 +6129,7 @@ export class OnpuAppShell extends LitElement {
                                 ? this.renderPauseBarsSvg(14)
                                 : isPaused
                                   ? this.renderPlayTriangleSvg(13)
-                                  : html`
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                      <path d="M5 9 H9 L14 5 V19 L9 15 H5 Z" fill="currentColor" />
-                                      <path d="M17.5 8.5 Q20.5 12 17.5 15.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                                    </svg>
-                                  `
+                                  : renderOnpuIcon('listen', 14)
                             }
                             <span class="label-sizer">
                               <span>${locale === 'ja' ? listenLabelJa : listenLabelEn}</span>
@@ -6105,7 +6147,7 @@ export class OnpuAppShell extends LitElement {
                         ? html`
                           <button
                             type="button"
-                            class="hud-btn"
+                            class="onpu-sec-btn hud-btn"
                             data-testid="stop-button"
                             @click=${this.handleStop}
                           >
@@ -6118,15 +6160,15 @@ export class OnpuAppShell extends LitElement {
                         : nothing
                     }
                   </div>
-                </div>
 
-                <!-- Bottom-Right: Frameless Vertical Pitch Accuracy (Instrument) or Vertical Timing/Combo Meter (Clap) -->
+                <!-- Bottom-Right: Vertical Pitch/Combo on desktop, full-width horizontal bottom bar on mobile -->
                 <div class="hud-bottom-right" data-testid="hud-bottom-right">
                   ${
                     modality === 'trumpet-mic'
                       ? html`
                         <onpu-pitch-ribbon
-                          orientation="vertical"
+                          orientation=${this.isMobileViewport ? 'horizontal' : 'vertical'}
+                          ?compact=${this.isMobileViewport}
                           data-testid="pitch-ribbon"
                           .locale=${locale}
                           .instrument=${instrument}
@@ -6182,10 +6224,11 @@ export class OnpuAppShell extends LitElement {
           this.lastTake && this.resultsPopoverOpen
             ? html`
               <div
-                class="victory-modal-backdrop"
+                class="onpu-sheet-scrim"
                 data-testid="victory-modal"
                 role="dialog"
                 aria-modal="true"
+                tabindex="-1"
                 aria-label=${locale === 'ja' ? 'ステージ結果' : 'Stage Results'}
                 @click=${(e: Event) => {
                   if (e.target === e.currentTarget) this.handleDismissVictory();
@@ -6194,16 +6237,7 @@ export class OnpuAppShell extends LitElement {
                   if (e.key === 'Escape') this.handleDismissVictory();
                 }}
               >
-                <div class="victory-modal-inner">
-                  <button
-                    type="button"
-                    class="victory-close-btn"
-                    data-testid="victory-dismiss-button"
-                    aria-label=${locale === 'ja' ? '結果を閉じる' : 'Close results'}
-                    @click=${this.handleDismissVictory}
-                  >
-                    ×
-                  </button>
+                <div class="onpu-sheet-panel sheet-panel-shell">
                   ${this.renderVictoryCurtain(
                     this.lastTake,
                     this.lastTakeReward,
@@ -6299,114 +6333,86 @@ export class OnpuAppShell extends LitElement {
           </div>
         </div>
 
-        <div class="cards-grid">
+        <div class="onpu-row-group">
           ${PRISM_RHYTHM_ETUDES.map((etude) => {
             const stars = etudeStarsMap[etude.id] ?? 0;
-            const ctaText =
-              stars >= 3
-                ? locale === 'ja'
-                  ? '★3マスター済！もう一度'
-                  : '3-Star Mastered! Replay'
-                : locale === 'ja'
-                  ? '★3チャレンジ！'
-                  : '3-Star Challenge!';
 
             return html`
-              <article class="etude-card notebook-card">
-                <div>
-                  <div class="notebook-header">
-                    <span class="notebook-rainbow-pill">
-                      <span>Notebook ${etude.order}</span>
-                      <span>· ${etude.exercise.meter.beats}/${etude.exercise.meter.beatType}</span>
-                      <span>· ♩=${etude.exercise.tempoBpm}</span>
-                    </span>
-
-                    <span
-                      class="star-trio"
-                      role="img"
-                      aria-label=${locale === 'ja' ? `獲得スター ${stars}/3` : `${stars} of 3 stars earned`}
-                    >
-                      ${this.renderStarSvg(stars >= 1, 14)}
-                      ${this.renderStarSvg(stars >= 2, 14)}
-                      ${this.renderStarSvg(stars >= 3, 14)}
-                    </span>
-                  </div>
-
-                  <h3 class="etude-title">
-                    <onpu-ruby-text
-                      .text=${etude.title}
-                      .locale=${locale}
-                      .furigana=${furigana}
-                    ></onpu-ruby-text>
-                  </h3>
-
-                  <p class="etude-tip">
-                    <onpu-ruby-text
-                      .text=${etude.focusLabel}
-                      .locale=${locale}
-                      .furigana=${furigana}
-                    ></onpu-ruby-text>
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  class="candy-btn candy-btn-primary notebook-cta"
-                  data-testid="etude-launch-button"
-                  @click=${() => this.handleLaunchEtude(etude.id)}
+              <onpu-row
+                class="etude-row"
+                data-testid="etude-launch-button"
+                @click=${() => this.handleLaunchEtude(etude.id)}
+              >
+                <span slot="leading" class="etude-order-badge" aria-hidden="true">
+                  ${etude.order}
+                </span>
+                <strong class="etude-title">
+                  <onpu-ruby-text
+                    .text=${etude.title}
+                    .locale=${locale}
+                    .furigana=${furigana}
+                  ></onpu-ruby-text>
+                </strong>
+                <span class="setting-desc">
+                  ${etude.exercise.meter.beats}/${etude.exercise.meter.beatType} · ♩=${etude.exercise.tempoBpm}
+                </span>
+                <span
+                  slot="trailing"
+                  class="star-trio"
+                  role="img"
+                  aria-label=${locale === 'ja' ? `獲得スター ${stars}/3` : `${stars} of 3 stars earned`}
                 >
-                  ${this.renderStarSvg(true, 16)}
-                  <span>${ctaText}</span>
-                </button>
-              </article>
+                  ${this.renderStarSvg(stars >= 1, 14)}
+                  ${this.renderStarSvg(stars >= 2, 14)}
+                  ${this.renderStarSvg(stars >= 3, 14)}
+                </span>
+              </onpu-row>
             `;
           })}
         </div>
 
-        <!-- Today's Sparkle Reviews (FSRS Rhythm & Reading Queue) -->
+        <!-- Due reviews (FSRS Rhythm & Reading Queue) -->
         <section data-testid="sparkle-reviews">
           <h3 class="sub-section-title">
             ${this.renderSparkleSvg(18, '#C41D72')}
             <span>
               ${
                 locale === 'ja'
-                  ? `今日のキラキラ復習 (${rhythmDue.length})`
-                  : `Today's Sparkle Reviews (${rhythmDue.length})`
+                  ? `今日のふくしゅう (${rhythmDue.length})`
+                  : `Due today (${rhythmDue.length})`
               }
             </span>
           </h3>
 
-          <div class="queue-list">
+          <div class="onpu-row-group">
             ${rhythmDue.slice(0, 6).map(
               (item) => html`
-                <div class="list-row">
-                  <div>
-                    <strong>
-                      <onpu-ruby-text
-                        .text=${item.atom.name}
-                        .locale=${locale}
-                        .furigana=${furigana}
-                      ></onpu-ruby-text>
-                    </strong>
-                    <div class="setting-desc">
-                      Stage ${item.atom.stageTier} · ${
-                        item.isDue
-                          ? locale === 'ja'
-                            ? '復習タイミング'
-                            : 'Due for review'
-                          : locale === 'ja'
-                            ? 'あたらしいスキル'
-                            : 'New skill'
-                      }
-                    </div>
-                  </div>
-                  <en-button
-                    variant="secondary"
-                    @click=${() => this.handleLaunchReviewItem(item)}
-                  >
-                    ${locale === 'ja' ? 'ちょうせん' : 'Play'}
-                  </en-button>
-                </div>
+                <onpu-row @click=${() => this.handleLaunchReviewItem(item)}>
+                  <span slot="leading" class="review-glyph" aria-hidden="true">
+                    ${this.renderSparkleSvg(16, 'var(--onpu-rhythm)')}
+                  </span>
+                  <strong>
+                    <onpu-ruby-text
+                      .text=${item.atom.name}
+                      .locale=${locale}
+                      .furigana=${furigana}
+                    ></onpu-ruby-text>
+                  </strong>
+                  <span class="setting-desc">
+                    Stage ${item.atom.stageTier} · ${
+                      item.isDue
+                        ? locale === 'ja'
+                          ? '復習タイミング'
+                          : 'Due'
+                        : locale === 'ja'
+                          ? 'あたらしいスキル'
+                          : 'New'
+                    }
+                  </span>
+                  <span slot="trailing" aria-hidden="true">
+                    ${renderOnpuIcon('chevron-right', 18)}
+                  </span>
+                </onpu-row>
               `,
             )}
           </div>
@@ -6527,7 +6533,7 @@ export class OnpuAppShell extends LitElement {
                 variant="secondary"
                 @click=${this.handleAlbumPracticeRhythm}
               >
-                ${locale === 'ja' ? '手拍子道場へ' : 'Open Clap Dojo'}
+                ${locale === 'ja' ? 'れんしゅうへ' : 'Open Practice'}
               </en-button>
             </div>
           </div>
@@ -6561,7 +6567,7 @@ export class OnpuAppShell extends LitElement {
         <section>
           <h3 class="sub-section-title">
             ${this.renderCrownSvg(18)}
-            <span>${locale === 'ja' ? 'プリズム・ブローチ コレクション' : 'Prism Brooch Collection'}</span>
+            <span>${locale === 'ja' ? 'ブローチ' : 'Brooches'}</span>
           </h3>
           <div class="emblem-gallery">
             ${this.store.pack.throughLines.map((song, songIdx) => {
@@ -6625,33 +6631,33 @@ export class OnpuAppShell extends LitElement {
                   ${
                     worldUnlocked
                       ? html`
-                        <button
-                          type="button"
-                          class="candy-btn candy-btn-primary emblem-launch-btn"
+                        <onpu-jewel-button
+                          shape="bar"
+                          class="emblem-launch-btn"
                           data-testid="album-world-launch-${song.id}"
                           @click=${() => this.handleAlbumLaunchWorld(song.id)}
                         >
-                          ${this.renderPlayTriangleSvg(13)}
+                          <span slot="leading" aria-hidden="true">${this.renderPlayTriangleSvg(13)}</span>
                           <span>
-                            ${locale === 'ja' ? `ステージ${unlocked}を演奏` : `Play Stage ${unlocked}`}
+                            ${locale === 'ja' ? `ステージ${unlocked}` : `Stage ${unlocked}`}
                           </span>
-                        </button>
+                        </onpu-jewel-button>
                       `
                       : html`
-                        <button
-                          type="button"
-                          class="candy-btn candy-btn-secondary emblem-launch-btn"
+                        <onpu-jewel-button
+                          shape="bar"
+                          class="emblem-launch-btn"
                           data-testid="album-world-launch-${song.id}"
-                          disabled
+                          ?disabled=${true}
                         >
                           <span>
                             ${
                               locale === 'ja'
-                                ? `ワールド${prevWorldNum}の全ステージクリアで解放`
-                                : `Clear all World ${prevWorldNum} stages`
+                                ? `ワールド${prevWorldNum}をクリア`
+                                : `Clear World ${prevWorldNum}`
                             }
                           </span>
-                        </button>
+                        </onpu-jewel-button>
                       `
                   }
                 </div>
@@ -6660,64 +6666,59 @@ export class OnpuAppShell extends LitElement {
           </div>
         </section>
 
-        <!-- Sparkle Review Quests -->
+        <!-- Due reviews (FSRS) -->
         <section>
           <h3 class="sub-section-title">
             ${this.renderSparkleSvg(18, '#6930C3')}
             <span>
               ${
                 locale === 'ja'
-                  ? `今日のキラキラ復習クエスト (${dueQueue.length})`
-                  : `Today's Sparkle Review Quests (${dueQueue.length})`
+                  ? `今日のふくしゅう (${dueQueue.length})`
+                  : `Due today (${dueQueue.length})`
               }
             </span>
           </h3>
-          <div class="queue-list">
+          <div class="onpu-row-group">
             ${dueQueue.slice(0, 5).map(
               (item) => html`
-                <div class="list-row">
-                  <div>
-                    <strong>
-                      <onpu-ruby-text
-                        .text=${item.atom.name}
-                        .locale=${locale}
-                        .furigana=${furigana}
-                      ></onpu-ruby-text>
-                    </strong>
-                    <div class="setting-desc">
-                      ${
-                        item.atom.pillar === 'rhythm-reading'
-                          ? locale === 'ja'
-                            ? '読譜・リズム'
-                            : 'Reading & Rhythm'
-                          : locale === 'ja'
-                            ? instProfile.displayName.ja
-                            : instProfile.displayName.en
-                      }
-                      · Stage ${item.atom.stageTier}
-                    </div>
-                  </div>
-                  <div class="review-row-actions">
-                    <en-badge variant=${item.isDue ? 'warning' : 'neutral'}>
-                      ${
-                        item.isDue
-                          ? locale === 'ja'
-                            ? '復習'
-                            : 'Due'
-                          : locale === 'ja'
-                            ? '新規'
-                            : 'New'
-                      }
-                    </en-badge>
-                    <en-button
-                      data-testid="album-review-launch"
-                      variant="secondary"
-                      @click=${() => this.handleLaunchReviewItem(item)}
-                    >
-                      ${locale === 'ja' ? 'ちょうせん' : 'Practice'}
-                    </en-button>
-                  </div>
-                </div>
+                <onpu-row
+                  data-testid="album-review-launch"
+                  @click=${() => this.handleLaunchReviewItem(item)}
+                >
+                  <span slot="leading" class="review-glyph" aria-hidden="true">
+                    ${this.renderSparkleSvg(16, item.atom.pillar === 'rhythm-reading' ? 'var(--onpu-rhythm)' : 'var(--onpu-melody)')}
+                  </span>
+                  <strong>
+                    <onpu-ruby-text
+                      .text=${item.atom.name}
+                      .locale=${locale}
+                      .furigana=${furigana}
+                    ></onpu-ruby-text>
+                  </strong>
+                  <span class="setting-desc">
+                    ${
+                      item.atom.pillar === 'rhythm-reading'
+                        ? locale === 'ja'
+                          ? '読譜・リズム'
+                          : 'Rhythm'
+                        : locale === 'ja'
+                          ? instProfile.displayName.ja
+                          : instProfile.displayName.en
+                    }
+                    · Stage ${item.atom.stageTier} · ${
+                      item.isDue
+                        ? locale === 'ja'
+                          ? '復習'
+                          : 'Due'
+                        : locale === 'ja'
+                          ? '新規'
+                          : 'New'
+                    }
+                  </span>
+                  <span slot="trailing" aria-hidden="true">
+                    ${renderOnpuIcon('chevron-right', 18)}
+                  </span>
+                </onpu-row>
               `,
             )}
           </div>
@@ -6727,7 +6728,7 @@ export class OnpuAppShell extends LitElement {
         <section>
           <h3 class="sub-section-title">
             ${this.renderStarSvg(true, 18)}
-            <span>${locale === 'ja' ? 'おもいでチェキ＆録音アルバム' : 'Keepsake Charm Scrapbook'}</span>
+            <span>${locale === 'ja' ? 'おもいでカード' : 'Keepsakes'}</span>
           </h3>
           ${
             keepsakes.length === 0
@@ -6853,7 +6854,7 @@ export class OnpuAppShell extends LitElement {
     return html`
       <en-dialog
         data-testid="settings-dialog"
-        label=${locale === 'ja' ? 'せってい・チューニング' : 'Settings & Tuning'}
+        label=${locale === 'ja' ? 'せってい' : 'Settings'}
         .open=${this.settingsOpen}
         @en-change=${(e: Event) => {
           acceptPropertyChange<boolean>(e, 'open', (proposed) => {
@@ -7553,7 +7554,7 @@ export class OnpuAppShell extends LitElement {
 
     return html`
       <div
-        class="victory-modal-backdrop"
+        class="onpu-sheet-scrim"
         data-testid="stage-intro-modal"
         role="dialog"
         aria-modal="true"
@@ -7564,15 +7565,15 @@ export class OnpuAppShell extends LitElement {
           if (e.target === e.currentTarget) this.handleDismissStageIntro();
         }}
       >
-        <div class="victory-modal-inner">
+        <div class="onpu-sheet-panel sheet-panel-shell">
           <button
             type="button"
-            class="victory-close-btn"
+            class="onpu-icon-btn sheet-close-btn"
             data-testid="stage-intro-close"
             aria-label=${locale === 'ja' ? 'とじる' : 'Close'}
             @click=${this.handleDismissStageIntro}
           >
-            ✕
+            ${renderOnpuIcon('close', 20)}
           </button>
           <onpu-stage-intro-modal
             .locale=${locale}
@@ -7606,7 +7607,7 @@ export class OnpuAppShell extends LitElement {
             : html`
               <main class="main-shell">
                 <en-tabs
-                  class="nav-tabs"
+                  class="onpu-tabs nav-tabs"
                   data-testid="main-tabs"
                   label=${locale === 'ja' ? 'メインナビゲーション' : 'Main Navigation'}
                   .value=${this.activeTab}
@@ -7615,19 +7616,19 @@ export class OnpuAppShell extends LitElement {
                   <en-tab slot="tab" value="quest-map" id="tab-quest-map">
                     <span class="tab-label">
                       ${this.renderTabIcon('quest-map')}
-                      <span>${locale === 'ja' ? 'ぼうけんマップ' : 'Quest Map'}</span>
+                      <span>${locale === 'ja' ? 'マップ' : 'Map'}</span>
                     </span>
                   </en-tab>
                   <en-tab slot="tab" value="rhythm-studio" id="tab-rhythm-studio">
                     <span class="tab-label">
                       ${this.renderTabIcon('rhythm-studio')}
-                      <span>${locale === 'ja' ? '手拍子道場' : 'Clap Dojo'}</span>
+                      <span>${locale === 'ja' ? 'れんしゅう' : 'Practice'}</span>
                     </span>
                   </en-tab>
                   <en-tab slot="tab" value="album" id="tab-album">
                     <span class="tab-label">
                       ${this.renderTabIcon('album')}
-                      <span>${locale === 'ja' ? 'プリズムアルバム' : 'Prism Album'}</span>
+                      <span>${locale === 'ja' ? 'アルバム' : 'Album'}</span>
                     </span>
                   </en-tab>
 
@@ -7657,7 +7658,7 @@ export class OnpuAppShell extends LitElement {
           this.introOpen
             ? html`
               <div
-                class="victory-modal-backdrop"
+                class="onpu-sheet-scrim"
                 data-testid="intro-modal"
                 role="dialog"
                 aria-modal="true"
@@ -7666,15 +7667,15 @@ export class OnpuAppShell extends LitElement {
                   if (e.target === e.currentTarget) this.handleDismissIntro();
                 }}
               >
-                <div class="victory-modal-inner">
+                <div class="onpu-sheet-panel sheet-panel-shell">
                   <button
                     type="button"
-                    class="victory-close-btn"
+                    class="onpu-icon-btn sheet-close-btn"
                     data-testid="intro-modal-close"
                     aria-label=${locale === 'ja' ? 'とじる' : 'Close'}
                     @click=${this.handleDismissIntro}
                   >
-                    ✕
+                    ${renderOnpuIcon('close', 20)}
                   </button>
                   <onpu-intro-modal
                     .locale=${locale}

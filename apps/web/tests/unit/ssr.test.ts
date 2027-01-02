@@ -133,22 +133,16 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     expect(manifestLink).toBeDefined();
     expect(manifestLink ? getAttr(manifestLink, 'href') : undefined).toBe('/manifest.json');
 
-    const fontStylesheet = linkEls.find(
-      (el) =>
-        getAttr(el, 'rel') === 'stylesheet' &&
-        (getAttr(el, 'href') ?? '').includes('Zen+Maru+Gothic'),
+    expect(linkEls.some((el) => (getAttr(el, 'href') ?? '').includes('fonts.googleapis.com'))).toBe(
+      false,
     );
-    expect(fontStylesheet).toBeDefined();
-    expect(
-      linkEls.some(
-        (el) =>
-          getAttr(el, 'rel') === 'preconnect' &&
-          getAttr(el, 'href') === 'https://fonts.googleapis.com',
-      ),
-    ).toBe(true);
+    expect(linkEls.some((el) => (getAttr(el, 'href') ?? '').includes('fonts.gstatic.com'))).toBe(
+      false,
+    );
 
     const styleEls = findElements(doc, 'style');
     expect(styleEls.length).toBeGreaterThanOrEqual(2);
+    expect(styleEls.some((el) => collectText(el).includes('Zen Maru Gothic Fallback'))).toBe(true);
 
     const appShells = findElements(doc, 'onpu-app-shell');
     expect(appShells.length).toBe(1);
@@ -164,17 +158,20 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     expect(mascotCoaches.length).toBeGreaterThanOrEqual(1);
     expect(mascotCoaches.some((el) => getAttr(el, 'floating') !== undefined)).toBe(true);
 
-    const conceptPreviews = findElements(appShells[0] as AstNode, 'onpu-stage-concepts-preview');
-    expect(conceptPreviews.length).toBeGreaterThanOrEqual(1);
-    expect(conceptPreviews.some((el) => getAttr(el, 'data-testid') === 'map-concept-preview')).toBe(
-      true,
+    const mapDocks = findElements(appShells[0] as AstNode, 'div').filter(
+      (el) => getAttr(el, 'data-testid') === 'map-dock',
     );
+    expect(mapDocks.length).toBe(1);
+    const playButtons = findElements(mapDocks[0] as AstNode, 'onpu-jewel-button').filter(
+      (el) => getAttr(el, 'data-testid') === 'map-play-cta',
+    );
+    expect(playButtons.length).toBe(1);
 
     const renderedText = collectText(appShells[0] as AstNode);
     expect(renderedText).toContain('咲子');
     expect(renderedText).toContain('ぼうけんマップ');
-    expect(renderedText).toContain('手拍子道場');
-    expect(renderedText).toContain('プリズムアルバム');
+    expect(renderedText).toContain('れんしゅう');
+    expect(renderedText).toContain('アルバム');
     expect(renderedText).toContain('見習いフェアリー');
 
     // Clickable Stars & Rank HUD pills
@@ -182,7 +179,10 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     const nativeBtnIds = nativeButtons.map((el) => getAttr(el, 'data-testid'));
     expect(nativeBtnIds).toContain('hud-stars');
     expect(nativeBtnIds).toContain('hud-rank');
-    expect(nativeBtnIds.some((id) => (id ?? '').startsWith('album-world-launch-'))).toBe(true);
+    const jewelBtns = findElements(appShells[0] as AstNode, 'onpu-jewel-button').map((el) =>
+      getAttr(el, 'data-testid'),
+    );
+    expect(jewelBtns.some((id) => (id ?? '').startsWith('album-world-launch-'))).toBe(true);
 
     // Zero-shift locale-toggle uses empty visual label + aria-label
     const segmentedControls = findElements(appShells[0] as AstNode, 'en-segmented-control');
@@ -208,7 +208,10 @@ describe('@sakiko/web Lit SSR & Declarative Shadow DOM', () => {
     expect(enButtonIds).toContain('restore-pipon-tips');
     expect(enButtonIds).toContain('album-practice-rhythm');
     expect(enButtonIds).toContain('album-practice-trumpet');
-    expect(enButtonIds).toContain('album-review-launch');
+    const rowIds = findElements(appShells[0] as AstNode, 'onpu-row').map((el) =>
+      getAttr(el, 'data-testid'),
+    );
+    expect(rowIds).toContain('album-review-launch');
   });
 
   it('renders English page with <html lang="en">, localized DSD content, and omits Furigana toggle', async () => {

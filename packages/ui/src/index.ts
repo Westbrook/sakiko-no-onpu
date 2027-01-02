@@ -17,6 +17,11 @@ export {
   OnpuIntroModal,
 } from './components/onpu-intro-modal.ts';
 export {
+  defineOnpuJewelButton,
+  type JewelButtonShape,
+  OnpuJewelButton,
+} from './components/onpu-jewel-button.ts';
+export {
   defineOnpuMascotCoach,
   type MascotMood,
   type OnpuCoachDismissDetail,
@@ -46,6 +51,10 @@ export {
   type RhythmPadFeedback,
   type RhythmPadMode,
 } from './components/onpu-rhythm-pad.ts';
+export {
+  defineOnpuRow,
+  OnpuRow,
+} from './components/onpu-row.ts';
 export {
   defineOnpuRubyText,
   OnpuRubyText,
@@ -89,6 +98,12 @@ export {
   type VictoryRatingVariant,
 } from './components/onpu-victory-curtain.ts';
 export {
+  type OnpuAppIconName,
+  type OnpuIconName,
+  renderOnpuAppIcon,
+  renderOnpuIcon,
+} from './icons.ts';
+export {
   SignalWatcherController,
   watchSignal,
 } from './signal-watcher.ts';
@@ -107,6 +122,10 @@ export {
   type TakeRewardResult,
   type ThroughLineProgressSummary,
 } from './store.ts';
+export { onpuControlStyles } from './styles/controls.ts';
+export { onpuDockStyles } from './styles/dock.ts';
+export { onpuSheetStyles } from './styles/sheet.ts';
+export { onpuTabStyles } from './styles/tabs.ts';
 export {
   createPrismDarkTheme,
   createPrismTheme,
@@ -119,11 +138,13 @@ export {
 import { defineOnpuAdminReview } from './components/onpu-admin-review.ts';
 import { defineOnpuInstrumentPad } from './components/onpu-instrument-pad.ts';
 import { defineOnpuIntroModal } from './components/onpu-intro-modal.ts';
+import { defineOnpuJewelButton } from './components/onpu-jewel-button.ts';
 import { defineOnpuMascotCoach } from './components/onpu-mascot-coach.ts';
 import { defineOnpuPitchRibbon } from './components/onpu-pitch-ribbon.ts';
 import { defineOnpuPrismEmblem } from './components/onpu-prism-emblem.ts';
 import { defineOnpuQuestMap } from './components/onpu-quest-map.ts';
 import { defineOnpuRhythmPad } from './components/onpu-rhythm-pad.ts';
+import { defineOnpuRow } from './components/onpu-row.ts';
 import { defineOnpuRubyText } from './components/onpu-ruby-text.ts';
 import { defineOnpuScoreStage } from './components/onpu-score-stage.ts';
 import { defineOnpuStageConceptsPreview } from './components/onpu-stage-concepts-preview.ts';
@@ -148,6 +169,8 @@ export const ONPU_ELEMENT_TAGS = [
   'onpu-victory-curtain',
   'onpu-take-review-bar',
   'onpu-admin-review',
+  'onpu-jewel-button',
+  'onpu-row',
 ] as const;
 
 /**
@@ -170,4 +193,6 @@ export function registerOnpuElements(): void {
   defineOnpuVictoryCurtain();
   defineOnpuTakeReviewBar();
   defineOnpuAdminReview();
+  defineOnpuJewelButton();
+  defineOnpuRow();
 }

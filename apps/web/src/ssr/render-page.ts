@@ -9,6 +9,7 @@ export interface RenderPageOptions {
   readonly route?: AppRoute;
   readonly basePath?: string;
   readonly clientEntryUrl?: string;
+  readonly stylesheetUrls?: readonly string[];
   readonly additionalHeadHtml?: string;
 }
 
@@ -144,12 +145,6 @@ body {
 }
 `;
 
-const ZEN_MARU_FONT_HEAD_HTML = [
-  '  <link rel="preconnect" href="https://fonts.googleapis.com" />',
-  '  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />',
-  '  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" />',
-].join('\n');
-
 /**
  * Render the complete SSR HTML document with Declarative Shadow DOM for
  * `<onpu-app-shell>` (default) or `<onpu-admin-page>` (`route: 'admin'`).
@@ -177,6 +172,10 @@ export async function renderPage(options: RenderPageOptions = {}): Promise<strin
         ? '咲子の音符 — ぼうけんマップ＆B♭トランペット音楽クエスト'
         : "Sakiko's Notes — Rhythm Quest & B♭ Trumpet Adventure";
 
+  const stylesheetLinksHtml = (options.stylesheetUrls ?? [])
+    .map((href) => `  <link rel="stylesheet" href="${href}" />`)
+    .join('\n');
+
   return [
     '<!doctype html>',
     `<html lang="${locale}">`,
@@ -191,7 +190,7 @@ export async function renderPage(options: RenderPageOptions = {}): Promise<strin
     '  <meta name="apple-mobile-web-app-title" content="咲子の音符" />',
     '  <meta name="mobile-web-app-capable" content="yes" />',
     '  <meta name="application-name" content="咲子の音符" />',
-    ZEN_MARU_FONT_HEAD_HTML,
+    stylesheetLinksHtml,
     `  <link rel="icon" href="${basePath}favicon.ico" sizes="32x32" />`,
     `  <link rel="icon" href="${basePath}favicon.svg" type="image/svg+xml" />`,
     `  <link rel="apple-touch-icon" sizes="180x180" href="${basePath}icons/apple-touch-icon.png" />`,

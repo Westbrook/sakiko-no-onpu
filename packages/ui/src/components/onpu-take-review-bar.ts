@@ -7,6 +7,7 @@ import {
 } from '@sakiko/pedagogy';
 import { css, html, LitElement } from 'lit';
 import type { StarCount } from '../store.ts';
+import { onpuControlStyles } from '../styles/controls.ts';
 import { defineOnpuRubyText } from './onpu-ruby-text.ts';
 import { resolvePrintedEventEvaluation } from './onpu-score-stage.ts';
 
@@ -99,7 +100,9 @@ export class OnpuTakeReviewBar extends LitElement {
     this.playingMeasure = false;
   }
 
-  static override styles = css`
+  static override styles = [
+    onpuControlStyles,
+    css`
     :host {
       display: block;
       color: var(--onpu-ink, #3d2638);
@@ -157,7 +160,8 @@ export class OnpuTakeReviewBar extends LitElement {
     }
 
     .chip-btn,
-    .action-btn {
+    .action-btn,
+    .onpu-sec-btn.action-btn {
       position: relative;
       display: inline-flex;
       align-items: center;
@@ -402,7 +406,8 @@ export class OnpuTakeReviewBar extends LitElement {
 
     .chip-btn:focus-visible,
     .action-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -534,7 +539,8 @@ export class OnpuTakeReviewBar extends LitElement {
         transition: none;
       }
     }
-  `;
+  `,
+  ];
 
   private emitSelectEvent(eventIndex: number): void {
     this.dispatchEvent(
@@ -752,7 +758,7 @@ export class OnpuTakeReviewBar extends LitElement {
                 ? html`
                   <button
                     type="button"
-                    class="action-btn btn-next-issue"
+                    class="onpu-sec-btn action-btn btn-next-issue"
                     data-testid="review-next-issue"
                     @click=${() =>
                       this.jumpToNextIssue(breakdown.issueEventIndices, activeEventIndex)}
@@ -768,7 +774,7 @@ export class OnpuTakeReviewBar extends LitElement {
                 ? html`
                   <button
                     type="button"
-                    class="action-btn btn-ghost-gold"
+                    class="onpu-sec-btn action-btn btn-ghost-gold"
                     data-testid="review-open-popover"
                     @click=${() => this.emitSimple('onpu-review-open-popover')}
                   >
@@ -780,7 +786,7 @@ export class OnpuTakeReviewBar extends LitElement {
 
             <button
               type="button"
-              class="action-btn btn-ghost-gold"
+              class="onpu-sec-btn action-btn btn-ghost-gold"
               data-testid="review-clear"
               @click=${() => this.emitSimple('onpu-review-clear')}
             >
@@ -861,7 +867,7 @@ export class OnpuTakeReviewBar extends LitElement {
           <div class="audio-actions">
             <button
               type="button"
-              class="action-btn btn-hear-bar"
+              class="onpu-sec-btn action-btn btn-hear-bar"
               data-testid="review-hear-bar"
               data-playing=${this.playingMeasure ? 'true' : 'false'}
               aria-pressed=${this.playingMeasure ? 'true' : 'false'}
@@ -888,7 +894,7 @@ export class OnpuTakeReviewBar extends LitElement {
                 ? html`
                   <button
                     type="button"
-                    class="action-btn btn-recording"
+                    class="onpu-sec-btn action-btn btn-recording"
                     data-testid="review-play-recording"
                     data-playing=${this.playingRecording ? 'true' : 'false'}
                     aria-pressed=${this.playingRecording ? 'true' : 'false'}
@@ -910,7 +916,7 @@ export class OnpuTakeReviewBar extends LitElement {
 
             <button
               type="button"
-              class="action-btn btn-slow"
+              class="onpu-sec-btn action-btn btn-slow"
               data-testid="review-slow-practice"
               @click=${() => this.emitSimple('onpu-review-slow-practice')}
             >

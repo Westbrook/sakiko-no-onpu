@@ -38,12 +38,9 @@ async function waitForHydratedScore(
     if (!customElements.get('onpu-app-shell')) return false;
     if (testId === 'map-score-preview' || testId === 'map-concept-preview') {
       if (!customElements.get('onpu-quest-map')) return false;
-      if (!customElements.get('onpu-stage-concepts-preview')) return false;
-      const preview = shell.shadowRoot.querySelector(
-        'onpu-stage-concepts-preview[data-testid="map-concept-preview"]',
-      );
-      if (!preview?.shadowRoot) return false;
-      return preview.shadowRoot.querySelectorAll('.concept-tile').length > 0;
+      const dock = shell.shadowRoot.querySelector('[data-testid="map-dock"]');
+      if (!dock) return false;
+      return dock.querySelector('[data-testid="map-play-cta"]') !== null;
     }
     if (!customElements.get('music-staff')) return false;
     const stage = shell.shadowRoot.querySelector(`onpu-score-stage[data-testid="${testId}"]`);
@@ -251,11 +248,10 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(page.locator('[data-testid="practice-view"]')).toHaveCount(0);
     await expect(questMap).toBeVisible();
 
-    // Stage Spotlight shows compact <onpu-stage-concepts-preview> (new notation symbols & skills) rather than the full stage score
-    const jaConceptPreview = page.locator('[data-testid="map-concept-preview"]');
-    await expect(jaConceptPreview).toBeVisible();
-    expect(await jaConceptPreview.locator('.concept-tile').count()).toBeGreaterThanOrEqual(1);
-    expect(await jaConceptPreview.locator('.notation-glyph svg').count()).toBeGreaterThanOrEqual(1);
+    // Map dock shows selected stage title, Play CTA, and star progress rather than the full stage score
+    const mapDock = page.locator('[data-testid="map-dock"]');
+    await expect(mapDock).toBeVisible();
+    await expect(mapDock.locator('[data-testid="map-play-cta"]')).toBeVisible();
     await expect(page.locator('onpu-score-stage[data-testid="map-score-preview"]')).toHaveCount(0);
 
     // World 2 and World 3 are progressively locked until the previous world's Stage 5 is cleared
@@ -274,7 +270,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(page.locator('h1.brand-title')).toContainText("Sakiko's Notes");
     await expect(page.locator('[data-testid="furigana-toggle"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="hud-streak"]')).toContainText('0d');
-    await expect(page.locator('[data-testid="map-play-cta"]')).toContainText('PLAY THIS STAGE!');
+    await expect(page.locator('[data-testid="map-play-cta"]')).toContainText('Play');
     await expect(page.locator('[data-testid="quest-map"] button.world-card')).toHaveCount(3);
     await expect(page.locator('[data-testid="quest-map"] button.world-card').nth(1)).toContainText(
       'Duet with Pipon',
@@ -287,10 +283,9 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await expect(enStageNodes.nth(idx)).toHaveAttribute('aria-disabled', 'true');
     }
 
-    const enConceptPreview = page.locator('[data-testid="map-concept-preview"]');
-    await expect(enConceptPreview).toBeVisible();
-    await expect(enConceptPreview).toContainText('New notation & skills');
-    expect(await enConceptPreview.locator('.concept-tile').count()).toBeGreaterThanOrEqual(1);
+    const enMapDock = page.locator('[data-testid="map-dock"]');
+    await expect(enMapDock).toBeVisible();
+    await expect(enMapDock.locator('[data-testid="map-play-cta"]')).toContainText('Play');
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
@@ -335,7 +330,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       'aria-label',
       'Settings',
     );
-    await expect(page.locator('[data-testid="map-play-cta"]')).toContainText('PLAY THIS STAGE!');
+    await expect(page.locator('[data-testid="map-play-cta"]')).toContainText('Play');
 
     // Switch locale back to JA -> furigana toggle reappears
     await page.locator('[data-testid="locale-toggle"] en-segmented-item[value="ja"]').click();
@@ -345,9 +340,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       'aria-label',
       'せってい',
     );
-    await expect(page.locator('[data-testid="map-play-cta"]')).toContainText(
-      'このステージにちょうせん！',
-    );
+    await expect(page.locator('[data-testid="map-play-cta"]')).toContainText('プレイ');
 
     expect(errors.pageErrors).toEqual([]);
     expect(errors.consoleErrors).toEqual([]);
@@ -460,8 +453,8 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(victoryCurtain.locator('[data-testid="victory-replay-button"]')).toBeVisible();
     await expect(victoryCurtain.locator('[data-testid="pin-keepsake-button"]')).toBeVisible();
 
-    // Close Victory Overlay Modal cleanly via × button
-    await page.locator('[data-testid="victory-dismiss-button"]').click();
+    // Close Victory Overlay Modal cleanly via Escape
+    await page.keyboard.press('Escape');
     await expect(victoryModal).toHaveCount(0);
 
     // Return cleanly to Quest Map and confirm Hub tabs + updated Adventure HUD XP & Streak
@@ -763,12 +756,12 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     const dojoView = page.locator('[data-testid="rhythm-studio-view"]');
     await expect(dojoView).toBeVisible();
 
-    const notebooks = dojoView.locator('article.notebook-card');
+    const notebooks = dojoView.locator('onpu-row.etude-row');
     await expect(notebooks).toHaveCount(6);
     await expect(dojoView.locator('[data-testid="sparkle-reviews"]')).toBeVisible();
 
-    // Launch first etude notebook -> enters Focused Arena with 1-line <music-staff notation="rhythm">
-    await notebooks.first().locator('[data-testid="etude-launch-button"]').click();
+    // Launch first etude row -> enters Focused Arena with 1-line <music-staff notation="rhythm">
+    await notebooks.first().click();
     await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
     await expect(page.locator('[data-testid="main-tabs"]')).toHaveCount(0);
     await waitForHydratedScore(page, 'score-stage');
@@ -1216,8 +1209,8 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await expect(victoryCurtain).toBeVisible();
     await expect(breakdownStrip).toBeVisible();
 
-    // 6. Dismiss popover again via × and click "Done" (review-clear) -> review bar closes, Play orb returns, and hud-bottom-left stays static
-    await page.locator('[data-testid="victory-dismiss-button"]').click();
+    // 6. Dismiss popover again via backdrop click and click "Done" (review-clear) -> review bar closes, Play orb returns, and hud-bottom-left stays static
+    await victoryModal.click({ position: { x: 8, y: 8 } });
     await expect(victoryModal).toHaveCount(0);
     await expect(reviewBar).toBeVisible();
 
@@ -2126,6 +2119,7 @@ test.describe('OS-Preference Dark Theme', () => {
         ?.querySelector('[data-testid="hud-bottom-center"]')
         ?.getBoundingClientRect();
       const orb = root?.querySelector('[data-testid="record-button"]')?.getBoundingClientRect();
+      const transport = root?.querySelector('.hud-transport-row')?.getBoundingClientRect();
       const right = root
         ?.querySelector('[data-testid="hud-bottom-right"]')
         ?.getBoundingClientRect();
@@ -2134,6 +2128,7 @@ test.describe('OS-Preference Dark Theme', () => {
         left: left?.toJSON() ?? null,
         center: center?.toJSON() ?? null,
         orb: orb?.toJSON() ?? null,
+        transport: transport?.toJSON() ?? null,
         right: right?.toJSON() ?? null,
         hudBottom: hud?.bottom ?? 9999,
         scrollWidth: document.documentElement.scrollWidth,
@@ -2147,7 +2142,7 @@ test.describe('OS-Preference Dark Theme', () => {
       'Stage Arena should fit within 844px mobile viewport',
     ).toBeLessThanOrEqual(845);
     expect(clapLayout.left.right).toBeLessThanOrEqual(clapLayout.center.left + 2);
-    expect(clapLayout.center.right).toBeLessThanOrEqual(clapLayout.right.left + 2);
+    expect(clapLayout.center.right).toBeLessThanOrEqual(clapLayout.transport.left + 2);
     const orbCenterX = clapLayout.orb.left + clapLayout.orb.width / 2;
     expect(
       Math.abs(orbCenterX - clapLayout.innerWidth / 2),
@@ -2164,7 +2159,7 @@ test.describe('OS-Preference Dark Theme', () => {
     await page.locator('[data-testid="stop-button"]').click();
     await expect(page.locator('[data-testid="stop-button"]')).toHaveCount(0);
 
-    // 5. Launch Instrument track via Prism Album -> vertical pitch ribbon in bottom-right!
+    // 5. Launch Instrument track via Prism Album -> horizontal pitch ribbon on mobile, vertical on desktop
     await page.locator('[data-testid="back-to-map-button"]').click();
     await page.locator('#tab-album').click();
     await page.locator('[data-testid="album-practice-trumpet"]').click();
@@ -2176,22 +2171,32 @@ test.describe('OS-Preference Dark Theme', () => {
     await dismissPiponIfMobile(page);
 
     const pitchRibbon = page.locator('[data-testid="pitch-ribbon"]');
-    await expect(pitchRibbon).toHaveAttribute('orientation', 'vertical');
+    await expect(pitchRibbon).toHaveAttribute('orientation', 'horizontal');
     const pitchGeom = await page.evaluate(() => {
       const shell = document.querySelector('onpu-app-shell');
       const ribbon = shell?.shadowRoot?.querySelector('onpu-pitch-ribbon');
+      const bar = shell?.shadowRoot
+        ?.querySelector('[data-testid="hud-bottom-right"]')
+        ?.getBoundingClientRect();
+      const card = ribbon?.shadowRoot?.querySelector('.ribbon-card')?.getBoundingClientRect();
       const track = ribbon?.shadowRoot?.querySelector('.meter-track')?.getBoundingClientRect();
       const needle = ribbon?.shadowRoot?.querySelector('.needle')?.getBoundingClientRect();
-      if (!track || !needle) return null;
+      if (!track || !needle || !bar || !card) return null;
       return {
-        isVertical: track.height > track.width,
-        yDelta: Math.abs(needle.top + needle.height / 2 - (track.top + track.height / 2)),
+        isHorizontal: track.width > track.height,
+        xDelta: Math.abs(needle.left + needle.width / 2 - (track.left + track.width / 2)),
+        fitsInBar: card.top >= bar.top - 1 && card.bottom <= bar.bottom + 1,
       };
     });
-    expect(pitchGeom?.isVertical, 'Pitch accuracy track should be vertical').toBe(true);
+    expect(pitchGeom?.isHorizontal, 'Pitch accuracy track should be horizontal on mobile').toBe(
+      true,
+    );
+    expect(pitchGeom?.fitsInBar, 'Compact pitch ribbon should fit inside the 66px bottom bar').toBe(
+      true,
+    );
     expect(
-      pitchGeom?.yDelta,
-      'Vertical pitch needle should be centered at rest',
+      pitchGeom?.xDelta,
+      'Horizontal pitch needle should be centered at rest',
     ).toBeLessThanOrEqual(1.5);
 
     expect(errors.pageErrors).toEqual([]);

@@ -1,5 +1,6 @@
 import type { Locale, RubyText, StageConceptItem } from '@sakiko/pedagogy';
 import { css, html, LitElement, nothing, svg } from 'lit';
+import { defineOnpuJewelButton } from './onpu-jewel-button.ts';
 import { defineOnpuRubyText } from './onpu-ruby-text.ts';
 
 /**
@@ -189,25 +190,9 @@ export class OnpuStageIntroModal extends LitElement {
     }
 
     .concept {
-      position: relative;
       display: flex;
       flex-direction: column;
       gap: 2px;
-      padding-inline-start: 12px;
-    }
-
-    .concept::before {
-      content: '';
-      position: absolute;
-      inset-block: 2px;
-      inset-inline-start: 0;
-      width: 3px;
-      border-radius: 9999px;
-      background: linear-gradient(180deg, #ff72b6 0%, #c41d72 100%);
-    }
-
-    .concept[data-pillar='trumpet-pitch']::before {
-      background: linear-gradient(180deg, #4dd2f7 0%, #0a7a9e 100%);
     }
 
     .concept-meta {
@@ -351,7 +336,8 @@ export class OnpuStageIntroModal extends LitElement {
     }
 
     .start-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 4px;
     }
 
@@ -591,15 +577,16 @@ export class OnpuStageIntroModal extends LitElement {
           }
 
           <div class="cta-row">
-            <button
-              type="button"
-              class="start-btn"
+            <onpu-jewel-button
+              shape="bar"
               data-testid="stage-intro-start"
               @click=${this.handleStart}
             >
-              <span>${isJa ? 'ステージスタート！' : "Let's Play!"}</span>
-              ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></svg>`}
-            </button>
+              <span>${isJa ? 'プレイ' : 'Play'}</span>
+              <span slot="leading" aria-hidden="true">
+                ${svg`<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></svg>`}
+              </span>
+            </onpu-jewel-button>
           </div>
         </div>
       </div>
@@ -608,6 +595,7 @@ export class OnpuStageIntroModal extends LitElement {
 }
 
 export function defineOnpuStageIntroModal(): void {
+  defineOnpuJewelButton();
   defineOnpuRubyText();
   if (typeof customElements !== 'undefined' && !customElements.get('onpu-stage-intro-modal')) {
     customElements.define('onpu-stage-intro-modal', OnpuStageIntroModal);

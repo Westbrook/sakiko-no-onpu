@@ -23,6 +23,9 @@ if (!entry?.file) {
 }
 
 const clientEntryUrl = `${basePath}${entry.file.replace(/^\//, '')}`;
+const stylesheetUrls = Array.isArray(entry.css)
+  ? entry.css.map((cssFile) => `${basePath}${cssFile.replace(/^\//, '')}`)
+  : [];
 const { renderPage } = await import(pathToFileURL(serverEntry).href);
 
 const appHtml = await renderPage({
@@ -30,6 +33,7 @@ const appHtml = await renderPage({
   route: 'app',
   basePath,
   clientEntryUrl,
+  stylesheetUrls,
 });
 
 const adminHtml = await renderPage({
@@ -37,6 +41,7 @@ const adminHtml = await renderPage({
   route: 'admin',
   basePath,
   clientEntryUrl,
+  stylesheetUrls,
 });
 
 writeFileSync(resolve(clientDist, 'index.html'), appHtml, 'utf8');

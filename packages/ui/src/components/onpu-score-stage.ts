@@ -695,7 +695,7 @@ export class OnpuScoreStage extends LitElement {
     }
 
     .eval-pin-btn:focus-visible {
-      outline: 2.5px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #3d2638);
       outline-offset: 2px;
     }
 

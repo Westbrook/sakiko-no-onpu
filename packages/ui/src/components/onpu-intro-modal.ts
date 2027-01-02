@@ -1,5 +1,6 @@
 import type { InstrumentId, Locale } from '@sakiko/pedagogy';
 import { css, html, LitElement, svg } from 'lit';
+import { defineOnpuJewelButton } from './onpu-jewel-button.ts';
 
 export interface OnpuIntroInstrumentDetail {
   readonly instrument: InstrumentId;
@@ -216,7 +217,8 @@ export class OnpuIntroModal extends LitElement {
     }
 
     .inst-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 2px;
     }
 
@@ -266,7 +268,8 @@ export class OnpuIntroModal extends LitElement {
     }
 
     .start-btn:focus-visible {
-      outline: 3px solid var(--onpu-cyan, #16b8e5);
+      outline: 2px solid var(--onpu-focus, #fff4fa);
+      box-shadow: 0 0 0 2px var(--onpu-focus-gap, #1c1228);
       outline-offset: 3px;
     }
 
@@ -445,14 +448,13 @@ export class OnpuIntroModal extends LitElement {
         </div>
 
         <div class="cta-row">
-          <button
-            type="button"
-            class="start-btn"
+          <onpu-jewel-button
+            shape="bar"
             data-testid="intro-start-button"
             @click=${this.handleStart}
           >
-            <span>${isJa ? 'ぼうけんをはじめる！' : 'Start Your Adventure!'}</span>
-          </button>
+            <span>${isJa ? 'はじめる' : 'Start'}</span>
+          </onpu-jewel-button>
         </div>
       </div>
     `;
@@ -460,6 +462,7 @@ export class OnpuIntroModal extends LitElement {
 }
 
 export function defineOnpuIntroModal(): void {
+  defineOnpuJewelButton();
   if (typeof customElements !== 'undefined' && !customElements.get('onpu-intro-modal')) {
     customElements.define('onpu-intro-modal', OnpuIntroModal);
   }
