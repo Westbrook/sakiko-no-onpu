@@ -5970,29 +5970,25 @@ export class OnpuAppShell extends LitElement {
               ${
                 isDualStage
                   ? html`
-                    <en-toggle-group
-                      joined
+                    <en-segmented-control
                       class="compact-segmented"
                       data-testid="modality-switch"
                       label=""
                       aria-label=${locale === 'ja' ? '練習トラック' : 'Stage Track'}
-                      .allowEmpty=${false}
-                      .items=${[
-                        {
-                          value: 'clap-read',
-                          label: locale === 'ja' ? '手拍子' : 'Clap',
-                        },
-                        {
-                          value: 'trumpet-mic',
-                          label:
-                            locale === 'ja'
-                              ? instProfile.modePlayLabel.ja
-                              : instProfile.modePlayLabel.en,
-                        },
-                      ]}
-                      .value=${[isInstrumentTrack ? 'trumpet-mic' : 'clap-read']}
+                      .value=${isInstrumentTrack ? 'trumpet-mic' : 'clap-read'}
                       @en-change=${this.handleModalityChange}
-                    ></en-toggle-group>
+                    >
+                      <en-segmented-item value="clap-read">
+                        ${locale === 'ja' ? '手拍子' : 'Clap'}
+                      </en-segmented-item>
+                      <en-segmented-item value="trumpet-mic">
+                        ${
+                          locale === 'ja'
+                            ? instProfile.modePlayLabel.ja
+                            : instProfile.modePlayLabel.en
+                        }
+                      </en-segmented-item>
+                    </en-segmented-control>
                   `
                   : nothing
               }
@@ -6522,7 +6518,7 @@ export class OnpuAppShell extends LitElement {
 
         <!-- Dual-Pillar Jewel Fluency Cards -->
         <div class="fluency-grid">
-          <div class="fluency-card" data-pillar="reading">
+          <en-card class="fluency-card" data-pillar="reading">
             <div class="fluency-header">
               <span class="fluency-title-group">
                 ${this.renderSparkleSvg(18, '#C41D72')}
@@ -6544,9 +6540,9 @@ export class OnpuAppShell extends LitElement {
                 ${locale === 'ja' ? 'れんしゅうへ' : 'Open Practice'}
               </en-button>
             </div>
-          </div>
+          </en-card>
 
-          <div class="fluency-card" data-pillar="trumpet">
+          <en-card class="fluency-card" data-pillar="trumpet">
             <div class="fluency-header">
               <span class="fluency-title-group">
                 ${this.renderSparkleSvg(18, '#0A7A9E')}
@@ -6568,7 +6564,7 @@ export class OnpuAppShell extends LitElement {
                 ${locale === 'ja' ? instProfile.practiceCta.ja : instProfile.practiceCta.en}
               </en-button>
             </div>
-          </div>
+          </en-card>
         </div>
 
         <!-- 3 Evolving Prism Emblem Brooches -->
@@ -6741,7 +6737,7 @@ export class OnpuAppShell extends LitElement {
           ${
             keepsakes.length === 0
               ? html`
-                <div class="keepsake-empty-card" data-testid="keepsake-empty">
+                <en-card class="keepsake-empty-card" data-testid="keepsake-empty">
                   <span class="keepsake-empty-badge" aria-hidden="true">★ ♪ ★</span>
                   <p class="keepsake-empty">
                     ${
@@ -6750,7 +6746,7 @@ export class OnpuAppShell extends LitElement {
                         : 'No keepsake cards yet! Tap "Save Keepsake" after a take to collect glossy memory cards of your best runs.'
                     }
                   </p>
-                </div>
+                </en-card>
               `
               : html`
                 <div class="keepsake-grid" data-testid="keepsake-grid">

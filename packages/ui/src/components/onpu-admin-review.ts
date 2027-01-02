@@ -1841,25 +1841,22 @@ export class OnpuAdminReview extends LitElement {
           </div>
 
           <div class="filter-group">
-            <en-toggle-group
-              joined
+            <en-segmented-control
               data-testid="filter-pillar"
               label=""
               aria-label=${isJa ? 'パート絞込' : 'Pillar filter'}
-              .allowEmpty=${false}
-              .items=${[
-                { value: 'both', label: isJa ? '両方' : 'Both' },
-                { value: 'rhythm', label: isJa ? '手拍子' : 'Rhythm' },
-                { value: 'trumpet', label: isJa ? 'ラッパ' : 'Trumpet' },
-              ]}
-              .value=${[pillarFilter]}
+              .value=${pillarFilter}
               @en-change=${(e: Event) => {
                 const v = readEventString(e);
                 if (v === 'both' || v === 'rhythm' || v === 'trumpet') {
                   this.pillarFilter.set(v);
                 }
               }}
-            ></en-toggle-group>
+            >
+              <en-segmented-item value="both">${isJa ? '両方' : 'Both'}</en-segmented-item>
+              <en-segmented-item value="rhythm">${isJa ? '手拍子' : 'Rhythm'}</en-segmented-item>
+              <en-segmented-item value="trumpet">${isJa ? 'ラッパ' : 'Trumpet'}</en-segmented-item>
+            </en-segmented-control>
 
             <en-switch
               data-testid="filter-attention-only"
