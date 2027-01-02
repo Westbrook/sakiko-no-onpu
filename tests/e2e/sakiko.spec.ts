@@ -440,7 +440,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
 
     // Verify Victory Overlay Modal & Victory Curtain appear with stars, XP, accuracy, combo, mascot & coaching
     const victoryModal = page.locator('[data-testid="victory-modal"]');
-    await expect(victoryModal).toBeVisible();
+    await expect(victoryModal.locator('dialog')).toBeVisible();
     const victoryCurtain = page.locator('[data-testid="post-take-feedback"]');
     await expect(victoryCurtain).toBeVisible();
     await expect(victoryCurtain.locator('.star-burst-row')).toBeVisible();
@@ -969,7 +969,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
       await page.locator('[data-testid="record-button"]').click();
       await page.locator('[data-testid="rhythm-pad"] button.pad-shell').click();
       await finishTakeNow(page);
-      await expect(page.locator('[data-testid="victory-modal"]')).toBeVisible();
+      await expect(page.locator('[data-testid="victory-modal"] dialog')).toBeVisible();
       await expect(page.locator('[data-testid="post-take-feedback"]')).toBeVisible();
       await expect(
         page.locator('[data-testid="post-take-feedback"] [data-testid="victory-breakdown-strip"]'),
@@ -1086,7 +1086,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     const breakdownStrip = victoryCurtain.locator('[data-testid="victory-breakdown-strip"]');
     const reviewButton = victoryCurtain.locator('[data-testid="victory-review-button"]');
 
-    await expect(victoryModal).toBeVisible();
+    await expect(victoryModal.locator('dialog')).toBeVisible();
     await expect(victoryCurtain).toBeVisible();
     await expect(breakdownStrip).toBeVisible();
     expect(await breakdownStrip.locator('.breakdown-chip').count()).toBeGreaterThanOrEqual(4);
@@ -1205,12 +1205,12 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
 
     // 5. Click Arena "Results" pill -> Victory Popover re-opens cleanly
     await reopenResultsBtn.click();
-    await expect(victoryModal).toBeVisible();
+    await expect(victoryModal.locator('dialog')).toBeVisible();
     await expect(victoryCurtain).toBeVisible();
     await expect(breakdownStrip).toBeVisible();
 
     // 6. Dismiss popover again via backdrop click and click "Done" (review-clear) -> review bar closes, Play orb returns, and hud-bottom-left stays static
-    await victoryModal.click({ position: { x: 8, y: 8 } });
+    await page.mouse.click(8, 8);
     await expect(victoryModal).toHaveCount(0);
     await expect(reviewBar).toBeVisible();
 
@@ -1747,7 +1747,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await finishTakeNow(page);
 
     const victoryModal = page.locator('[data-testid="victory-modal"]');
-    await expect(victoryModal).toBeVisible();
+    await expect(victoryModal.locator('dialog')).toBeVisible();
     const timingFeel = victoryModal.locator('[data-testid="victory-timing-feel"]');
     await expect(timingFeel).toBeVisible();
     await expect(timingFeel).not.toContainText('ms');
@@ -1793,7 +1793,7 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await finishTakeNow(page);
 
     const victoryModal = page.locator('[data-testid="victory-modal"]');
-    await expect(victoryModal).toBeVisible();
+    await expect(victoryModal.locator('dialog')).toBeVisible();
 
     // Dismiss the Victory Modal and verify HUD Next Stage button stays visible if Stage 2 unlocked
     await page.keyboard.press('Escape');
@@ -1836,7 +1836,7 @@ test.describe('First-run Introduction Modal', () => {
 
     // 1. Intro modal auto-opens on fresh visit
     const introModal = page.locator('[data-testid="intro-modal"]');
-    await expect(introModal).toBeVisible();
+    await expect(introModal.locator('dialog')).toBeVisible();
     await expect(introModal).toContainText("Welcome to Sakiko's Music Notes!");
 
     // 2. axe-core scan while intro modal is open
@@ -1871,7 +1871,7 @@ test.describe('First-run Introduction Modal', () => {
     await expect(replayIntroBtn).toBeVisible();
     await replayIntroBtn.click();
 
-    await expect(page.locator('[data-testid="intro-modal"]')).toBeVisible();
+    await expect(page.locator('[data-testid="intro-modal"] dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-testid="intro-modal"]')).toHaveCount(0);
 
@@ -1899,7 +1899,7 @@ test.describe('Stage Concept Intro Modal', () => {
     await waitForHydratedScore(page, 'score-stage');
 
     const stageIntro = page.locator('[data-testid="stage-intro-modal"]');
-    await expect(stageIntro).toBeVisible();
+    await expect(stageIntro.locator('dialog')).toBeVisible();
     await expect(stageIntro).toContainText('New in this stage');
     await expect(
       stageIntro.locator('[data-testid="stage-intro-new-list"] li').first(),
@@ -1907,7 +1907,7 @@ test.describe('Stage Concept Intro Modal', () => {
 
     // While stage intro is open, floating Pipon is hidden and Record button is disabled
     await expect(page.locator('onpu-mascot-coach[floating]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="record-button"]')).toBeDisabled();
+    await expect(page.locator('[data-testid="record-button"] button')).toBeDisabled();
 
     // axe-core accessibility check while stage intro modal is open
     const axeResults = await new AxeBuilder({ page })
@@ -1918,7 +1918,7 @@ test.describe('Stage Concept Intro Modal', () => {
     // Start dismisses the modal, enables Record, and reveals Stage Pipon
     await stageIntro.locator('[data-testid="stage-intro-start"]').click();
     await expect(stageIntro).toHaveCount(0);
-    await expect(page.locator('[data-testid="record-button"]')).toBeEnabled();
+    await expect(page.locator('[data-testid="record-button"] button')).toBeEnabled();
     await expect(page.locator('onpu-mascot-coach[floating][tip-id^="stage-"]')).toBeVisible();
     await dismissPiponIfMobile(page);
 
@@ -1931,7 +1931,7 @@ test.describe('Stage Concept Intro Modal', () => {
 
     // Reopen manually from the HUD Guide button and dismiss via Escape
     await page.locator('[data-testid="stage-intro-button"]').click();
-    await expect(stageIntro).toBeVisible();
+    await expect(stageIntro.locator('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(stageIntro).toHaveCount(0);
 
@@ -1980,7 +1980,7 @@ test.describe('OS-Preference Dark Theme', () => {
     await waitForHydratedScore(page, 'score-stage');
     const stageIntro = page.locator('[data-testid="stage-intro-modal"]');
     if ((await stageIntro.count()) > 0) {
-      await expect(stageIntro).toBeVisible();
+      await expect(stageIntro.locator('dialog')).toBeVisible();
       const guideAxe = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
@@ -2261,7 +2261,7 @@ test.describe('OS-Preference Dark Theme', () => {
     await page.waitForTimeout(200);
     await page.keyboard.press('Space');
     await finishTakeNow(page);
-    await expect(page.locator('[data-testid="victory-modal"]')).toBeVisible();
+    await expect(page.locator('[data-testid="victory-modal"] dialog')).toBeVisible();
     await page.keyboard.press('Escape');
 
     // Ensure Stage 1 has a deterministic 3-star clear so Stage 2 is unlocked

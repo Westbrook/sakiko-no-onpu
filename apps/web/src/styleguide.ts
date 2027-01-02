@@ -869,6 +869,8 @@ export class OnpuStyleguide extends LitElement {
       </main>
 
       <en-dialog
+        class="onpu-content-dialog"
+        closedby="any"
         label=${isJa ? 'サンプルダイアログ' : 'Sample En Reve Dialog'}
         .open=${this.dialogOpen}
         @en-change=${(e: Event) => {

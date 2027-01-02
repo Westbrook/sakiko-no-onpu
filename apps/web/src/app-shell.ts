@@ -6227,30 +6227,27 @@ export class OnpuAppShell extends LitElement {
         ${
           this.lastTake && this.resultsPopoverOpen
             ? html`
-              <div
-                class="onpu-sheet-scrim"
+              <en-dialog
+                class="onpu-content-dialog onpu-victory-dialog"
                 data-testid="victory-modal"
-                role="dialog"
-                aria-modal="true"
-                tabindex="-1"
-                aria-label=${locale === 'ja' ? 'ステージ結果' : 'Stage Results'}
-                @click=${(e: Event) => {
-                  if (e.target === e.currentTarget) this.handleDismissVictory();
-                }}
-                @keydown=${(e: KeyboardEvent) => {
-                  if (e.key === 'Escape') this.handleDismissVictory();
+                closedby="any"
+                label=${locale === 'ja' ? 'ステージ結果' : 'Stage Results'}
+                .open=${true}
+                @en-change=${(e: Event) => {
+                  acceptPropertyChange<boolean>(e, 'open', (proposed) => {
+                    if (!proposed) this.handleDismissVictory();
+                    return this.resultsPopoverOpen;
+                  });
                 }}
               >
-                <div class="onpu-sheet-panel sheet-panel-shell">
-                  ${this.renderVictoryCurtain(
-                    this.lastTake,
-                    this.lastTakeReward,
-                    locale,
-                    furigana,
-                    showFingerings,
-                  )}
-                </div>
-              </div>
+                ${this.renderVictoryCurtain(
+                  this.lastTake,
+                  this.lastTakeReward,
+                  locale,
+                  furigana,
+                  showFingerings,
+                )}
+              </en-dialog>
             `
             : nothing
         }
@@ -7557,43 +7554,34 @@ export class OnpuAppShell extends LitElement {
     const focusLabel = locale === 'ja' ? modalityProfile.badgeJa : modalityProfile.badgeEn;
 
     return html`
-      <div
-        class="onpu-sheet-scrim"
+      <en-dialog
+        class="onpu-content-dialog"
         data-testid="stage-intro-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label=${
-          locale === 'ja' ? `ステージ${stageNum} ガイド` : `Stage ${stageNum} Concept Guide`
-        }
-        @click=${(e: Event) => {
-          if (e.target === e.currentTarget) this.handleDismissStageIntro();
+        closedby="any"
+        label=${locale === 'ja' ? `ステージ${stageNum} ガイド` : `Stage ${stageNum} Concept Guide`}
+        close-label=${locale === 'ja' ? 'とじる' : 'Close'}
+        .open=${true}
+        @en-change=${(e: Event) => {
+          acceptPropertyChange<boolean>(e, 'open', (proposed) => {
+            if (!proposed) this.handleDismissStageIntro();
+            return this.stageIntroOpen;
+          });
         }}
       >
-        <div class="onpu-sheet-panel sheet-panel-shell">
-          <button
-            type="button"
-            class="onpu-icon-btn sheet-close-btn"
-            data-testid="stage-intro-close"
-            aria-label=${locale === 'ja' ? 'とじる' : 'Close'}
-            @click=${this.handleDismissStageIntro}
-          >
-            ${renderOnpuIcon('close', 20)}
-          </button>
-          <onpu-stage-intro-modal
-            .locale=${locale}
-            .furigana=${furigana}
-            world-number=${summary.worldNumber}
-            stage-number=${summary.stage}
-            focus-label=${focusLabel}
-            .worldTitle=${summary.worldTitle}
-            .stageName=${summary.stageName}
-            .storyBeat=${summary.storyBeat}
-            .newConcepts=${newConcepts}
-            .reviewConcepts=${reviewConcepts}
-            @onpu-stage-intro-start=${this.handleDismissStageIntro}
-          ></onpu-stage-intro-modal>
-        </div>
-      </div>
+        <onpu-stage-intro-modal
+          .locale=${locale}
+          .furigana=${furigana}
+          world-number=${summary.worldNumber}
+          stage-number=${summary.stage}
+          focus-label=${focusLabel}
+          .worldTitle=${summary.worldTitle}
+          .stageName=${summary.stageName}
+          .storyBeat=${summary.storyBeat}
+          .newConcepts=${newConcepts}
+          .reviewConcepts=${reviewConcepts}
+          @onpu-stage-intro-start=${this.handleDismissStageIntro}
+        ></onpu-stage-intro-modal>
+      </en-dialog>
     `;
   }
 
@@ -7665,34 +7653,27 @@ export class OnpuAppShell extends LitElement {
         ${
           this.introOpen
             ? html`
-              <div
-                class="onpu-sheet-scrim"
+              <en-dialog
+                class="onpu-content-dialog"
                 data-testid="intro-modal"
-                role="dialog"
-                aria-modal="true"
-                aria-label=${locale === 'ja' ? 'さきこのおんぷ ガイド' : "Welcome to Sakiko's Music Notes"}
-                @click=${(e: Event) => {
-                  if (e.target === e.currentTarget) this.handleDismissIntro();
+                closedby="any"
+                label=${locale === 'ja' ? 'さきこのおんぷ ガイド' : "Welcome to Sakiko's Music Notes"}
+                close-label=${locale === 'ja' ? 'とじる' : 'Close'}
+                .open=${true}
+                @en-change=${(e: Event) => {
+                  acceptPropertyChange<boolean>(e, 'open', (proposed) => {
+                    if (!proposed) this.handleDismissIntro();
+                    return this.introOpen;
+                  });
                 }}
               >
-                <div class="onpu-sheet-panel sheet-panel-shell">
-                  <button
-                    type="button"
-                    class="onpu-icon-btn sheet-close-btn"
-                    data-testid="intro-modal-close"
-                    aria-label=${locale === 'ja' ? 'とじる' : 'Close'}
-                    @click=${this.handleDismissIntro}
-                  >
-                    ${renderOnpuIcon('close', 20)}
-                  </button>
-                  <onpu-intro-modal
-                    .locale=${locale}
-                    .instrument=${this.storeView.value.instrument}
-                    @onpu-intro-instrument=${this.handleIntroInstrumentChange}
-                    @onpu-intro-start=${this.handleDismissIntro}
-                  ></onpu-intro-modal>
-                </div>
-              </div>
+                <onpu-intro-modal
+                  .locale=${locale}
+                  .instrument=${this.storeView.value.instrument}
+                  @onpu-intro-instrument=${this.handleIntroInstrumentChange}
+                  @onpu-intro-start=${this.handleDismissIntro}
+                ></onpu-intro-modal>
+              </en-dialog>
             `
             : nothing
         }
