@@ -26,6 +26,16 @@ test.describe('Design System Styleguide (/styleguide.html)', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.locator('html')).toHaveAttribute('data-en-appearance', 'dark');
 
+    // Swatch card inner surface clips colored header fills to its rounded border
+    const swatchOverflow = await page
+      .locator('onpu-styleguide en-card.sg-swatch-card')
+      .first()
+      .evaluate((el) => {
+        const base = el.shadowRoot?.querySelector('[part="base"]');
+        return base ? getComputedStyle(base).overflow : '';
+      });
+    expect(swatchOverflow).toBe('hidden');
+
     // Axe-core scan in Dark mode
     const darkAxe = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

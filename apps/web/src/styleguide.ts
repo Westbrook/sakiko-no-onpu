@@ -228,6 +228,9 @@ export class OnpuStyleguide extends LitElement {
 
       en-card.sg-swatch-card {
         --en-surface-padding: 0;
+      }
+
+      en-card.sg-swatch-card::part(base) {
         overflow: hidden;
       }
 
