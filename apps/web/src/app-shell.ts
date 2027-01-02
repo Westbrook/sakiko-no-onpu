@@ -3631,10 +3631,12 @@ export class OnpuAppShell extends LitElement {
 
     .onpu-toast-region {
       z-index: 60;
+      pointer-events: none;
       --en-toast-region-max-size: 92vw;
     }
 
     .onpu-toast {
+      pointer-events: auto;
       --en-toast-background: var(--onpu-surface, #3d2638);
       --en-toast-border-color: var(--onpu-gold, #f2b729);
       --en-toast-color: var(--onpu-ink, #3d2638);
@@ -7633,7 +7635,7 @@ export class OnpuAppShell extends LitElement {
 
         <en-toast-region
           class="onpu-toast-region"
-          placement="bottom-center"
+          placement="block-end-center"
           label=${locale === 'ja' ? 'おしらせ' : 'Notifications'}
         >
           ${

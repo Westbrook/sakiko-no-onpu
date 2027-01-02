@@ -2372,6 +2372,9 @@ test.describe('OS-Preference Dark Theme', () => {
     if (await piponDismiss.isVisible()) {
       await piponDismiss.click();
     }
+    const mapOrbBottom = await page
+      .locator('[data-testid="map-play-cta"] button')
+      .evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
     await page.locator('[data-testid="map-play-cta"]').click();
     await expect(page.locator('[data-testid="practice-view"]')).toBeVisible();
     await waitForHydratedScore(page, 'score-stage');
@@ -2389,6 +2392,7 @@ test.describe('OS-Preference Dark Theme', () => {
       return {
         width: Math.round(rect.width),
         height: Math.round(rect.height),
+        bottom: Math.round(rect.bottom),
         borderTopWidth: cs.borderTopWidth,
         borderTopColor: cs.borderTopColor,
         borderRadius: cs.borderRadius,
@@ -2397,6 +2401,7 @@ test.describe('OS-Preference Dark Theme', () => {
     expect(idleOrbMetrics.borderTopWidth).toBe('3px');
     expect(idleOrbMetrics.borderTopColor).toBe('rgb(255, 255, 255)');
     expect(idleOrbMetrics.width).toBe(idleOrbMetrics.height);
+    expect(idleOrbMetrics.bottom).toBe(mapOrbBottom);
 
     // 3. Dismiss stage Pipon tip if present, then Start Stage -> Tap orb keeps matching jewel styling and red metronome LED flashes
     if (await piponDismiss.isVisible()) {
@@ -2408,15 +2413,23 @@ test.describe('OS-Preference Dark Theme', () => {
     const activeOrbMetrics = await tapPad.evaluate((el) => {
       const cs = getComputedStyle(el);
       const rect = el.getBoundingClientRect();
+      const ring = el.querySelector('.ring-meter');
+      const ringCs = ring ? getComputedStyle(ring) : null;
       return {
         width: Math.round(rect.width),
         height: Math.round(rect.height),
+        bottom: Math.round(rect.bottom),
         borderTopWidth: cs.borderTopWidth,
         borderTopColor: cs.borderTopColor,
+        ringBorderWidth: ringCs?.borderTopWidth ?? '',
+        ringBg: ringCs?.backgroundColor ?? '',
       };
     });
     expect(activeOrbMetrics.borderTopWidth).toBe('3px');
     expect(activeOrbMetrics.borderTopColor).toBe('rgb(255, 255, 255)');
+    expect(activeOrbMetrics.ringBorderWidth).toBe('0px');
+    expect(activeOrbMetrics.ringBg).toBe('rgba(0, 0, 0, 0)');
+    expect(activeOrbMetrics.bottom).toBe(mapOrbBottom);
     expect(Math.abs(activeOrbMetrics.width - idleOrbMetrics.width)).toBeLessThanOrEqual(2);
     expect(Math.abs(activeOrbMetrics.height - idleOrbMetrics.height)).toBeLessThanOrEqual(2);
 

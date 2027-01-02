@@ -138,14 +138,18 @@ export class OnpuRhythmPad extends LitElement {
     }
 
     @media (hover: hover) and (pointer: fine) {
-      .pad-shell:not(:disabled):hover {
+      :host(:not([variant='orb'])) .pad-shell:not(:disabled):hover {
         border-color: var(--onpu-pink, #f54ea2);
         transform: translateY(-1px);
       }
 
-      :host([active]) .pad-shell:not(:disabled):hover {
+      :host(:not([variant='orb'])[active]) .pad-shell:not(:disabled):hover {
         border-color: #ffffff;
         transform: translateY(-2px);
+      }
+
+      :host([variant='orb']) .pad-shell:not(:disabled):hover {
+        filter: brightness(1.06);
       }
     }
 
@@ -353,7 +357,7 @@ export class OnpuRhythmPad extends LitElement {
       }
     }
 
-    /* Circular Bottom-Center Jewel Orb Variant (matches .stage-start-orb jewel craft) */
+    /* Circular Bottom-Center Jewel Orb Variant (matches <onpu-jewel-button shape="orb">) */
     :host([variant='orb']) {
       display: inline-flex;
       align-items: center;
@@ -367,29 +371,33 @@ export class OnpuRhythmPad extends LitElement {
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
+      gap: 3px;
       width: 100%;
       height: 100%;
       min-height: 0;
-      padding: 6px;
+      padding: 8px;
       border-radius: 50%;
       border: 3px solid #ffffff;
       background-color: #d41b77;
-      background-image: linear-gradient(180deg, #ff64b0 0%, #d41b77 56%, #9430d4 100%);
+      background-image: var(
+        --onpu-jewel-gradient,
+        linear-gradient(180deg, #ff5aa5 0%, #d41b77 56%, #8e35d8 100%)
+      );
       color: #ffffff;
       text-align: center;
       box-shadow:
-        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
-        0 5px 0 #8b1455,
+        0 0 0 2.5px var(--onpu-jewel-rim, var(--onpu-gold-rim, #d49514)),
+        0 5px 0 var(--onpu-jewel-lip, #8d1457),
         0 12px 24px rgba(196, 29, 114, 0.34);
     }
 
     :host([variant='orb']) .pad-shell[data-pressed='true'] {
       transform: translateY(3px) scale(0.96);
       box-shadow:
-        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
-        0 2px 0 #8b1455,
+        0 0 0 2.5px var(--onpu-jewel-rim, var(--onpu-gold-rim, #d49514)),
+        0 2px 0 var(--onpu-jewel-lip, #8d1457),
         0 6px 14px rgba(196, 29, 114, 0.3);
+      filter: brightness(0.96);
     }
 
     :host([variant='orb']) .pad-shell::before {
@@ -429,28 +437,53 @@ export class OnpuRhythmPad extends LitElement {
     }
 
     :host([variant='orb']) .ring-meter {
-      width: 66%;
-      height: 66%;
-      border-width: 2px;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    :host([variant='orb']) .ring-pulse {
+      inset: 4px;
+      border: 0;
+      background: radial-gradient(
+        circle,
+        rgba(255, 255, 255, 0.42) 0%,
+        rgba(255, 255, 255, 0.14) 55%,
+        rgba(255, 255, 255, 0) 100%
+      );
+    }
+
+    :host([variant='orb']) .star-drum-icon {
+      gap: 3px;
+    }
+
+    :host([variant='orb']) .ring-label {
+      color: #ffffff;
+      font-size: 0.86rem;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 0.01em;
+      text-shadow: 0 1px 2px rgba(96, 8, 56, 0.42);
+    }
+
+    @media (max-width: 680px) {
+      :host([variant='orb']) .ring-label {
+        font-size: 0.8rem;
+      }
     }
 
     @media (prefers-color-scheme: dark) {
-      .ring-meter {
+      :host(:not([variant='orb'])) .ring-meter {
         background: radial-gradient(circle at 35% 30%, #3a2757 0%, #271a3f 72%, #1d122f 100%);
         box-shadow:
           inset 0 0 0 2px rgba(255, 255, 255, 0.14),
           0 4px 12px rgba(5, 2, 12, 0.45);
       }
 
-      .ring-label {
+      :host(:not([variant='orb'])) .ring-label {
         color: #ff9dd0;
-      }
-
-      :host([variant='orb']) .pad-shell {
-        box-shadow:
-          0 0 0 2.5px var(--onpu-gold-rim, #d49514),
-          0 5px 0 #701045,
-          0 12px 26px rgba(5, 2, 12, 0.55);
       }
     }
   `;
@@ -669,18 +702,46 @@ export class OnpuRhythmPad extends LitElement {
         >
           <span class="ring-pulse"></span>
           <span class="star-drum-icon">
-            ${svg`
-              <svg width="24" height="24" viewBox="0 0 28 28">
-                <path
-                  d="M14 2.5 L17.3 9.4 L24.8 10.5 L19.4 15.8 L20.7 23.2 L14 19.7 L7.3 23.2 L8.6 15.8 L3.2 10.5 L10.7 9.4 Z"
-                  fill=${this.lastFeedback === 'hit' ? '#19B87A' : '#F2B729'}
-                  stroke=${this.lastFeedback === 'hit' ? '#0E7D52' : '#B87B00'}
-                  stroke-width="1.6"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            `}
-            <span class="ring-label">${this._pressed ? 'HOLD' : this.active ? 'MIC' : 'TAP'}</span>
+            ${
+              this.variant === 'orb'
+                ? svg`
+                  <svg width="22" height="22" viewBox="0 0 28 28">
+                    <path
+                      d="M14 2.5 L17.3 9.4 L24.8 10.5 L19.4 15.8 L20.7 23.2 L14 19.7 L7.3 23.2 L8.6 15.8 L3.2 10.5 L10.7 9.4 Z"
+                      fill="#ffffff"
+                      stroke="rgba(255, 255, 255, 0.7)"
+                      stroke-width="1"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                `
+                : svg`
+                  <svg width="24" height="24" viewBox="0 0 28 28">
+                    <path
+                      d="M14 2.5 L17.3 9.4 L24.8 10.5 L19.4 15.8 L20.7 23.2 L14 19.7 L7.3 23.2 L8.6 15.8 L3.2 10.5 L10.7 9.4 Z"
+                      fill=${this.lastFeedback === 'hit' ? '#19B87A' : '#F2B729'}
+                      stroke=${this.lastFeedback === 'hit' ? '#0E7D52' : '#B87B00'}
+                      stroke-width="1.6"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                `
+            }
+            <span class="ring-label">${
+              this.variant === 'orb'
+                ? this._pressed
+                  ? isJa
+                    ? 'ホールド'
+                    : 'Hold'
+                  : isJa
+                    ? 'タップ'
+                    : 'Tap'
+                : this._pressed
+                  ? 'HOLD'
+                  : this.active
+                    ? 'MIC'
+                    : 'TAP'
+            }</span>
           </span>
         </span>
       </button>
