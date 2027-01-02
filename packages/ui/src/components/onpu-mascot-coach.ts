@@ -1,6 +1,5 @@
 import type { Locale, RubyText } from '@sakiko/pedagogy';
 import { css, html, LitElement, svg } from 'lit';
-import { renderOnpuIcon } from '../icons.ts';
 import { onpuControlStyles } from '../styles/controls.ts';
 import { defineOnpuRubyText } from './onpu-ruby-text.ts';
 
@@ -753,7 +752,7 @@ export class OnpuMascotCoach extends LitElement {
                     aria-label=${isJa ? 'ヒントをとじる' : 'Dismiss tip'}
                     @click=${this.handleDismiss}
                   >
-                    <span slot="prefix" aria-hidden="true">${renderOnpuIcon('close', 16)}</span>
+                    <en-icon slot="prefix" name="close"></en-icon>
                   </en-button>
                 `
                 : null

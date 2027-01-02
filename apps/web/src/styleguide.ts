@@ -11,6 +11,7 @@ import '@en-reve/elements/define/badge.js';
 import '@en-reve/elements/define/button.js';
 import '@en-reve/elements/define/card.js';
 import '@en-reve/elements/define/dialog.js';
+import '@en-reve/elements/define/icon.js';
 import '@en-reve/elements/define/progress-bar.js';
 import '@en-reve/elements/define/segmented-control.js';
 import '@en-reve/elements/define/segmented-item.js';
@@ -505,7 +506,7 @@ export class OnpuStyleguide extends LitElement {
               window.location.href = '/';
             }}
           >
-            <span slot="prefix" aria-hidden="true">${renderOnpuIcon('back', 16)}</span>
+            <en-icon slot="prefix" name="chevron-left"></en-icon>
             <span slot="label">${isJa ? 'アプリへ' : 'App'}</span>
           </en-button>
         </div>
@@ -736,7 +737,7 @@ export class OnpuStyleguide extends LitElement {
               </div>
               <div class="sg-cell">
                 <en-button variant="ghost" icon-only aria-label="Close">
-                  <span slot="prefix" aria-hidden="true">${renderOnpuIcon('close', 20)}</span>
+                  <en-icon slot="prefix" name="close"></en-icon>
                 </en-button>
               </div>
             </div>
@@ -752,7 +753,7 @@ export class OnpuStyleguide extends LitElement {
             <onpu-row interactive>
               <span slot="leading" aria-hidden="true">${renderOnpuAppIcon('star', 22)}</span>
               <span>${isJa ? 'エチュード 1 · パルスのたね' : 'Étude 1 · Pulse Seed'}</span>
-              <span slot="trailing" aria-hidden="true">${renderOnpuIcon('chevron-right', 18)}</span>
+              <en-icon slot="trailing" name="chevron-right" style="--en-icon-size: 18px"></en-icon>
             </onpu-row>
             <onpu-row interactive locked>
               <span slot="leading" aria-hidden="true">${renderOnpuAppIcon('lock', 22)}</span>

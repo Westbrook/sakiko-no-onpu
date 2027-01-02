@@ -10,6 +10,7 @@ import '@en-reve/elements/define/button.js';
 import '@en-reve/elements/define/button-group.js';
 import '@en-reve/elements/define/card.js';
 import '@en-reve/elements/define/dialog.js';
+import '@en-reve/elements/define/icon.js';
 import '@en-reve/elements/define/popover.js';
 import '@en-reve/elements/define/progress-bar.js';
 import '@en-reve/elements/define/progress-step.js';
@@ -37,6 +38,7 @@ export const EN_REVE_REGISTERED_ELEMENTS = [
   'en-button-group',
   'en-card',
   'en-dialog',
+  'en-icon',
   'en-popover',
   'en-progress-bar',
   'en-progress-step',

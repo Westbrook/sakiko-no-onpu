@@ -74,6 +74,45 @@ export const onpuControlStyles = css`
     }
   }
 
+  /* Match En Reve's .en-icon layout contract on slotted button icons so glyphs center with zero line-box drift */
+  en-button > [slot='prefix'],
+  en-button > [slot='suffix'] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    line-height: 1;
+    vertical-align: middle;
+    color: inherit;
+  }
+
+  en-button > [slot='prefix'] > svg,
+  en-button > [slot='suffix'] > svg {
+    display: block;
+    flex: none;
+  }
+
+  en-button > en-icon[slot='prefix'],
+  en-button > en-icon[slot='suffix'] {
+    --en-icon-size: 16px;
+    --en-size-icon-stroke: 2px;
+  }
+
+  en-button.onpu-btn-compact > en-icon[slot='prefix'],
+  en-button.onpu-btn-compact > en-icon[slot='suffix'] {
+    --en-icon-size: 14px;
+  }
+
+  en-button[icon-only] > en-icon[slot='prefix'],
+  en-button[icon-only] > en-icon[slot='suffix'] {
+    --en-icon-size: 18px;
+  }
+
+  en-button.onpu-icon-compact > en-icon[slot='prefix'],
+  en-button.onpu-icon-compact > en-icon[slot='suffix'] {
+    --en-icon-size: 14px;
+  }
+
   .onpu-btn-reset {
     appearance: none;
     border: 0;

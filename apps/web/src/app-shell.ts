@@ -3361,7 +3361,8 @@ export class OnpuAppShell extends LitElement {
     /* Zero-layout-shift grid sizer for Listen / Pause / Resume */
     .label-sizer {
       display: inline-grid;
-      place-items: center;
+      align-items: center;
+      justify-items: start;
     }
 
     .label-sizer > span {
@@ -5326,7 +5327,7 @@ export class OnpuAppShell extends LitElement {
                     aria-label=${locale === 'ja' ? 'マップにもどる' : 'Back to map'}
                     @click=${this.handleBackToMap}
                   >
-                    <span slot="prefix" aria-hidden="true">${renderOnpuIcon('back', 14)}</span>
+                    <en-icon slot="prefix" name="chevron-left"></en-icon>
                     <span slot="label">${locale === 'ja' ? 'マップ' : 'Map'}</span>
                   </en-button>
                   ${
@@ -5899,7 +5900,7 @@ export class OnpuAppShell extends LitElement {
                   ?disabled=${tempoPct <= 60}
                   @click=${() => this.handleAdjustTempo(-5)}
                 >
-                  <span slot="prefix" aria-hidden="true">−</span>
+                  <en-icon slot="prefix" name="minus"></en-icon>
                 </en-button>
                 <span>♩=${effectiveBpm}<span class="tempo-pct-text"> (${tempoPct}%)</span></span>
                 <en-button
@@ -5910,7 +5911,7 @@ export class OnpuAppShell extends LitElement {
                   ?disabled=${tempoPct >= 100}
                   @click=${() => this.handleAdjustTempo(5)}
                 >
-                  <span slot="prefix" aria-hidden="true">+</span>
+                  <en-icon slot="prefix" name="plus"></en-icon>
                 </en-button>
               </div>
 
@@ -6357,9 +6358,7 @@ export class OnpuAppShell extends LitElement {
                           : 'New'
                     }
                   </span>
-                  <span slot="trailing" aria-hidden="true">
-                    ${renderOnpuIcon('chevron-right', 18)}
-                  </span>
+                  <en-icon slot="trailing" name="chevron-right" style="--en-icon-size: 18px"></en-icon>
                 </onpu-row>
               `,
             )}
@@ -6663,9 +6662,7 @@ export class OnpuAppShell extends LitElement {
                           : 'New'
                     }
                   </span>
-                  <span slot="trailing" aria-hidden="true">
-                    ${renderOnpuIcon('chevron-right', 18)}
-                  </span>
+                  <en-icon slot="trailing" name="chevron-right" style="--en-icon-size: 18px"></en-icon>
                 </onpu-row>
               `,
             )}

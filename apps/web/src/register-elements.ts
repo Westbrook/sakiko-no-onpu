@@ -8,6 +8,7 @@ import '@en-reve/elements/define/badge.js';
 import '@en-reve/elements/define/button.js';
 import '@en-reve/elements/define/card.js';
 import '@en-reve/elements/define/dialog.js';
+import '@en-reve/elements/define/icon.js';
 import '@en-reve/elements/define/progress-bar.js';
 import '@en-reve/elements/define/segmented-control.js';
 import '@en-reve/elements/define/segmented-item.js';

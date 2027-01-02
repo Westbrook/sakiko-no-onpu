@@ -597,6 +597,7 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
         <en-dialog class="onpu-content-dialog" label="Stage Guide" closedby="any">
           Stage Guide Body
         </en-dialog>
+        <en-icon name="chevron-left"></en-icon>
       </div>
     `);
 
@@ -606,6 +607,7 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
     expect(hasDeclarativeShadowRoot(doc, 'en-button')).toBe(true);
     expect(hasDeclarativeShadowRoot(doc, 'en-card')).toBe(true);
     expect(hasDeclarativeShadowRoot(doc, 'en-dialog')).toBe(true);
+    expect(hasDeclarativeShadowRoot(doc, 'en-icon')).toBe(true);
     expect(hasDeclarativeShadowRoot(doc, 'en-segmented-control')).toBe(true);
     expect(hasDeclarativeShadowRoot(doc, 'en-spinner')).toBe(true);
     for (const tag of ONPU_ELEMENT_TAGS) {
