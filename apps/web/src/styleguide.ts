@@ -124,6 +124,7 @@ export class OnpuStyleguide extends LitElement {
   override updated(changed: Map<string, unknown>): void {
     if (changed.has('theme') && typeof document !== 'undefined') {
       document.documentElement.setAttribute('data-theme', this.theme);
+      document.documentElement.setAttribute('data-en-appearance', this.theme);
     }
   }
 
@@ -220,10 +221,7 @@ export class OnpuStyleguide extends LitElement {
       }
 
       en-card.sg-swatch-card {
-        --en-card-background: var(--onpu-sheet);
-        --en-card-border-color: var(--onpu-line);
-        --en-card-radius: var(--onpu-radius-md, 18px);
-        --en-card-padding: 0;
+        --en-surface-padding: 0;
         overflow: hidden;
       }
 
@@ -251,10 +249,7 @@ export class OnpuStyleguide extends LitElement {
       }
 
       en-card.sg-panel-card {
-        --en-card-background: var(--onpu-sheet);
-        --en-card-border-color: var(--onpu-line);
-        --en-card-radius: var(--onpu-radius-md, 18px);
-        --en-card-padding: 20px;
+        --en-surface-padding: 20px;
       }
 
       .sg-matrix {

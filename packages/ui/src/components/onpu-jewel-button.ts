@@ -63,8 +63,11 @@ export class OnpuJewelButton extends LitElement {
       width: 100%;
       min-height: 54px;
       border-radius: var(--onpu-radius-pill, 9999px);
-      background-color: #d41b77;
-      background-image: linear-gradient(180deg, #ff5aa5 0%, #d41b77 56%, #8e35d8 100%);
+      background-color: var(--onpu-jewel-mid, #d41b77);
+      background-image: var(
+        --onpu-jewel,
+        linear-gradient(180deg, #ff5aa5 0%, #d41b77 56%, #8e35d8 100%)
+      );
       color: var(--onpu-ink-on-jewel, #ffffff);
       font-family: var(--onpu-font-display, var(--onpu-font-sans, system-ui, sans-serif));
       font-size: 1.15rem;
@@ -72,8 +75,8 @@ export class OnpuJewelButton extends LitElement {
       line-height: 1.15;
       text-shadow: 0 1px 0 rgba(60, 0, 40, 0.38);
       box-shadow:
-        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
-        0 5px 0 #8d1457,
+        0 0 0 2.5px var(--onpu-jewel-rim, var(--onpu-gold-rim, #d49514)),
+        0 5px 0 var(--onpu-jewel-lip, #8d1457),
         0 12px 24px rgba(196, 29, 114, 0.34);
       cursor: pointer;
       white-space: nowrap;
@@ -139,8 +142,8 @@ export class OnpuJewelButton extends LitElement {
     .jewel:active:not(:disabled):not([aria-disabled='true']) {
       transform: translateY(3px) scale(0.96);
       box-shadow:
-        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
-        0 2px 0 #8d1457,
+        0 0 0 2.5px var(--onpu-jewel-rim, var(--onpu-gold-rim, #d49514)),
+        0 2px 0 var(--onpu-jewel-lip, #8d1457),
         0 6px 14px rgba(196, 29, 114, 0.3);
       filter: brightness(0.96);
     }
@@ -149,7 +152,7 @@ export class OnpuJewelButton extends LitElement {
       outline: 2px solid var(--onpu-focus, #fff4fa);
       outline-offset: 4px;
       box-shadow:
-        0 0 0 2.5px var(--onpu-gold-rim, #d49514),
+        0 0 0 2.5px var(--onpu-jewel-rim, var(--onpu-gold-rim, #d49514)),
         0 0 0 5px var(--onpu-focus-gap, #1c1228);
     }
 
