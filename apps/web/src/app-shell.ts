@@ -3322,31 +3322,6 @@ export class OnpuAppShell extends LitElement {
       letter-spacing: -0.02em;
     }
 
-    /* Keep Stage HUD compact so Play <-> Review never shifts vertically */
-    .onpu-sec-btn.hud-btn,
-    .onpu-sec-btn.reopen-results-btn,
-    .onpu-sec-btn.hud-next-stage-btn {
-      min-height: 30px;
-      height: 30px;
-      padding: 0 10px;
-      gap: 4px;
-      font-size: 0.76rem;
-    }
-
-    @media (max-width: 680px) {
-      .onpu-sec-btn.hud-btn {
-        padding: 0 6px;
-        gap: 3px;
-        font-size: 0.7rem;
-      }
-    }
-
-    .onpu-icon-btn.tempo-step-btn {
-      width: 26px;
-      height: 26px;
-      min-height: 26px;
-    }
-
     .game-play-deck {
       display: flex;
       flex-direction: column;
@@ -3633,36 +3608,6 @@ export class OnpuAppShell extends LitElement {
         inset-block-end: calc(76px + env(safe-area-inset-bottom, 0px));
         inset-inline-end: 12px;
         max-width: min(310px, calc(100vw - 24px));
-      }
-    }
-
-    /* Unified modal/sheet positioning built on shared onpuSheetStyles + onpu-icon-btn */
-    .onpu-sheet-panel.sheet-panel-shell {
-      position: relative;
-      padding: 0;
-      background: transparent;
-      box-shadow: none;
-    }
-
-    @media (min-width: 640px) {
-      .onpu-sheet-panel.sheet-panel-shell {
-        max-width: 560px;
-      }
-    }
-
-    .sheet-close-btn {
-      position: absolute;
-      top: 10px;
-      inset-inline-end: 10px;
-      z-index: 2;
-      background: rgba(29, 18, 70, 0.72);
-      color: #ffffff;
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-      .sheet-close-btn:hover:not(:disabled) {
-        background: rgba(29, 18, 70, 0.9);
-        color: #ffffff;
       }
     }
 

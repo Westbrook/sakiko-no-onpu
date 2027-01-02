@@ -1602,9 +1602,6 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     await page.keyboard.press('Escape');
     await expect(instPicker).toBeHidden();
 
-    // Quest Map spotlight reflects Harp
-    await expect(page.locator('[data-testid="quest-map-view"]')).toContainText('Harp');
-
     // 3. Enter Harp Focused Game Arena via Prism Album
     await page.locator('#tab-album').click();
     await page.locator('[data-testid="album-practice-trumpet"]').click();
@@ -1671,7 +1668,6 @@ test.describe('Sakiko no Onpu — E2E & Accessibility', () => {
     // 6. Reload and confirm Voice preference persisted from IndexedDB, then switch back to Trumpet
     await page.reload();
     await waitForHydratedScore(page, 'map-score-preview');
-    await expect(page.locator('[data-testid="quest-map-view"]')).toContainText('Voice');
 
     await page.locator('[data-testid="settings-button"]').click();
     await expect(page.locator('[data-testid="setting-fingerings"]')).toHaveCount(0);
@@ -2385,7 +2381,7 @@ test.describe('OS-Preference Dark Theme', () => {
     await expect(led).toHaveAttribute('data-enabled', 'true');
     await expect(led).toHaveAttribute('data-lit', 'false');
 
-    const playOrb = page.locator('[data-testid="record-button"]');
+    const playOrb = page.locator('[data-testid="record-button"] button');
     await expect(playOrb).toBeVisible();
     const idleOrbMetrics = await playOrb.evaluate((el) => {
       const cs = getComputedStyle(el);

@@ -587,15 +587,27 @@ describe('@sakiko/ui Lit SSR + Declarative Shadow DOM rendering', () => {
           locale="en"
           .pack=${pack}
         ></onpu-admin-review>
-        <onpu-jewel-button shape="bar">Play</onpu-jewel-button>
+        <onpu-jewel-button shape="bar" ?busy=${true}>Play</onpu-jewel-button>
         <onpu-row>Quarter Pulse</onpu-row>
+        <en-card>Prism Album Card</en-card>
+        <en-segmented-control label="Mode" value="clap">
+          <en-segmented-item value="clap">Clap</en-segmented-item>
+          <en-segmented-item value="play">Play</en-segmented-item>
+        </en-segmented-control>
+        <en-dialog class="onpu-content-dialog" label="Stage Guide" closedby="any">
+          Stage Guide Body
+        </en-dialog>
       </div>
     `);
 
     const doc = parseFragment(rendered) as unknown as AstNode;
 
-    // Verify Declarative Shadow DOM emitted for en-reve and all 11 onpu-* components
+    // Verify Declarative Shadow DOM emitted for en-reve and all onpu-* components
     expect(hasDeclarativeShadowRoot(doc, 'en-button')).toBe(true);
+    expect(hasDeclarativeShadowRoot(doc, 'en-card')).toBe(true);
+    expect(hasDeclarativeShadowRoot(doc, 'en-dialog')).toBe(true);
+    expect(hasDeclarativeShadowRoot(doc, 'en-segmented-control')).toBe(true);
+    expect(hasDeclarativeShadowRoot(doc, 'en-spinner')).toBe(true);
     for (const tag of ONPU_ELEMENT_TAGS) {
       expect(hasDeclarativeShadowRoot(doc, tag)).toBe(true);
     }

@@ -326,8 +326,7 @@ export class OnpuAdminReview extends LitElement {
       min-width: 0;
     }
 
-    .filter-group en-segmented-control,
-    .filter-group en-toggle-group {
+    .filter-group en-segmented-control {
       max-width: 100%;
     }
 

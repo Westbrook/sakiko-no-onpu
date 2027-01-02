@@ -46,6 +46,7 @@ if (typeof document !== 'undefined' && !document.getElementById('onpu-styleguide
 }
 
 interface EnChangeEventDetail<T> {
+  proposed?: T;
   value?: T;
   checked?: T;
   open?: T;
@@ -54,7 +55,8 @@ interface EnChangeEventDetail<T> {
 
 function readProposed<T>(event: Event, key: 'value' | 'checked' | 'open'): T | undefined {
   const detail = (event as CustomEvent<EnChangeEventDetail<T>>).detail;
-  return detail ? detail[key] : undefined;
+  if (!detail) return undefined;
+  return detail.proposed !== undefined ? detail.proposed : detail[key];
 }
 
 const SURFACE_TOKENS = [
@@ -456,7 +458,7 @@ export class OnpuStyleguide extends LitElement {
         <div>
           <div class="sg-brand">
             ${renderOnpuAppIcon('album', 22)}
-            <span>${isJa ? '咲子の音符 デザインシステム' : "Sakiko's Notes · Design System"}</span>
+            <h1 style="margin:0;font-size:inherit;font-weight:inherit;">${isJa ? '咲子の音符 デザインシステム' : "Sakiko's Notes · Design System"}</h1>
             <en-badge variant="neutral">En Reve + --onpu-*</en-badge>
           </div>
           <div class="sg-subtitle">
@@ -514,13 +516,13 @@ export class OnpuStyleguide extends LitElement {
           </div>
           <en-card class="sg-panel-card">
             <en-accordion>
-              <en-accordion-item heading="Controls &amp; Hierarchy" expanded>
-                One jewel CTA per screen (glossy 3D orb on Map &amp; Stage, matching bar in sheet footers). Secondary controls are borderless tonal pills (<code>.onpu-sec-btn</code> / themed <code>en-button</code>). Icon controls are single 44×44 circles (<code>.onpu-icon-btn</code>).
+              <en-accordion-item label="Controls &amp; Hierarchy" open>
+                One jewel CTA per screen (glossy 3D orb on Map &amp; Stage, matching bar in sheet footers). Secondary controls are borderless tonal pills (<code>en-button[variant="secondary"]</code>). Icon controls are single 44×44 circles (<code>en-button[variant="ghost"][icon-only]</code>).
               </en-accordion-item>
-              <en-accordion-item heading="Theme, Focus &amp; Surfaces">
+              <en-accordion-item label="Theme, Focus &amp; Surfaces">
                 All components inherit <code>emitPrismThemeCSS()</code> paired light/dark tokens. Focus uses a unified 2px <code>--onpu-focus</code> ring with <code>--onpu-focus-gap</code>. No colored left borders; hairlines and tonal fills only.
               </en-accordion-item>
-              <en-accordion-item heading="Responsive Navigation &amp; Dialogs">
+              <en-accordion-item label="Responsive Navigation &amp; Dialogs">
                 Map and Stage share the exact same Play orb size (<code>90px</code> mobile / <code>96px</code> desktop) and bottom offset (<code>78px</code> mobile above the <code>66px</code> bar / <code>22px</code> desktop). Modals are bottom sheets on phones (&lt;640px) and centered <code>en-dialog</code> modals on desktop.
               </en-accordion-item>
             </en-accordion>

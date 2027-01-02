@@ -18,6 +18,7 @@ import '@en-reve/elements/define/segmented-control.js';
 import '@en-reve/elements/define/segmented-item.js';
 import '@en-reve/elements/define/sheet.js';
 import '@en-reve/elements/define/slider.js';
+import '@en-reve/elements/define/spinner.js';
 import '@en-reve/elements/define/switch.js';
 import '@en-reve/elements/define/tab-panel.js';
 import '@en-reve/elements/define/tab.js';
@@ -44,6 +45,7 @@ export const EN_REVE_REGISTERED_ELEMENTS = [
   'en-segmented-item',
   'en-sheet',
   'en-slider',
+  'en-spinner',
   'en-switch',
   'en-tab',
   'en-tab-panel',
